@@ -1,0 +1,251 @@
+import * as fs from 'node:fs/promises';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import type { ServerWsMessage } from '@agy-acp/shared';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { WebSocket } from 'ws';
+import { SessionManager } from '../src/acp/sessionManager.js';
+import { ConfigStore, DEFAULT_APP_CONFIG } from '../src/config/configStore.js';
+import { DiffArtifactService } from '../src/diff/diffArtifactService.js';
+import { createHttpWsGateway, type HttpWsGateway } from '../src/gateway/httpWsGateway.js';
+import { SessionEventHub } from '../src/hub/sessionEventHub.js';
+import { WorkspaceRegistry } from '../src/workspace/workspaceRegistry.js';
+
+const MOCK_SERVER_PATH = path.resolve(import.meta.dirname, 'mockAcpServer.mjs');
+
+async function openWs(url: string): Promise<{
+  ws: WebSocket;
+  messages: ServerWsMessage[];
+  waitForMsg: (pred: (m: ServerWsMessage) => boolean, timeoutMs?: number) => Promise<ServerWsMessage>;
+}> {
+  const ws = new WebSocket(url);
+  const messages: ServerWsMessage[] = [];
+  const waiters: Array<{
+    pred: (m: ServerWsMessage) => boolean;
+    resolve: (m: ServerWsMessage) => void;
+    reject: (err: Error) => void;
+  }> = [];
+
+  ws.on('message', (data) => {
+    const parsed = JSON.parse(data.toString()) as ServerWsMessage;
+    messages.push(parsed);
+    for (let i = waiters.length - 1; i >= 0; i -= 1) {
+      const w = waiters[i]!;
+      if (w.pred(parsed)) {
+        waiters.splice(i, 1);
+        w.resolve(parsed);
+      }
+    }
+  });
+
+  await new Promise<void>((resolve, reject) => {
+    ws.once('open', () => resolve());
+    ws.once('error', (err) => reject(err));
+  });
+
+  return {
+    ws,
+    messages,
+    waitForMsg(pred, timeoutMs = 4000) {
+      const existing = messages.find(pred);
+      if (existing) return Promise.resolve(existing);
+      return new Promise<ServerWsMessage>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          reject(new Error('Timed out waiting for WS message'));
+        }, timeoutMs);
+        waiters.push({
+          pred,
+          resolve: (m) => {
+            clearTimeout(timer);
+            resolve(m);
+          },
+          reject,
+        });
+      });
+    },
+  };
+}
+
+describe('HttpWsGateway end-to-end (Mock ACP Server)', () => {
+  let tmpRoot: string;
+  let workspaceDir: string;
+  let staticDir: string;
+  let brainDir: string;
+  let gateway: HttpWsGateway;
+  let sessionManager: SessionManager;
+  let baseUrl: string;
+  let wsUrl: string;
+
+  beforeEach(async () => {
+    tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'agy-acp-gw-test-'));
+    workspaceDir = path.join(tmpRoot, 'proj');
+    staticDir = path.join(tmpRoot, 'web-dist');
+    brainDir = path.join(tmpRoot, 'brain');
+    await fs.mkdir(workspaceDir, { recursive: true });
+    await fs.mkdir(staticDir, { recursive: true });
+    await fs.mkdir(brainDir, { recursive: true });
+    await fs.writeFile(path.join(workspaceDir, 'app.ts'), 'export const x = 1;\n', 'utf8');
+    await fs.writeFile(path.join(staticDir, 'index.html'), '<!doctype html><html><body>PWA</body></html>', 'utf8');
+
+    const configStore = new ConfigStore(path.join(tmpRoot, 'config.json'));
+    const cfg = await configStore.load();
+    cfg.allowedRoots = [tmpRoot];
+    cfg.agy.binPath = process.execPath;
+    await configStore.save(cfg);
+
+    const runtimeConfig = {
+      ...DEFAULT_APP_CONFIG,
+      allowedRoots: [tmpRoot],
+      agy: { binPath: process.execPath, proxyEnv: {} },
+      server: { host: '127.0.0.1', port: 0, idleTimeoutMinutes: 30 },
+    };
+
+    const workspaceRegistry = new WorkspaceRegistry(configStore, { defaultAllowedRoots: [tmpRoot] });
+    const diffArtifactService = new DiffArtifactService({ brainBaseDir: brainDir });
+    const hub = new SessionEventHub();
+    sessionManager = new SessionManager(configStore, workspaceRegistry, hub, {
+      runtimeConfig,
+      spawnArgs: [MOCK_SERVER_PATH],
+      idleCheckIntervalMs: 0,
+    });
+
+    gateway = createHttpWsGateway({
+      runtimeConfig,
+      workspaceRegistry,
+      diffArtifactService,
+      sessionManager,
+      hub,
+      staticDir,
+    });
+
+    const bound = await gateway.listen('127.0.0.1', 0);
+    baseUrl = `http://127.0.0.1:${bound.port}`;
+    wsUrl = `ws://127.0.0.1:${bound.port}/ws`;
+  });
+
+  afterEach(async () => {
+    await gateway.close();
+    await sessionManager.shutdownAll();
+    await fs.rm(tmpRoot, { recursive: true, force: true });
+  });
+
+  it('serves REST endpoints, SPA fallback, and security error codes', async () => {
+    const htmlRes = await fetch(`${baseUrl}/some/client/route`);
+    expect(htmlRes.status).toBe(200);
+    expect(await htmlRes.text()).toContain('PWA');
+
+    const healthRes = await fetch(`${baseUrl}/api/health`);
+    expect(healthRes.status).toBe(200);
+    const health = (await healthRes.json()) as { ok: boolean; agentInfo: { name: string } };
+    expect(health.ok).toBe(true);
+    expect(health.agentInfo.name).toBe('Mock ACP Server');
+
+    // Out-of-root workspace rejected with 403
+    const badWsRes = await fetch(`${baseUrl}/api/workspaces`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: '/tmp' }),
+    });
+    expect(badWsRes.status).toBe(403);
+
+    // Valid workspace + directory listing + file search
+    const wsRes = await fetch(`${baseUrl}/api/workspaces`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: workspaceDir, name: 'Proj' }),
+    });
+    expect(wsRes.status).toBe(201);
+    const { workspace } = (await wsRes.json()) as { workspace: { id: string } };
+
+    const filesRes = await fetch(`${baseUrl}/api/workspaces/${workspace.id}/files?q=app`);
+    expect(filesRes.status).toBe(200);
+    const filesJson = (await filesRes.json()) as { files: Array<{ name: string }> };
+    expect(filesJson.files[0]?.name).toBe('app.ts');
+
+    const sessRes = await fetch(`${baseUrl}/api/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ workspaceId: workspace.id }),
+    });
+    expect(sessRes.status).toBe(201);
+    const { snapshot } = (await sessRes.json()) as { snapshot: { sessionId: string } };
+
+    // Artifact security & raw image headers
+    const artDir = path.join(brainDir, snapshot.sessionId);
+    await fs.mkdir(path.join(artDir, '.system_generated'), { recursive: true });
+    await fs.writeFile(path.join(artDir, '.system_generated', 'secret.txt'), 'nope');
+    await fs.writeFile(path.join(artDir, 'report.md'), '# Report');
+
+    const blockedArt = await fetch(
+      `${baseUrl}/api/sessions/${snapshot.sessionId}/artifacts/content?path=.system_generated/secret.txt`,
+    );
+    expect(blockedArt.status).toBe(403);
+
+    const rawArt = await fetch(
+      `${baseUrl}/api/sessions/${snapshot.sessionId}/artifacts/content?path=report.md&raw=1`,
+    );
+    expect(rawArt.status).toBe(200);
+    expect(rawArt.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(await rawArt.text()).toBe('# Report');
+  });
+
+  it('streams prompts, handles HITL permissions, and replays delta events over WebSocket reconnect', async () => {
+    const wsRes = await fetch(`${baseUrl}/api/workspaces`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: workspaceDir }),
+    });
+    const { workspace } = (await wsRes.json()) as { workspace: { id: string } };
+
+    const sessRes = await fetch(`${baseUrl}/api/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ workspaceId: workspace.id }),
+    });
+    const { snapshot } = (await sessRes.json()) as { snapshot: { sessionId: string } };
+    const sid = snapshot.sessionId;
+
+    const c1 = await openWs(wsUrl);
+    c1.ws.send(JSON.stringify({ type: 'subscribe_overview' }));
+    c1.ws.send(JSON.stringify({ type: 'subscribe', sessionId: sid }));
+
+    await c1.waitForMsg((m) => m.type === 'subscribed' && m.sessionId === sid);
+
+    c1.ws.send(JSON.stringify({ type: 'prompt', sessionId: sid, text: 'trigger:permission' }));
+    const permEv = (await c1.waitForMsg(
+      (m) => m.type === 'session_event' && m.event.type === 'permission_request',
+    )) as Extract<ServerWsMessage, { type: 'session_event' }>;
+
+    const lastSeqBeforeDrop = permEv.seq;
+    const reqId =
+      permEv.event.type === 'permission_request' ? permEv.event.permission.requestId : '';
+
+    // Simulate mobile disconnect, approve or keep pending, then reconnect with lastSeq
+    c1.ws.close();
+    await new Promise((r) => setTimeout(r, 30));
+
+    const c2 = await openWs(wsUrl);
+    c2.ws.send(
+      JSON.stringify({ type: 'subscribe', sessionId: sid, lastSeq: lastSeqBeforeDrop - 1 }),
+    );
+    const replayedPerm = await c2.waitForMsg(
+      (m) => m.type === 'session_event' && m.event.type === 'permission_request',
+    );
+    expect(replayedPerm.type).toBe('session_event');
+
+    c2.ws.send(
+      JSON.stringify({
+        type: 'permission_response',
+        sessionId: sid,
+        requestId: reqId,
+        optionId: 'allow_once',
+      }),
+    );
+
+    const completed = await c2.waitForMsg(
+      (m) => m.type === 'session_event' && m.event.type === 'turn_completed',
+    );
+    expect(completed.type).toBe('session_event');
+    c2.ws.close();
+  });
+});

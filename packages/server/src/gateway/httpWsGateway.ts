@@ -1,0 +1,621 @@
+import * as fs from 'node:fs/promises';
+import type * as http from 'node:http';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { createAdaptorServer } from '@hono/node-server';
+import type {
+  AppConfig,
+  ClientWsMessage,
+  ServerWsMessage,
+} from '@agy-acp/shared';
+import { Hono } from 'hono';
+import { type WebSocket, WebSocketServer } from 'ws';
+import type { SessionManager } from '../acp/sessionManager.js';
+import type { DiffArtifactService } from '../diff/diffArtifactService.js';
+import { AppError, NotFoundError, ValidationError } from '../errors.js';
+import type { SessionEventHub, WsClientSink } from '../hub/sessionEventHub.js';
+import { assertPathWithinRoots } from '../security/pathGuard.js';
+import type { WorkspaceRegistry } from '../workspace/workspaceRegistry.js';
+
+export interface HttpWsGatewayDeps {
+  runtimeConfig: AppConfig;
+  workspaceRegistry: WorkspaceRegistry;
+  diffArtifactService: DiffArtifactService;
+  sessionManager: SessionManager;
+  hub: SessionEventHub;
+  staticDir?: string;
+}
+
+export interface HttpWsGateway {
+  app: Hono;
+  server: http.Server;
+  wss: WebSocketServer;
+  listen(host?: string, port?: number): Promise<{ host: string; port: number }>;
+  close(): Promise<void>;
+}
+
+const STATIC_MIME_MAP: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+};
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function parseClientWsMessage(raw: string): ClientWsMessage {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new ValidationError('Invalid JSON WebSocket frame');
+  }
+  if (!isObject(parsed) || typeof parsed.type !== 'string') {
+    throw new ValidationError('WebSocket message must be an object with a string type');
+  }
+
+  switch (parsed.type) {
+    case 'subscribe_overview':
+      return { type: 'subscribe_overview' };
+
+    case 'subscribe': {
+      if (typeof parsed.sessionId !== 'string' || !parsed.sessionId) {
+        throw new ValidationError('subscribe requires sessionId');
+      }
+      const lastSeq =
+        parsed.lastSeq === undefined
+          ? undefined
+          : typeof parsed.lastSeq === 'number' && Number.isInteger(parsed.lastSeq)
+            ? parsed.lastSeq
+            : (() => {
+                throw new ValidationError('subscribe.lastSeq must be an integer');
+              })();
+      return { type: 'subscribe', sessionId: parsed.sessionId, lastSeq };
+    }
+
+    case 'unsubscribe': {
+      if (typeof parsed.sessionId !== 'string' || !parsed.sessionId) {
+        throw new ValidationError('unsubscribe requires sessionId');
+      }
+      return { type: 'unsubscribe', sessionId: parsed.sessionId };
+    }
+
+    case 'prompt': {
+      if (typeof parsed.sessionId !== 'string' || !parsed.sessionId) {
+        throw new ValidationError('prompt requires sessionId');
+      }
+      if (typeof parsed.text !== 'string') {
+        throw new ValidationError('prompt requires text string');
+      }
+      const files = Array.isArray(parsed.files)
+        ? parsed.files.filter((f): f is string => typeof f === 'string')
+        : undefined;
+      const images = Array.isArray(parsed.images)
+        ? parsed.images
+            .filter(isObject)
+            .filter(
+              (img): img is { mimeType: string; data: string; name?: string } =>
+                typeof img.mimeType === 'string' && typeof img.data === 'string',
+            )
+            .map((img) => ({
+              mimeType: img.mimeType,
+              data: img.data,
+              name: typeof img.name === 'string' ? img.name : undefined,
+            }))
+        : undefined;
+      return {
+        type: 'prompt',
+        sessionId: parsed.sessionId,
+        text: parsed.text,
+        files,
+        images,
+      };
+    }
+
+    case 'permission_response': {
+      if (
+        typeof parsed.sessionId !== 'string' ||
+        typeof parsed.requestId !== 'string' ||
+        typeof parsed.optionId !== 'string'
+      ) {
+        throw new ValidationError(
+          'permission_response requires sessionId, requestId, and optionId',
+        );
+      }
+      return {
+        type: 'permission_response',
+        sessionId: parsed.sessionId,
+        requestId: parsed.requestId,
+        optionId: parsed.optionId,
+      };
+    }
+
+    case 'set_config': {
+      if (
+        typeof parsed.sessionId !== 'string' ||
+        typeof parsed.configId !== 'string' ||
+        typeof parsed.value !== 'string'
+      ) {
+        throw new ValidationError('set_config requires sessionId, configId, and value');
+      }
+      return {
+        type: 'set_config',
+        sessionId: parsed.sessionId,
+        configId: parsed.configId,
+        value: parsed.value,
+      };
+    }
+
+    case 'cancel': {
+      if (typeof parsed.sessionId !== 'string' || !parsed.sessionId) {
+        throw new ValidationError('cancel requires sessionId');
+      }
+      return { type: 'cancel', sessionId: parsed.sessionId };
+    }
+
+    default:
+      throw new ValidationError(`Unsupported WebSocket message type: ${parsed.type}`);
+  }
+}
+
+async function readJsonBody<T extends Record<string, unknown>>(req: {
+  json(): Promise<unknown>;
+}): Promise<T> {
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    throw new ValidationError('Invalid JSON request body');
+  }
+  if (!isObject(body)) {
+    throw new ValidationError('Request body must be a JSON object');
+  }
+  return body as T;
+}
+
+async function readOptionalJsonBody<T extends Record<string, unknown>>(req: {
+  text(): Promise<string>;
+}): Promise<T | null> {
+  const raw = await req.text();
+  if (!raw.trim()) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new ValidationError('Invalid JSON request body');
+  }
+  if (!isObject(parsed)) {
+    throw new ValidationError('Request body must be a JSON object');
+  }
+  return parsed as T;
+}
+
+/** Creates the Hono HTTP server, WebSocket gateway on `/ws`, and static PWA host. */
+export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
+  const app = new Hono();
+  const staticDir =
+    deps.staticDir ?? path.resolve(import.meta.dirname, '..', '..', '..', 'web', 'dist');
+
+  app.onError((err, c) => {
+    if (err instanceof AppError) {
+      return c.json(
+        { error: err.message, code: err.code },
+        err.statusCode as 400 | 403 | 404 | 409 | 413,
+      );
+    }
+    const message = err instanceof Error ? err.message : 'Internal server error';
+    return c.json({ error: message, code: 'INTERNAL_ERROR' }, 500);
+  });
+
+  // 1. Health
+  app.get('/api/health', async (c) => {
+    const health = await deps.sessionManager.probeHealth();
+    return c.json(health);
+  });
+
+  // 2. Workspaces CRUD
+  app.get('/api/workspaces', async (c) => {
+    const workspaces = await deps.workspaceRegistry.listWorkspaces();
+    return c.json({ workspaces, homeDir: os.homedir() });
+  });
+
+  app.post('/api/workspaces', async (c) => {
+    const body = await readJsonBody<{ path?: unknown; name?: unknown }>(c.req);
+    if (typeof body.path !== 'string') {
+      throw new ValidationError('path must be a string');
+    }
+    const workspace = await deps.workspaceRegistry.addWorkspace({
+      path: body.path,
+      name: typeof body.name === 'string' ? body.name : undefined,
+    });
+    return c.json({ workspace }, 201);
+  });
+
+  app.delete('/api/workspaces/:id', async (c) => {
+    await deps.workspaceRegistry.removeWorkspace(c.req.param('id'));
+    return c.json({ ok: true });
+  });
+
+  // 3. Local filesystem directory picker & @ file search
+  app.get('/api/fs/dirs', async (c) => {
+    const dirPath = c.req.query('path');
+    const result = await deps.workspaceRegistry.listSubdirectories(dirPath);
+    return c.json(result);
+  });
+
+  app.get('/api/workspaces/:id/files', async (c) => {
+    const ws = await deps.workspaceRegistry.getWorkspace(c.req.param('id'));
+    const q = c.req.query('q') ?? '';
+    const sessionId = c.req.query('sessionId');
+    let roots = [ws.path];
+    if (sessionId) {
+      const extras = await deps.workspaceRegistry.getSessionAdditionalDirs(sessionId);
+      roots = [ws.path, ...extras];
+    }
+    const res = await deps.workspaceRegistry.searchFiles(roots, q, 30);
+    return c.json(res);
+  });
+
+  app.get('/api/sessions/:id/files', async (c) => {
+    const q = c.req.query('q') ?? '';
+    const roots = await deps.sessionManager.getSessionRoots(c.req.param('id'));
+    const res = await deps.workspaceRegistry.searchFiles(roots, q, 30);
+    return c.json(res);
+  });
+
+  // 4. Sessions lifecycle
+  app.get('/api/sessions', async (c) => {
+    const listed = await deps.sessionManager.listSessions();
+    return c.json(listed);
+  });
+
+  app.post('/api/sessions', async (c) => {
+    const body = await readJsonBody<{
+      workspaceId?: unknown;
+      additionalDirectories?: unknown;
+    }>(c.req);
+    if (typeof body.workspaceId !== 'string' || !body.workspaceId) {
+      throw new ValidationError('workspaceId is required');
+    }
+    const additionalDirectories = Array.isArray(body.additionalDirectories)
+      ? body.additionalDirectories.filter((d): d is string => typeof d === 'string')
+      : undefined;
+    const snapshot = await deps.sessionManager.createSession({
+      workspaceId: body.workspaceId,
+      additionalDirectories,
+    });
+    return c.json({ snapshot }, 201);
+  });
+
+  app.post('/api/sessions/:id/load', async (c) => {
+    const body = await readOptionalJsonBody<{ workspaceId?: unknown }>(c.req);
+    const workspaceId =
+      body && typeof body.workspaceId === 'string' ? body.workspaceId : undefined;
+    const snapshot = await deps.sessionManager.loadSession(c.req.param('id'), workspaceId);
+    return c.json({ snapshot });
+  });
+
+  app.post('/api/sessions/:id/close', async (c) => {
+    await deps.sessionManager.closeSession(c.req.param('id'));
+    return c.json({ ok: true });
+  });
+
+  app.post('/api/sessions/:id/recover', async (c) => {
+    const snapshot = await deps.sessionManager.recoverSession(c.req.param('id'));
+    return c.json({ snapshot });
+  });
+
+  app.patch('/api/sessions/:id/workspace', async (c) => {
+    const body = await readJsonBody<{ workspaceId?: unknown }>(c.req);
+    if (typeof body.workspaceId !== 'string' || !body.workspaceId) {
+      throw new ValidationError('workspaceId is required');
+    }
+    await deps.sessionManager.bindSessionWorkspace(c.req.param('id'), body.workspaceId);
+    return c.json({ ok: true });
+  });
+
+  app.patch('/api/sessions/:id/directories', async (c) => {
+    const body = await readJsonBody<{ additionalDirectories?: unknown }>(c.req);
+    if (!Array.isArray(body.additionalDirectories)) {
+      throw new ValidationError('additionalDirectories must be an array of strings');
+    }
+    const dirs = body.additionalDirectories.filter((d): d is string => typeof d === 'string');
+    const snapshot = await deps.sessionManager.updateAdditionalDirectories(c.req.param('id'), dirs);
+    return c.json({
+      snapshot,
+      additionalDirectories: await deps.workspaceRegistry.getSessionAdditionalDirs(c.req.param('id')),
+    });
+  });
+
+  // 5. Git Diff & Artifacts (read-only)
+  app.get('/api/sessions/:id/diff', async (c) => {
+    const cwd = await deps.sessionManager.getSessionCwd(c.req.param('id'));
+    const summary = await deps.diffArtifactService.getDiffSummary(cwd);
+    return c.json(summary);
+  });
+
+  app.get('/api/sessions/:id/diff/file', async (c) => {
+    const filePath = c.req.query('path');
+    if (!filePath) {
+      throw new ValidationError('Query parameter "path" is required');
+    }
+    const cwd = await deps.sessionManager.getSessionCwd(c.req.param('id'));
+    const diff = await deps.diffArtifactService.getFileDiff(cwd, filePath);
+    return c.json(diff);
+  });
+
+  app.get('/api/sessions/:id/artifacts', async (c) => {
+    const list = await deps.diffArtifactService.listArtifacts(c.req.param('id'));
+    return c.json(list);
+  });
+
+  app.get('/api/sessions/:id/artifacts/content', async (c) => {
+    const relPath = c.req.query('path');
+    if (!relPath) {
+      throw new ValidationError('Query parameter "path" is required');
+    }
+    const artifact = await deps.diffArtifactService.readArtifact(c.req.param('id'), relPath);
+    const rawMode = c.req.query('raw');
+    if (rawMode === '1' || rawMode === 'true') {
+      const payload =
+        artifact.encoding === 'base64'
+          ? Buffer.from(artifact.content, 'base64')
+          : Buffer.from(artifact.content, 'utf8');
+      return new Response(payload, {
+        status: 200,
+        headers: {
+          'Content-Type': artifact.mimeType,
+          'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': "default-src 'none'; sandbox",
+        },
+      });
+    }
+    return c.json(artifact);
+  });
+
+  app.all('/api/*', (c) => c.json({ error: 'API route not found', code: 'NOT_FOUND' }, 404));
+
+  // 6. Static PWA hosting & SPA Fallback
+  app.get('*', async (c) => {
+    let staticRootReal: string;
+    try {
+      staticRootReal = await fs.realpath(staticDir);
+    } catch {
+      return c.text(
+        'agy_acp web bundle not built yet. Run "npm run build -w packages/web" or use Vite dev server.',
+        404,
+      );
+    }
+
+    const reqPath = c.req.path === '/' ? '/index.html' : c.req.path;
+    const rel = reqPath.replace(/^\/+/, '');
+    const candidate = path.resolve(staticRootReal, rel);
+
+    const serveFile = async (resolvedPath: string) => {
+      const data = await fs.readFile(resolvedPath);
+      const ext = path.extname(resolvedPath).toLowerCase();
+      const mime = STATIC_MIME_MAP[ext] ?? 'application/octet-stream';
+      const baseName = path.basename(resolvedPath);
+      const cacheControl =
+        baseName === 'index.html' || baseName === 'sw.js' || baseName === 'manifest.webmanifest'
+          ? 'no-cache'
+          : 'public, max-age=31536000, immutable';
+      return new Response(data, {
+        status: 200,
+        headers: {
+          'Content-Type': mime,
+          'Cache-Control': cacheControl,
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    };
+
+    try {
+      const resolved = await assertPathWithinRoots(candidate, [staticRootReal]);
+      const stat = await fs.stat(resolved);
+      if (stat.isFile()) {
+        return await serveFile(resolved);
+      }
+    } catch (err) {
+      if (!(err instanceof NotFoundError)) {
+        throw err;
+      }
+    }
+
+    // SPA Fallback for client routes (avoid serving index.html for missing .js/.css/.png assets)
+    if (!path.extname(reqPath)) {
+      const indexPath = path.join(staticRootReal, 'index.html');
+      try {
+        const stat = await fs.stat(indexPath);
+        if (stat.isFile()) {
+          return await serveFile(indexPath);
+        }
+      } catch {
+        // index.html missing
+      }
+    }
+
+    return c.text('Not found', 404);
+  });
+
+  // 7. Node HTTP server + WS upgrade server
+  const server = createAdaptorServer({ fetch: app.fetch }) as http.Server;
+  const wss = new WebSocketServer({
+    noServer: true,
+    maxPayload: 12 * 1024 * 1024,
+  });
+
+  const aliveSockets = new WeakMap<WebSocket, boolean>();
+
+  const heartbeatInterval = setInterval(() => {
+    for (const client of wss.clients) {
+      if (aliveSockets.get(client) === false) {
+        client.terminate();
+        continue;
+      }
+      aliveSockets.set(client, false);
+      try {
+        client.ping();
+      } catch {
+        client.terminate();
+      }
+    }
+  }, 25_000);
+  heartbeatInterval.unref();
+
+  server.on('upgrade', (req, socket, head) => {
+    const reqUrl = new URL(req.url ?? '/', 'http://localhost');
+    if (reqUrl.pathname !== '/ws') {
+      socket.destroy();
+      return;
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      wss.emit('connection', ws, req);
+    });
+  });
+
+  wss.on('connection', (ws) => {
+    aliveSockets.set(ws, true);
+    ws.on('pong', () => {
+      aliveSockets.set(ws, true);
+    });
+
+    const sink: WsClientSink = {
+      send(message: ServerWsMessage) {
+        if (ws.readyState === ws.OPEN) {
+          ws.send(JSON.stringify(message));
+        }
+      },
+    };
+
+    const sendError = (err: unknown, sessionId?: string) => {
+      const code = err instanceof AppError ? err.code : 'INTERNAL_ERROR';
+      const message = err instanceof Error ? err.message : String(err);
+      sink.send({ type: 'error', sessionId, code, message });
+    };
+
+    ws.on('message', (data) => {
+      const rawText = typeof data === 'string' ? data : data.toString('utf8');
+      let msg: ClientWsMessage;
+      try {
+        msg = parseClientWsMessage(rawText);
+      } catch (err) {
+        sendError(err);
+        return;
+      }
+
+      switch (msg.type) {
+        case 'subscribe_overview': {
+          deps.hub.subscribeOverview(sink);
+          break;
+        }
+        case 'subscribe': {
+          deps.hub.subscribeSession(msg.sessionId, sink, msg.lastSeq);
+          break;
+        }
+        case 'unsubscribe': {
+          deps.hub.unsubscribeSession(msg.sessionId, sink);
+          break;
+        }
+        case 'prompt': {
+          void deps.sessionManager
+            .sendPrompt(msg.sessionId, {
+              text: msg.text,
+              files: msg.files,
+              images: msg.images,
+            })
+            .catch((err) => sendError(err, msg.sessionId));
+          break;
+        }
+        case 'permission_response': {
+          try {
+            deps.sessionManager.respondPermission(msg.sessionId, msg.requestId, msg.optionId);
+          } catch (err) {
+            sendError(err, msg.sessionId);
+          }
+          break;
+        }
+        case 'set_config': {
+          void deps.sessionManager
+            .setConfig(msg.sessionId, msg.configId, msg.value)
+            .catch((err) => sendError(err, msg.sessionId));
+          break;
+        }
+        case 'cancel': {
+          void deps.sessionManager
+            .cancel(msg.sessionId)
+            .catch((err) => sendError(err, msg.sessionId));
+          break;
+        }
+      }
+    });
+
+    const cleanup = () => {
+      deps.hub.unsubscribeSink(sink);
+    };
+    ws.on('close', cleanup);
+    ws.on('error', cleanup);
+  });
+
+  wss.on('close', () => {
+    clearInterval(heartbeatInterval);
+  });
+
+  return {
+    app,
+    server,
+    wss,
+    async listen(host?: string, port?: number) {
+      const listenHost = host ?? deps.runtimeConfig.server.host;
+      const listenPort = port ?? deps.runtimeConfig.server.port;
+      await new Promise<void>((resolve, reject) => {
+        const onError = (err: Error) => {
+          server.off('listening', onListening);
+          reject(err);
+        };
+        const onListening = () => {
+          server.off('error', onError);
+          resolve();
+        };
+        server.once('error', onError);
+        server.once('listening', onListening);
+        server.listen(listenPort, listenHost);
+      });
+      const addr = server.address();
+      if (addr && typeof addr === 'object') {
+        return { host: addr.address, port: addr.port };
+      }
+      return { host: listenHost, port: listenPort };
+    },
+    async close() {
+      clearInterval(heartbeatInterval);
+      for (const client of wss.clients) {
+        try {
+          client.terminate();
+        } catch {
+          // Ignore
+        }
+      }
+      await new Promise<void>((resolve) => {
+        wss.close(() => resolve());
+      });
+      if (server.listening) {
+        await new Promise<void>((resolve) => {
+          server.close(() => resolve());
+        });
+      }
+    },
+  };
+}
