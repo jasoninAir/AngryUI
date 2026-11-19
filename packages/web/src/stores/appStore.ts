@@ -67,7 +67,11 @@ interface AppState {
   removeWorkspace: (id: string) => Promise<void>;
 
   createNewSession: (workspaceId: string, additionalDirectories?: string[]) => Promise<void>;
-  selectSession: (sessionId: string, fallbackWorkspaceId?: string) => Promise<void>;
+  selectSession: (
+    sessionId: string,
+    fallbackWorkspaceId?: string,
+    options?: { force?: boolean },
+  ) => Promise<void>;
   closeActiveWorker: (sessionId: string) => Promise<void>;
   recoverErroredSession: (sessionId: string) => Promise<void>;
   bindSessionWorkspace: (sessionId: string, workspaceId: string) => Promise<void>;
@@ -78,12 +82,14 @@ interface AppState {
     files?: string[],
     images?: Array<{ mimeType: string; data: string; name?: string }>,
   ) => Promise<void>;
-  respondPermission: (sessionId: string, requestId: string, optionId: string) => void;
+  respondPermission: (sessionId: string, requestId: string, optionId: string) => boolean;
   setConfigOption: (sessionId: string, configId: string, value: string) => void;
   cancelActiveTurn: (sessionId: string) => void;
 
   handleWsMessage: (msg: ServerWsMessage) => void;
 }
+
+const lastAutoReloadAt = new Map<string, number>();
 
 export const useAppStore = create<AppState>((set, get) => ({
   initialized: false,
@@ -110,7 +116,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     wsClient.start({
       onStatusChange: (wsStatus) => set({ wsStatus }),
       onMessage: (msg) => get().handleWsMessage(msg),
-      getLastSeq: (sessionId) => get().snapshots[sessionId]?.latestSeq,
+      getLastCursor: (sessionId) => {
+        const snap = get().snapshots[sessionId];
+        return snap ? { lastSeq: snap.latestSeq, epoch: snap.epoch } : undefined;
+      },
     });
 
     await Promise.allSettled([
@@ -207,7 +216,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         loadingSessionId: null,
         sidebarOpen: false,
       }));
-      wsClient.subscribeSession(snapshot.sessionId, snapshot.latestSeq);
+      wsClient.subscribeSession(snapshot.sessionId, snapshot.latestSeq, snapshot.epoch);
       await Promise.allSettled([get().refreshSessions(), get().refreshDiffSummary(snapshot.sessionId)]);
     } catch (err) {
       set({
@@ -218,12 +227,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  async selectSession(sessionId: string, fallbackWorkspaceId?: string) {
+  async selectSession(sessionId: string, fallbackWorkspaceId?: string, options?: { force?: boolean }) {
     set({ loadingSessionId: sessionId, globalError: null });
     try {
       const existing = get().snapshots[sessionId];
       let snapshot = existing;
-      if (!snapshot || !snapshot.isLoaded) {
+      if (options?.force || !snapshot || !snapshot.isLoaded) {
         const res = await api.loadSession(sessionId, fallbackWorkspaceId);
         snapshot = res.snapshot;
       }
@@ -234,7 +243,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         loadingSessionId: null,
         sidebarOpen: false,
       }));
-      wsClient.subscribeSession(sessionId, snapshot.latestSeq);
+      wsClient.subscribeSession(sessionId, snapshot.latestSeq, snapshot.epoch);
       await Promise.allSettled([get().refreshSessions(), get().refreshDiffSummary(sessionId)]);
     } catch (err) {
       set({
@@ -272,7 +281,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         snapshots: { ...state.snapshots, [sessionId]: snapshot },
         loadingSessionId: null,
       }));
-      wsClient.subscribeSession(sessionId, snapshot.latestSeq);
+      wsClient.subscribeSession(sessionId, snapshot.latestSeq, snapshot.epoch);
       await get().refreshSessions();
     } catch (err) {
       set({
@@ -303,7 +312,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       set((state) => ({
         snapshots: { ...state.snapshots, [sessionId]: res.snapshot! },
       }));
-      wsClient.subscribeSession(sessionId, res.snapshot.latestSeq);
+      wsClient.subscribeSession(sessionId, res.snapshot.latestSeq, res.snapshot.epoch);
     }
     await get().refreshSessions();
   },
@@ -336,6 +345,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (!ok) {
       set({ globalError: 'WebSocket 未连接，请等待重连后重试审批' });
     }
+    return ok;
   },
 
   setConfigOption(sessionId, configId, value) {
@@ -361,26 +371,36 @@ export const useAppStore = create<AppState>((set, get) => ({
         for (const item of msg.sessions) {
           nextMap[item.sessionId] = item;
         }
-        set((state) => ({
-          overviewBySession: nextMap,
-          sessionGroups: state.sessionGroups.map((group) => ({
-            ...group,
-            sessions: group.sessions.map((s) => {
-              const live = nextMap[s.sessionId];
-              if (!live) {
-                return { ...s, isLoaded: false, status: 'idle', pendingPermissionCount: 0 };
-              }
-              return {
-                ...s,
-                title: live.title,
-                status: live.status,
-                isLoaded: live.isLoaded,
-                pendingPermissionCount: live.pendingPermissionCount,
-                updatedAt: live.updatedAt ?? s.updatedAt,
-              };
-            }),
-          })),
-        }));
+        set((state) => {
+          const nextSnapshots: Record<string, SessionSnapshot> = {};
+          for (const [sid, snap] of Object.entries(state.snapshots)) {
+            const live = nextMap[sid];
+            nextSnapshots[sid] = live
+              ? { ...snap, isLoaded: live.isLoaded }
+              : { ...snap, isLoaded: false };
+          }
+          return {
+            overviewBySession: nextMap,
+            snapshots: nextSnapshots,
+            sessionGroups: state.sessionGroups.map((group) => ({
+              ...group,
+              sessions: group.sessions.map((s) => {
+                const live = nextMap[s.sessionId];
+                if (!live) {
+                  return { ...s, isLoaded: false, status: 'idle', pendingPermissionCount: 0 };
+                }
+                return {
+                  ...s,
+                  title: live.title,
+                  status: live.status,
+                  isLoaded: live.isLoaded,
+                  pendingPermissionCount: live.pendingPermissionCount,
+                  updatedAt: live.updatedAt ?? s.updatedAt,
+                };
+              }),
+            })),
+          };
+        });
         break;
       }
 
@@ -421,8 +441,14 @@ export const useAppStore = create<AppState>((set, get) => ({
 
       case 'error': {
         if (msg.code === 'SESSION_NOT_LOADED' && msg.sessionId && msg.sessionId === get().activeSessionId) {
-          // Worker was reaped (e.g. server restart or 30m idle timeout) -> reload transparently
-          void get().selectSession(msg.sessionId);
+          const now = Date.now();
+          const lastAt = lastAutoReloadAt.get(msg.sessionId) ?? 0;
+          if (get().loadingSessionId !== msg.sessionId && now - lastAt > 3000) {
+            lastAutoReloadAt.set(msg.sessionId, now);
+            void get()
+              .selectSession(msg.sessionId, undefined, { force: true })
+              .catch(() => {});
+          }
           return;
         }
         set({ globalError: msg.message });

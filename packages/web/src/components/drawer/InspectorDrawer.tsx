@@ -131,7 +131,11 @@ export function InspectorDrawer() {
   useEffect(() => {
     setSelectedFile(null);
     setFileDiff(null);
+    setDiffError(null);
     setSelectedArtifact(null);
+    setArtifactError(null);
+    setArtifactEntries([]);
+    setArtifactsExists(false);
   }, [activeSessionId]);
 
   useEffect(() => {
@@ -186,15 +190,19 @@ export function InspectorDrawer() {
 
   const handleRefresh = () => {
     if (inspectorTab === 'changes') {
-      void refreshDiffSummary(activeSessionId);
+      void refreshDiffSummary(activeSessionId).catch(() => {});
       if (selectedFile) void openFileDiff(selectedFile);
     } else {
       setArtifactsLoading(true);
+      setArtifactError(null);
       api
         .fetchArtifacts(activeSessionId)
         .then((res) => {
           setArtifactsExists(res.exists);
           setArtifactEntries(res.entries);
+        })
+        .catch((err) => {
+          setArtifactError(err instanceof Error ? err.message : '加载产物失败');
         })
         .finally(() => setArtifactsLoading(false));
     }

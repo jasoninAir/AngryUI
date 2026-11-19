@@ -291,4 +291,25 @@ describe('ACP Adapter & SessionManager Integration (Mock ACP Server)', () => {
       }
     }
   });
+
+  it('rejects out-of-root additionalDirectories before spawning session and deduplicates concurrent loadSession', async () => {
+    const outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), 'agy-acp-outside-dir-'));
+    try {
+      await expect(
+        manager.createSession({ workspaceId, additionalDirectories: [outsideDir] }),
+      ).rejects.toThrow(SecurityError);
+
+      await registry.bindSessionToWorkspace('hist-valid', workspaceId);
+      const [sA, sB] = await Promise.all([
+        manager.loadSession('hist-valid'),
+        manager.loadSession('hist-valid'),
+      ]);
+      expect(sA.sessionId).toBe('hist-valid');
+      expect(sB.sessionId).toBe('hist-valid');
+      expect(sA.messages).toHaveLength(2);
+      expect(sB.messages).toHaveLength(2);
+    } finally {
+      await fs.rm(outsideDir, { recursive: true, force: true });
+    }
+  });
 });

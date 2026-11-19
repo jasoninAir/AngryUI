@@ -276,7 +276,10 @@ export class AcpAdapter {
       }
     });
 
-    proc.on('exit', (code, signal) => {
+    let processEnded = false;
+    const handleProcessEnded = (code: number | null, signal: NodeJS.Signals | null) => {
+      if (processEnded) return;
+      processEnded = true;
       if (stderrRemainder) {
         this.stderrLines.push(stderrRemainder);
         stderrRemainder = '';
@@ -287,11 +290,13 @@ export class AcpAdapter {
       if (!this.disposed) {
         this.options.onExit?.({ code, signal, stderr: [...this.stderrLines] });
       }
-    });
+    };
 
+    proc.on('exit', (code, signal) => handleProcessEnded(code, signal));
+    proc.on('close', (code, signal) => handleProcessEnded(code, signal));
     proc.on('error', (err) => {
       this.stderrLines.push(`Process error: ${err.message}`);
-      this.cancelAllPendingPermissions();
+      handleProcessEnded(null, null);
     });
 
     const rawReadable = Readable.toWeb(proc.stdout) as ReadableStream<Uint8Array>;
@@ -361,21 +366,8 @@ export class AcpAdapter {
 
       return new Promise((resolve) => {
         let settled = false;
-        const finish = (
-          outcome: { outcome: 'selected'; optionId: string } | { outcome: 'cancelled' },
-        ) => {
-          if (settled) return;
-          settled = true;
-          this.pendingPermissions.delete(reqId);
-          resolve({ outcome });
-        };
-
-        this.pendingPermissions.set(reqId, {
-          sessionId,
-          resolve: finish,
-        });
-
         const onAbort = () => {
+          if (settled) return;
           this.options.onEvent?.(sessionId, {
             type: 'permission_resolved',
             requestId: reqId,
@@ -384,6 +376,21 @@ export class AcpAdapter {
           });
           finish({ outcome: 'cancelled' });
         };
+
+        const finish = (
+          outcome: { outcome: 'selected'; optionId: string } | { outcome: 'cancelled' },
+        ) => {
+          if (settled) return;
+          settled = true;
+          ctx.signal.removeEventListener('abort', onAbort);
+          this.pendingPermissions.delete(reqId);
+          resolve({ outcome });
+        };
+
+        this.pendingPermissions.set(reqId, {
+          sessionId,
+          resolve: finish,
+        });
 
         if (ctx.signal.aborted) {
           onAbort();
@@ -443,7 +450,8 @@ export class AcpAdapter {
     if (
       updateType === 'user_message_chunk' ||
       updateType === 'agent_message_chunk' ||
-      updateType === 'agent_thought_chunk'
+      updateType === 'agent_thought_chunk' ||
+      updateType === 'compaction_summary_chunk'
     ) {
       const content = updateObj.content as Record<string, unknown> | undefined;
       const contentType = content?.type;
@@ -466,6 +474,22 @@ export class AcpAdapter {
     this.dispatchSessionUpdate(sessionId, update);
   }
 
+  private mergeLegacyModeIfNeeded(sessionId: string, nextOptions: ConfigOption[]): ConfigOption[] {
+    if (
+      this.legacyModeBySession.get(sessionId) === true &&
+      !nextOptions.some((o) => o.id === 'mode' || o.category === 'mode')
+    ) {
+      const prevMode = this.lastConfigBySession
+        .get(sessionId)
+        ?.find((o) => o.id === 'mode' || o.category === 'mode');
+      if (prevMode) {
+        return [...nextOptions, prevMode];
+      }
+    }
+    this.legacyModeBySession.set(sessionId, false);
+    return nextOptions;
+  }
+
   private dispatchSessionUpdate(sessionId: string, update: SessionUpdate): void {
     switch (update.sessionUpdate) {
       case 'agent_thought_chunk': {
@@ -473,6 +497,12 @@ export class AcpAdapter {
           this.options.onEvent?.(sessionId, {
             type: 'thought_delta',
             delta: update.content.text,
+          });
+        } else {
+          this.options.onEvent?.(sessionId, {
+            type: 'unknown_event',
+            rawType: `agent_thought_chunk:${update.content.type}`,
+            payload: update.content,
           });
         }
         break;
@@ -539,11 +569,11 @@ export class AcpAdapter {
 
       case 'config_option_update': {
         const { configOptions } = normalizeConfigOptions(update.configOptions, null);
-        this.lastConfigBySession.set(sessionId, configOptions);
-        this.legacyModeBySession.set(sessionId, false);
+        const merged = this.mergeLegacyModeIfNeeded(sessionId, configOptions);
+        this.lastConfigBySession.set(sessionId, merged);
         this.options.onEvent?.(sessionId, {
           type: 'config_updated',
-          configOptions,
+          configOptions: merged,
         });
         break;
       }
@@ -858,8 +888,9 @@ export class AcpAdapter {
 
     const res = await conn.agent.request(methods.agent.session.setConfigOption, req);
     const { configOptions } = normalizeConfigOptions(res.configOptions, null);
-    this.lastConfigBySession.set(params.sessionId, configOptions);
-    return configOptions;
+    const merged = this.mergeLegacyModeIfNeeded(params.sessionId, configOptions);
+    this.lastConfigBySession.set(params.sessionId, merged);
+    return merged;
   }
 
   async cancel(sessionId: string): Promise<void> {

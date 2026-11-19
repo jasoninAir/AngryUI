@@ -125,7 +125,7 @@ export class ConfigStore {
 
   private async writeAtomically(config: AppConfig): Promise<void> {
     const dir = path.dirname(this.configPath);
-    await fs.mkdir(dir, { recursive: true });
+    await fs.mkdir(dir, { recursive: true, mode: 0o700 });
     const tmpPath = path.join(
       dir,
       `.${path.basename(this.configPath)}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`,

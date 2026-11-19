@@ -8,6 +8,14 @@ export interface InitSnapshotParams {
   additionalDirectories?: string[];
   title?: string;
   updatedAt?: string | null;
+  epoch?: string;
+}
+
+function generateEpoch(): string {
+  if (typeof globalThis.crypto?.randomUUID === 'function') {
+    return globalThis.crypto.randomUUID();
+  }
+  return `ep-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export function createEmptySnapshot(init: InitSnapshotParams): SessionSnapshot {
@@ -19,12 +27,14 @@ export function createEmptySnapshot(init: InitSnapshotParams): SessionSnapshot {
     title: init.title || '新会话',
     status: 'idle',
     isLoaded: true,
+    epoch: init.epoch ?? generateEpoch(),
     latestSeq: 0,
     messages: [],
     configOptions: [],
     availableCommands: [],
     usage: null,
     pendingPermission: null,
+    pendingPermissions: [],
     error: null,
     updatedAt: init.updatedAt ?? new Date().toISOString(),
   };
@@ -207,23 +217,28 @@ export function applyDomainEventToSnapshot(
     }
 
     case 'permission_request': {
+      const existingQueue = snapshot.pendingPermissions ?? [];
+      const deduped = existingQueue.some((p) => p.requestId === event.permission.requestId)
+        ? existingQueue
+        : [...existingQueue, event.permission];
       return {
         ...snapshot,
         status: 'awaiting_permission',
-        pendingPermission: event.permission,
+        pendingPermissions: deduped,
+        pendingPermission: deduped[0] ?? null,
         updatedAt: timestamp,
       };
     }
 
     case 'permission_resolved': {
-      const stillPending =
-        snapshot.pendingPermission && snapshot.pendingPermission.requestId !== event.requestId
-          ? snapshot.pendingPermission
-          : null;
+      const existingQueue = snapshot.pendingPermissions ?? [];
+      const nextQueue = existingQueue.filter((p) => p.requestId !== event.requestId);
+      const nextHead = nextQueue[0] ?? null;
       return {
         ...snapshot,
-        pendingPermission: stillPending,
-        status: stillPending ? 'awaiting_permission' : 'running',
+        pendingPermissions: nextQueue,
+        pendingPermission: nextHead,
+        status: nextHead ? 'awaiting_permission' : 'running',
         updatedAt: timestamp,
       };
     }
@@ -271,6 +286,7 @@ export function applyDomainEventToSnapshot(
         ...snapshot,
         status: 'idle',
         pendingPermission: null,
+        pendingPermissions: [],
         messages,
         updatedAt: timestamp,
       };
@@ -281,6 +297,7 @@ export function applyDomainEventToSnapshot(
         ...snapshot,
         status: 'error',
         pendingPermission: null,
+        pendingPermissions: [],
         error: {
           message: event.message,
           isAuthError: event.isAuthError,

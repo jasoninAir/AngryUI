@@ -7,6 +7,7 @@ export type ClientWsMessage =
       type: 'subscribe';
       sessionId: string;
       lastSeq?: number;
+      epoch?: string;
     }
   | {
       type: 'unsubscribe';
@@ -60,6 +61,7 @@ export type ServerWsMessage =
       sessionId: string;
       lastSeq: number;
       replayed: number;
+      epoch?: string;
     }
   | {
       type: 'error';

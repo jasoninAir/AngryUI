@@ -275,10 +275,12 @@ export function TopBar() {
       {otherPendingSession && (
         <button
           type="button"
-          onClick={() => void selectSession(otherPendingSession.sessionId)}
+          onClick={() => {
+            void selectSession(otherPendingSession.sessionId).catch(() => {});
+          }}
           className="flex w-full items-center justify-between gap-2 border-t border-rose-500/30 bg-rose-500/15 px-3 py-2 text-left text-xs text-rose-200 hover:bg-rose-500/20"
         >
-          <span className="flex items-center gap-1.5 truncate font-medium">
+          <span className="flex min-w-0 items-center gap-1.5 truncate font-medium">
             <ShieldAlert className="h-4 w-4 shrink-0 animate-pulse text-rose-400" />
             <span className="truncate">
               后台会话「{otherPendingSession.title}」正在等待工具权限审批

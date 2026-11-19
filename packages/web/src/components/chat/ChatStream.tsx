@@ -122,6 +122,16 @@ function ToolCallCard({ block }: { block: Extract<MessageBlock, { type: 'tool_ca
               </pre>
             </div>
           )}
+          {block.content !== undefined && (
+            <div>
+              <div className="mb-1 text-slate-500">工具内容</div>
+              <pre className="max-h-48 overflow-auto rounded bg-slate-900 p-2 font-mono text-slate-300">
+                {typeof block.content === 'string'
+                  ? block.content
+                  : JSON.stringify(block.content, null, 2)}
+              </pre>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -196,6 +206,19 @@ function AssistantMessageView({
 
 function StickyPermissionCard({ permission }: { permission: PendingPermission }) {
   const respondPermission = useAppStore((s) => s.respondPermission);
+  const wsStatus = useAppStore((s) => s.wsStatus);
+  const pendingCount = useAppStore((s) => {
+    const snap = s.snapshots[permission.sessionId];
+    return snap?.pendingPermissions?.length ?? (snap?.pendingPermission ? 1 : 0);
+  });
+  const [submittedRequestId, setSubmittedRequestId] = useState<string | null>(null);
+  const isSubmitting = submittedRequestId === permission.requestId;
+
+  useEffect(() => {
+    if (wsStatus !== 'connected') {
+      setSubmittedRequestId(null);
+    }
+  }, [wsStatus]);
 
   const detailText = useMemo(() => {
     if (permission.toolCall.rawInput !== undefined) {
@@ -216,6 +239,11 @@ function StickyPermissionCard({ permission }: { permission: PendingPermission })
         <div className="min-w-0 flex-1">
           <div className="text-xs font-semibold text-rose-200">
             需要权限审批：{permission.toolCall.title || permission.toolCall.kind || '工具执行'}
+            {pendingCount > 1 && (
+              <span className="ml-2 rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-medium text-rose-300">
+                待审批 1/{pendingCount}
+              </span>
+            )}
           </div>
           {detailText && (
             <pre className="mt-1.5 max-h-24 overflow-auto rounded-lg bg-slate-950 p-2 font-mono text-[11px] text-slate-300">
@@ -230,10 +258,18 @@ function StickyPermissionCard({ permission }: { permission: PendingPermission })
                 <button
                   key={opt.optionId}
                   type="button"
-                  onClick={() =>
-                    respondPermission(permission.sessionId, permission.requestId, opt.optionId)
-                  }
-                  className={`min-h-[40px] rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    const sent = respondPermission(
+                      permission.sessionId,
+                      permission.requestId,
+                      opt.optionId,
+                    );
+                    if (sent) {
+                      setSubmittedRequestId(permission.requestId);
+                    }
+                  }}
+                  className={`min-h-[40px] rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
                     isReject
                       ? 'border border-rose-500/40 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25'
                       : isAllow

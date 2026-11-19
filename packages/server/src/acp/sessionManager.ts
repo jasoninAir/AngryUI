@@ -1,5 +1,5 @@
 import * as crypto from 'node:crypto';
-import * as os from 'node:os';
+import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import type {
   AgyConfig,
@@ -18,10 +18,15 @@ import {
   ConflictError,
   FileTooLargeError,
   NotFoundError,
+  SecurityError,
   ValidationError,
 } from '../errors.js';
 import type { SessionEventHub } from '../hub/sessionEventHub.js';
-import { readSafeTextFile, validateSessionId } from '../security/pathGuard.js';
+import {
+  assertPathWithinRoots,
+  readSafeTextFile,
+  validateSessionId,
+} from '../security/pathGuard.js';
 import type { WorkspaceRegistry } from '../workspace/workspaceRegistry.js';
 import {
   AcpAdapter,
@@ -34,6 +39,9 @@ import {
 
 const MAX_EMBEDDED_FILE_BYTES = 256 * 1024;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_IMAGE_BASE64_CHARS = Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 4;
+const MAX_PROMPT_FILES = 30;
+const MAX_PROMPT_IMAGES = 5;
 const ALLOWED_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const SERVER_VERSION = '0.1.0';
 
@@ -75,6 +83,8 @@ export class SessionManager {
   private readonly onIdleReap?: (sessionId: string) => void;
 
   private readonly workers = new Map<string, ManagedWorker>();
+  private readonly inFlightAdapters = new Set<AcpAdapter>();
+  private readonly sessionLocks = new Map<string, Promise<void>>();
   private readonly earlyEvents = new Map<string, DomainEvent[]>();
   private readonly sessionListCache = new Map<string, NormalizedSessionListEntry>();
 
@@ -132,6 +142,60 @@ export class SessionManager {
     return minutes * 60 * 1000;
   }
 
+  private runSessionOp<T>(sessionId: string, fn: () => Promise<T>): Promise<T> {
+    const prev = this.sessionLocks.get(sessionId) ?? Promise.resolve();
+    const run = prev.then(fn, fn);
+    const tail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.sessionLocks.set(sessionId, tail);
+    void tail.finally(() => {
+      if (this.sessionLocks.get(sessionId) === tail) {
+        this.sessionLocks.delete(sessionId);
+      }
+    });
+    return run;
+  }
+
+  private async validatePathInAllowedRoots(
+    candidate: string | undefined,
+    allowedRoots: string[],
+  ): Promise<string | null> {
+    if (!candidate) return null;
+    try {
+      const resolved = await assertPathWithinRoots(candidate, allowedRoots);
+      const stat = await fs.stat(resolved);
+      return stat.isDirectory() ? resolved : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async filterValidAdditionalDirs(
+    dirs: string[],
+    allowedRoots: string[],
+  ): Promise<string[]> {
+    const valid: string[] = [];
+    const seen = new Set<string>();
+    for (const dir of dirs) {
+      const resolved = await this.validatePathInAllowedRoots(dir, allowedRoots);
+      if (resolved && !seen.has(resolved)) {
+        seen.add(resolved);
+        valid.push(resolved);
+      }
+    }
+    return valid;
+  }
+
+  private async getDefaultFallbackCwd(allowedRoots: string[]): Promise<string> {
+    for (const root of allowedRoots) {
+      const valid = await this.validatePathInAllowedRoots(root, allowedRoots);
+      if (valid) return valid;
+    }
+    throw new SecurityError('No accessible allowed root directory configured');
+  }
+
   private async ensureCatalogAdapter(): Promise<AcpAdapter> {
     if (this.catalogAdapter && this.catalogAdapter.isRunning()) {
       return this.catalogAdapter;
@@ -160,13 +224,21 @@ export class SessionManager {
         },
       });
       this.catalogAdapter = adapter;
-      const initRes = await adapter.initialize();
-      this.healthState = {
-        ...this.healthState,
-        agentInfo: initRes.agentInfo,
-        protocolVersion: initRes.protocolVersion,
-        agentCapabilities: initRes.agentCapabilities,
-      };
+      try {
+        const initRes = await adapter.initialize();
+        this.healthState = {
+          ...this.healthState,
+          agentInfo: initRes.agentInfo,
+          protocolVersion: initRes.protocolVersion,
+          agentCapabilities: initRes.agentCapabilities,
+        };
+      } catch (err) {
+        if (this.catalogAdapter === adapter) {
+          this.catalogAdapter = null;
+        }
+        await adapter.dispose();
+        throw err;
+      }
     })();
 
     this.catalogInitPromise = initRun.finally(() => {
@@ -242,11 +314,16 @@ export class SessionManager {
 
     const mergedById = new Map<string, SessionListItem>();
     for (const entry of entries) {
-      const mappedWsId = config.sessionWorkspaceMap[entry.sessionId];
+      const mappedWsId = Object.hasOwn(config.sessionWorkspaceMap, entry.sessionId)
+        ? config.sessionWorkspaceMap[entry.sessionId]
+        : undefined;
       const workspaceId = mappedWsId && workspaceIds.has(mappedWsId) ? mappedWsId : null;
       const snap = this.hub.getSnapshot(entry.sessionId);
       const isLoaded = this.workers.has(entry.sessionId) && Boolean(snap);
-      const storedExtra = config.sessionAdditionalDirs?.[entry.sessionId];
+      const storedExtra =
+        config.sessionAdditionalDirs && Object.hasOwn(config.sessionAdditionalDirs, entry.sessionId)
+          ? config.sessionAdditionalDirs[entry.sessionId]
+          : undefined;
 
       mergedById.set(entry.sessionId, {
         sessionId: entry.sessionId,
@@ -256,7 +333,7 @@ export class SessionManager {
         updatedAt: snap?.updatedAt ?? entry.updatedAt,
         status: snap?.status ?? 'idle',
         isLoaded,
-        pendingPermissionCount: snap?.pendingPermission ? 1 : 0,
+        pendingPermissionCount: snap?.pendingPermissions.length ?? 0,
         additionalDirectories: snap?.additionalDirectories ?? storedExtra ?? entry.additionalDirectories,
       });
     }
@@ -274,7 +351,7 @@ export class SessionManager {
         updatedAt: snap.updatedAt,
         status: snap.status,
         isLoaded: true,
-        pendingPermissionCount: snap.pendingPermission ? 1 : 0,
+        pendingPermissionCount: snap.pendingPermissions.length,
         additionalDirectories: snap.additionalDirectories,
       });
     }
@@ -405,9 +482,15 @@ export class SessionManager {
     additionalDirectories?: string[];
   }): Promise<SessionSnapshot> {
     const workspace = await this.workspaceRegistry.getWorkspace(params.workspaceId);
-    const agyCfg = await this.getEffectiveAgyConfig();
+    const extraDirs = params.additionalDirectories ?? [];
+    const resolvedExtras =
+      extraDirs.length > 0 ? await this.workspaceRegistry.validateAdditionalDirs(extraDirs) : [];
 
+    const agyCfg = await this.getEffectiveAgyConfig();
     const adapter = this.spawnSessionAdapter(agyCfg, workspace.path);
+    this.inFlightAdapters.add(adapter);
+    let createdSessionId: string | null = null;
+
     try {
       const initRes = await adapter.initialize();
       this.healthState = {
@@ -417,21 +500,20 @@ export class SessionManager {
         agentCapabilities: initRes.agentCapabilities,
       };
 
-      const extraDirs = params.additionalDirectories ?? [];
       const setup = await adapter.newSession({
         cwd: workspace.path,
-        additionalDirectories: extraDirs,
+        additionalDirectories: resolvedExtras,
       });
+      createdSessionId = setup.sessionId;
       this.healthState = {
         ...this.healthState,
         authHealthy: true,
         authErrorMessage: undefined,
       };
 
-      const resolvedExtras =
-        extraDirs.length > 0
-          ? await this.workspaceRegistry.setSessionAdditionalDirs(setup.sessionId, extraDirs)
-          : [];
+      if (resolvedExtras.length > 0) {
+        await this.workspaceRegistry.setSessionAdditionalDirs(setup.sessionId, resolvedExtras);
+      }
       await this.workspaceRegistry.bindSessionToWorkspace(setup.sessionId, workspace.id);
 
       this.hub.ensureSession({
@@ -451,6 +533,7 @@ export class SessionManager {
       };
       this.attachWorkerRef(adapter, worker);
       this.workers.set(setup.sessionId, worker);
+      this.inFlightAdapters.delete(adapter);
 
       if (setup.configOptions.length > 0) {
         this.hub.publish(setup.sessionId, {
@@ -462,6 +545,10 @@ export class SessionManager {
 
       return this.hub.getSnapshot(setup.sessionId)!;
     } catch (err) {
+      this.inFlightAdapters.delete(adapter);
+      if (createdSessionId) {
+        this.earlyEvents.delete(createdSessionId);
+      }
       const stderr = adapter.getStderrLines();
       if (isAuthFailure(err, stderr)) {
         this.healthState = {
@@ -475,9 +562,10 @@ export class SessionManager {
     }
   }
 
-  async loadSession(sessionId: string, fallbackWorkspaceId?: string): Promise<SessionSnapshot> {
-    validateSessionId(sessionId);
-
+  private async loadSessionLocked(
+    sessionId: string,
+    fallbackWorkspaceId?: string,
+  ): Promise<SessionSnapshot> {
     const existingWorker = this.workers.get(sessionId);
     const existingSnap = this.hub.getSnapshot(sessionId);
     if (existingWorker && existingWorker.adapter.isRunning() && existingSnap && existingSnap.status !== 'error') {
@@ -497,27 +585,33 @@ export class SessionManager {
       workspaceId = fallbackWorkspaceId;
     }
 
+    const allowedRoots = await this.workspaceRegistry.getAllowedRoots();
     const cached = this.sessionListCache.get(sessionId);
-    let cwd = cached?.cwd;
+    let cwd: string | null = null;
     if (workspaceId) {
       try {
         const ws = await this.workspaceRegistry.getWorkspace(workspaceId);
-        // PRD 2: session/list without cwd fills启动目录; prefer bound workspace path
-        cwd = ws.path;
+        // PRD 2: session/list without cwd fills startup dir; prefer bound workspace path
+        cwd = await this.validatePathInAllowedRoots(ws.path, allowedRoots);
       } catch {
         workspaceId = null;
       }
     }
     if (!cwd) {
-      cwd = os.homedir();
+      cwd = await this.validatePathInAllowedRoots(cached?.cwd, allowedRoots);
+    }
+    if (!cwd) {
+      cwd = await this.getDefaultFallbackCwd(allowedRoots);
     }
 
     const storedExtras = await this.workspaceRegistry.getSessionAdditionalDirs(sessionId);
-    const additionalDirectories =
+    const rawExtras =
       storedExtras.length > 0 ? storedExtras : (cached?.additionalDirectories ?? []);
+    const additionalDirectories = await this.filterValidAdditionalDirs(rawExtras, allowedRoots);
 
     const agyCfg = await this.getEffectiveAgyConfig();
     const adapter = this.spawnSessionAdapter(agyCfg, cwd);
+    this.inFlightAdapters.add(adapter);
 
     try {
       await adapter.initialize();
@@ -539,6 +633,7 @@ export class SessionManager {
       };
       this.attachWorkerRef(adapter, worker);
       this.workers.set(sessionId, worker);
+      this.inFlightAdapters.delete(adapter);
 
       this.hub.beginHydration(sessionId);
       let setup;
@@ -580,6 +675,8 @@ export class SessionManager {
 
       return this.hub.getSnapshot(sessionId)!;
     } catch (err) {
+      this.inFlightAdapters.delete(adapter);
+      this.earlyEvents.delete(sessionId);
       const worker = this.workers.get(sessionId);
       if (worker?.adapter === adapter) {
         worker.closing = true;
@@ -598,6 +695,13 @@ export class SessionManager {
     }
   }
 
+  async loadSession(sessionId: string, fallbackWorkspaceId?: string): Promise<SessionSnapshot> {
+    validateSessionId(sessionId);
+    return this.runSessionOp(sessionId, () =>
+      this.loadSessionLocked(sessionId, fallbackWorkspaceId),
+    );
+  }
+
   async sendPrompt(
     sessionId: string,
     input: {
@@ -608,126 +712,140 @@ export class SessionManager {
   ): Promise<{ messageId: string }> {
     validateSessionId(sessionId);
 
-    let worker = this.workers.get(sessionId);
-    if (!worker || !worker.adapter.isRunning()) {
-      await this.loadSession(sessionId);
-      worker = this.workers.get(sessionId);
-    }
-    const snapshot = this.hub.getSnapshot(sessionId);
-    if (!worker || !snapshot) {
-      throw new NotFoundError(`Session not loaded: ${sessionId}`);
-    }
-
-    if (snapshot.status === 'awaiting_permission') {
-      throw new ConflictError('当前有待审批的工具请求，请先完成审批后再发送消息');
-    }
-    if (snapshot.status === 'running') {
-      throw new ConflictError('当前会话正在生成中，请等待完成或点击停止');
-    }
-    if (snapshot.status === 'error') {
-      throw new ConflictError('当前会话处于异常状态，请先点击恢复会话');
-    }
-
-    const text = typeof input.text === 'string' ? input.text : '';
-    const filePaths = Array.isArray(input.files) ? input.files : [];
-    const rawImages = Array.isArray(input.images) ? input.images : [];
-
-    if (!text.trim() && filePaths.length === 0 && rawImages.length === 0) {
-      throw new ValidationError('Prompt must include text, files, or images');
-    }
-
-    const allowedFileRoots = [snapshot.cwd, ...snapshot.additionalDirectories];
-    const promptFiles: PromptAttachmentFile[] = [];
-    const displayFiles: ChatAttachmentFile[] = [];
-
-    for (const filePath of filePaths) {
-      const res = await readSafeTextFile(filePath, allowedFileRoots, MAX_EMBEDDED_FILE_BYTES);
-      promptFiles.push({ resolvedPath: res.resolvedPath, content: res.content });
-      displayFiles.push({
-        path: res.resolvedPath,
-        name: path.basename(res.resolvedPath),
-        size: res.size,
-      });
-    }
-
-    const promptImages: PromptAttachmentImage[] = [];
-    const displayImages: ChatAttachmentImage[] = [];
-
-    for (const img of rawImages) {
-      if (!ALLOWED_IMAGE_MIMES.has(img.mimeType)) {
-        throw new ValidationError(`Unsupported image MIME type: ${img.mimeType}`);
+    return this.runSessionOp(sessionId, async () => {
+      let worker = this.workers.get(sessionId);
+      if (!worker || !worker.adapter.isRunning()) {
+        await this.loadSessionLocked(sessionId);
+        worker = this.workers.get(sessionId);
       }
-      const cleanBase64 = img.data.replace(/^data:[^;]+;base64,/, '').trim();
-      const byteLength = Buffer.from(cleanBase64, 'base64').byteLength;
-      if (byteLength === 0) {
-        throw new ValidationError('Image data cannot be empty');
+      const snapshot = this.hub.getSnapshot(sessionId);
+      if (!worker || !snapshot) {
+        throw new NotFoundError(`Session not loaded: ${sessionId}`);
       }
-      if (byteLength > MAX_IMAGE_BYTES) {
-        throw new FileTooLargeError(`Image exceeds 5 MB limit (${byteLength} bytes)`);
+
+      if (snapshot.status === 'awaiting_permission') {
+        throw new ConflictError('当前有待审批的工具请求，请先完成审批后再发送消息');
       }
-      promptImages.push({ mimeType: img.mimeType, data: cleanBase64 });
-      displayImages.push({ mimeType: img.mimeType, data: cleanBase64, name: img.name });
-    }
+      if (snapshot.status === 'running') {
+        throw new ConflictError('当前会话正在生成中，请等待完成或点击停止');
+      }
+      if (snapshot.status === 'error') {
+        throw new ConflictError('当前会话处于异常状态，请先点击恢复会话');
+      }
 
-    worker.lastActivityAt = this.now();
-    const messageId = `user-${crypto.randomUUID()}`;
+      const text = typeof input.text === 'string' ? input.text : '';
+      const rawFilePaths = Array.isArray(input.files) ? input.files : [];
+      const filePaths = Array.from(new Set(rawFilePaths));
+      const rawImages = Array.isArray(input.images) ? input.images : [];
 
-    this.hub.publish(sessionId, {
-      type: 'user_message',
-      messageId,
-      text,
-      files: displayFiles.length > 0 ? displayFiles : undefined,
-      images: displayImages.length > 0 ? displayImages : undefined,
-      timestamp: new Date().toISOString(),
-    });
-    this.hub.publish(sessionId, { type: 'status_changed', status: 'running' });
+      if (filePaths.length > MAX_PROMPT_FILES) {
+        throw new ValidationError(`Too many attached files (max ${MAX_PROMPT_FILES})`);
+      }
+      if (rawImages.length > MAX_PROMPT_IMAGES) {
+        throw new ValidationError(`Too many attached images (max ${MAX_PROMPT_IMAGES})`);
+      }
+      if (!text.trim() && filePaths.length === 0 && rawImages.length === 0) {
+        throw new ValidationError('Prompt must include text, files, or images');
+      }
 
-    const activeWorker = worker;
-    const turnPromise = activeWorker.adapter
-      .prompt({
-        sessionId,
-        text,
-        files: promptFiles,
-        images: promptImages,
-      })
-      .then((res) => {
-        activeWorker.lastActivityAt = this.now();
-        this.hub.publish(sessionId, {
-          type: 'turn_completed',
-          stopReason: res.stopReason,
+      const allowedFileRoots = [snapshot.cwd, ...snapshot.additionalDirectories];
+      const promptFiles: PromptAttachmentFile[] = [];
+      const displayFiles: ChatAttachmentFile[] = [];
+
+      for (const filePath of filePaths) {
+        const res = await readSafeTextFile(filePath, allowedFileRoots, MAX_EMBEDDED_FILE_BYTES);
+        promptFiles.push({ resolvedPath: res.resolvedPath, content: res.content });
+        displayFiles.push({
+          path: res.resolvedPath,
+          name: path.basename(res.resolvedPath),
+          size: res.size,
         });
-      })
-      .catch((err) => {
-        if (activeWorker.closing || this.shuttingDown) {
-          return;
-        }
-        // Only publish error if worker didn't already mark error via exit
-        if (this.workers.get(sessionId) === activeWorker) {
-          const stderr = activeWorker.adapter.getStderrLines();
-          const authErr = isAuthFailure(err, stderr);
-          if (authErr) {
-            this.healthState = {
-              ...this.healthState,
-              authHealthy: false,
-              authErrorMessage: err instanceof Error ? err.message : String(err),
-            };
-          }
-          this.hub.publish(sessionId, {
-            type: 'session_error',
-            message: err instanceof Error ? err.message : String(err),
-            isAuthError: authErr,
-            recoverable: true,
-          });
-        }
-      })
-      .finally(() => {
-        if (activeWorker.turnPromise === turnPromise) {
-          activeWorker.turnPromise = null;
-        }
-      });
+      }
 
-    activeWorker.turnPromise = turnPromise;
-    return { messageId };
+      const promptImages: PromptAttachmentImage[] = [];
+      const displayImages: ChatAttachmentImage[] = [];
+
+      for (const img of rawImages) {
+        if (!ALLOWED_IMAGE_MIMES.has(img.mimeType)) {
+          throw new ValidationError(`Unsupported image MIME type: ${img.mimeType}`);
+        }
+        const cleanBase64 = img.data.replace(/^data:[^;]+;base64,/, '').trim();
+        if (cleanBase64.length === 0) {
+          throw new ValidationError('Image data cannot be empty');
+        }
+        if (cleanBase64.length > MAX_IMAGE_BASE64_CHARS) {
+          throw new FileTooLargeError('Image exceeds 5 MB limit');
+        }
+        const byteLength = Buffer.from(cleanBase64, 'base64').byteLength;
+        if (byteLength === 0) {
+          throw new ValidationError('Image data cannot be empty');
+        }
+        if (byteLength > MAX_IMAGE_BYTES) {
+          throw new FileTooLargeError(`Image exceeds 5 MB limit (${byteLength} bytes)`);
+        }
+        promptImages.push({ mimeType: img.mimeType, data: cleanBase64 });
+        displayImages.push({ mimeType: img.mimeType, data: cleanBase64, name: img.name });
+      }
+
+      worker.lastActivityAt = this.now();
+      const messageId = `user-${crypto.randomUUID()}`;
+
+      this.hub.publish(sessionId, {
+        type: 'user_message',
+        messageId,
+        text,
+        files: displayFiles.length > 0 ? displayFiles : undefined,
+        images: displayImages.length > 0 ? displayImages : undefined,
+        timestamp: new Date().toISOString(),
+      });
+      this.hub.publish(sessionId, { type: 'status_changed', status: 'running' });
+
+      const activeWorker = worker;
+      const turnPromise = activeWorker.adapter
+        .prompt({
+          sessionId,
+          text,
+          files: promptFiles,
+          images: promptImages,
+        })
+        .then((res) => {
+          activeWorker.lastActivityAt = this.now();
+          this.hub.publish(sessionId, {
+            type: 'turn_completed',
+            stopReason: res.stopReason,
+          });
+        })
+        .catch((err) => {
+          if (activeWorker.closing || this.shuttingDown) {
+            return;
+          }
+          if (this.workers.get(sessionId) === activeWorker) {
+            const stderr = activeWorker.adapter.getStderrLines();
+            const authErr = isAuthFailure(err, stderr);
+            if (authErr) {
+              this.healthState = {
+                ...this.healthState,
+                authHealthy: false,
+                authErrorMessage: err instanceof Error ? err.message : String(err),
+              };
+            }
+            this.hub.publish(sessionId, {
+              type: 'session_error',
+              message: err instanceof Error ? err.message : String(err),
+              isAuthError: authErr,
+              recoverable: true,
+            });
+          }
+        })
+        .finally(() => {
+          if (activeWorker.turnPromise === turnPromise) {
+            activeWorker.turnPromise = null;
+          }
+        });
+
+      activeWorker.turnPromise = turnPromise;
+      return { messageId };
+    });
   }
 
   async waitForTurn(sessionId: string): Promise<void> {
@@ -776,46 +894,59 @@ export class SessionManager {
   }
 
   async bindSessionWorkspace(sessionId: string, workspaceId: string): Promise<void> {
-    await this.workspaceRegistry.bindSessionToWorkspace(sessionId, workspaceId);
-    if (this.hub.hasSession(sessionId)) {
+    validateSessionId(sessionId);
+    await this.runSessionOp(sessionId, async () => {
+      await this.workspaceRegistry.bindSessionToWorkspace(sessionId, workspaceId);
       const ws = await this.workspaceRegistry.getWorkspace(workspaceId);
-      this.hub.updateSessionMeta(sessionId, {
-        workspaceId: ws.id,
-        cwd: ws.path,
-      });
-    }
+      const snap = this.hub.getSnapshot(sessionId);
+      if (snap) {
+        const cwdChanged = snap.cwd !== ws.path;
+        this.hub.updateSessionMeta(sessionId, {
+          workspaceId: ws.id,
+          cwd: ws.path,
+        });
+        if (cwdChanged && this.workers.has(sessionId) && snap.status === 'idle') {
+          await this.closeSessionLocked(sessionId);
+          await this.loadSessionLocked(sessionId, ws.id);
+        }
+      }
+    });
   }
 
   async updateAdditionalDirectories(sessionId: string, dirs: string[]): Promise<SessionSnapshot | null> {
     validateSessionId(sessionId);
-    const snap = this.hub.getSnapshot(sessionId);
-    if (snap && (snap.status === 'running' || snap.status === 'awaiting_permission')) {
-      throw new ConflictError('会话正在运行中，请等待当前任务结束后再修改附加目录');
-    }
+    return this.runSessionOp(sessionId, async () => {
+      const snap = this.hub.getSnapshot(sessionId);
+      if (snap && (snap.status === 'running' || snap.status === 'awaiting_permission')) {
+        throw new ConflictError('会话正在运行中，请等待当前任务结束后再修改附加目录');
+      }
 
-    const resolved = await this.workspaceRegistry.setSessionAdditionalDirs(sessionId, dirs);
-    this.hub.updateSessionMeta(sessionId, { additionalDirectories: resolved });
+      const resolved = await this.workspaceRegistry.setSessionAdditionalDirs(sessionId, dirs);
+      this.hub.updateSessionMeta(sessionId, { additionalDirectories: resolved });
 
-    if (this.workers.has(sessionId)) {
-      await this.closeSession(sessionId);
-      return this.loadSession(sessionId);
-    }
-    return this.hub.getSnapshot(sessionId) ?? null;
+      if (this.workers.has(sessionId)) {
+        await this.closeSessionLocked(sessionId);
+        return this.loadSessionLocked(sessionId);
+      }
+      return this.hub.getSnapshot(sessionId) ?? null;
+    });
   }
 
   async recoverSession(sessionId: string): Promise<SessionSnapshot> {
     validateSessionId(sessionId);
-    const existing = this.workers.get(sessionId);
-    if (existing) {
-      existing.closing = true;
-      this.workers.delete(sessionId);
-      await existing.adapter.dispose();
-    }
-    return this.loadSession(sessionId);
+    return this.runSessionOp(sessionId, async () => {
+      const existing = this.workers.get(sessionId);
+      if (existing) {
+        existing.closing = true;
+        this.workers.delete(sessionId);
+        await existing.adapter.dispose();
+      }
+      return this.loadSessionLocked(sessionId);
+    });
   }
 
-  async closeSession(sessionId: string): Promise<void> {
-    validateSessionId(sessionId);
+  private async closeSessionLocked(sessionId: string): Promise<void> {
+    this.earlyEvents.delete(sessionId);
     const worker = this.workers.get(sessionId);
     if (worker) {
       worker.closing = true;
@@ -830,24 +961,50 @@ export class SessionManager {
       }
       await worker.adapter.dispose();
     }
-    this.hub.removeSession(sessionId);
+    if (!this.workers.has(sessionId)) {
+      this.hub.removeSession(sessionId);
+    }
+  }
+
+  async closeSession(sessionId: string): Promise<void> {
+    validateSessionId(sessionId);
+    return this.runSessionOp(sessionId, () => this.closeSessionLocked(sessionId));
   }
 
   async getSessionRoots(sessionId: string): Promise<string[]> {
     validateSessionId(sessionId);
+    const allowedRoots = await this.workspaceRegistry.getAllowedRoots();
     const snap = this.hub.getSnapshot(sessionId);
     if (snap) {
-      return [snap.cwd, ...snap.additionalDirectories];
+      const validCwd = await this.validatePathInAllowedRoots(snap.cwd, allowedRoots);
+      if (!validCwd) {
+        throw new SecurityError('Session workspace root is outside allowed roots');
+      }
+      const validExtras = await this.filterValidAdditionalDirs(
+        snap.additionalDirectories,
+        allowedRoots,
+      );
+      return [validCwd, ...validExtras];
     }
+
     const workspaceId = await this.workspaceRegistry.getWorkspaceIdForSession(sessionId);
-    const extras = await this.workspaceRegistry.getSessionAdditionalDirs(sessionId);
+    const storedExtras = await this.workspaceRegistry.getSessionAdditionalDirs(sessionId);
+    const validExtras = await this.filterValidAdditionalDirs(storedExtras, allowedRoots);
+
     if (workspaceId) {
       const ws = await this.workspaceRegistry.getWorkspace(workspaceId);
-      return [ws.path, ...extras];
+      const validWs = await this.validatePathInAllowedRoots(ws.path, allowedRoots);
+      if (!validWs) {
+        throw new SecurityError('Workspace root is outside allowed roots');
+      }
+      return [validWs, ...validExtras];
     }
+
     const cached = this.sessionListCache.get(sessionId);
     if (cached) {
-      return [cached.cwd, ...extras];
+      const validCachedCwd = await this.validatePathInAllowedRoots(cached.cwd, allowedRoots);
+      const fallbackCwd = validCachedCwd ?? (await this.getDefaultFallbackCwd(allowedRoots));
+      return [fallbackCwd, ...validExtras];
     }
     throw new NotFoundError(`Session not found: ${sessionId}`);
   }
@@ -859,14 +1016,26 @@ export class SessionManager {
 
   async reapIdleWorkers(): Promise<string[]> {
     const timeoutMs = await this.getIdleTimeoutMs();
-    const current = this.now();
     const reaped: string[] = [];
+    const candidates = Array.from(this.workers.keys());
 
-    for (const [sessionId, worker] of this.workers.entries()) {
-      const snap = this.hub.getSnapshot(sessionId);
-      if (snap && snap.status === 'idle' && current - worker.lastActivityAt >= timeoutMs) {
+    for (const sessionId of candidates) {
+      const closed = await this.runSessionOp(sessionId, async () => {
+        const worker = this.workers.get(sessionId);
+        const snap = this.hub.getSnapshot(sessionId);
+        if (
+          worker &&
+          snap &&
+          snap.status === 'idle' &&
+          this.now() - worker.lastActivityAt >= timeoutMs
+        ) {
+          await this.closeSessionLocked(sessionId);
+          return true;
+        }
+        return false;
+      });
+      if (closed) {
         reaped.push(sessionId);
-        await this.closeSession(sessionId);
         this.onIdleReap?.(sessionId);
       }
     }
@@ -881,7 +1050,9 @@ export class SessionManager {
     }
 
     const closePromises = Array.from(this.workers.keys()).map((sid) => this.closeSession(sid));
-    await Promise.allSettled(closePromises);
+    const inFlightPromises = Array.from(this.inFlightAdapters).map((adapter) => adapter.dispose());
+    this.inFlightAdapters.clear();
+    await Promise.allSettled([...closePromises, ...inFlightPromises]);
 
     if (this.catalogAdapter) {
       await this.catalogAdapter.dispose();

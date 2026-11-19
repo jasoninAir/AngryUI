@@ -207,4 +207,65 @@ describe('DiffArtifactService', () => {
     await expect(service.readArtifact(sid, 'leak.txt')).rejects.toThrow(SecurityError);
     await expect(service.readArtifact(sid, 'huge.bin')).rejects.toThrow(FileTooLargeError);
   });
+
+  it('blocks case-variant .System_Generated, symlinked .system_generated, symlink cycles, and handles bracketed git paths', async () => {
+    const sid = 'session-sec-edge';
+    const brainSessionDir = path.join(tmpRoot, 'brain', sid);
+    await fs.mkdir(path.join(brainSessionDir, '.System_Generated', 'logs'), { recursive: true });
+    await fs.writeFile(
+      path.join(brainSessionDir, '.System_Generated', 'logs', 'trace.txt'),
+      'case-hidden',
+      'utf8',
+    );
+    await fs.mkdir(path.join(brainSessionDir, '.system_generated', 'logs'), { recursive: true });
+    await fs.writeFile(
+      path.join(brainSessionDir, '.system_generated', 'logs', 'real-secret.txt'),
+      'real-hidden',
+      'utf8',
+    );
+    await fs.mkdir(path.join(brainSessionDir, 'sub'), { recursive: true });
+    await fs.writeFile(path.join(brainSessionDir, 'sub', 'ok.md'), '# ok', 'utf8');
+
+    // Symlink pointing directly into .system_generated and a symlink cycle
+    await fs.symlink(
+      path.join(brainSessionDir, '.system_generated'),
+      path.join(brainSessionDir, 'alias-sys'),
+    );
+    await fs.symlink(
+      path.join(brainSessionDir, '.system_generated', 'logs', 'real-secret.txt'),
+      path.join(brainSessionDir, 'alias-file.txt'),
+    );
+    await fs.symlink(brainSessionDir, path.join(brainSessionDir, 'sub', 'loop'));
+
+    const list = await service.listArtifacts(sid);
+    expect(list.exists).toBe(true);
+    const topNames = list.entries.map((e) => e.name);
+    expect(topNames).not.toContain('.System_Generated');
+    expect(topNames).not.toContain('alias-sys');
+    expect(topNames).not.toContain('alias-file.txt');
+    const subEntry = list.entries.find((e) => e.name === 'sub');
+    expect(subEntry?.children?.map((c) => c.name)).toEqual(['ok.md']);
+
+    await expect(
+      service.readArtifact(sid, '.System_Generated/logs/trace.txt'),
+    ).rejects.toThrow(SecurityError);
+    await expect(service.readArtifact(sid, 'alias-sys/logs/real-secret.txt')).rejects.toThrow(
+      SecurityError,
+    );
+    await expect(service.readArtifact(sid, 'alias-file.txt')).rejects.toThrow(SecurityError);
+
+    // Bracketed pathspecs (e.g. Next.js pages/[id].tsx) must be treated literally by git
+    const repoDir = path.join(tmpRoot, 'bracket-repo');
+    await fs.mkdir(path.join(repoDir, 'pages'), { recursive: true });
+    await git(repoDir, ['init']);
+    await fs.writeFile(path.join(repoDir, 'pages', '[id].tsx'), 'export const a = 1;\n', 'utf8');
+    await git(repoDir, ['add', '--all']);
+    await git(repoDir, ['commit', '-m', 'init']);
+    await fs.writeFile(path.join(repoDir, 'pages', '[id].tsx'), 'export const a = 2;\n', 'utf8');
+
+    const diff = await service.getFileDiff(repoDir, 'pages/[id].tsx');
+    expect(diff.status).toBe('modified');
+    expect(diff.diff).toContain('-export const a = 1;');
+    expect(diff.diff).toContain('+export const a = 2;');
+  });
 });

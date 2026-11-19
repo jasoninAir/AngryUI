@@ -177,7 +177,9 @@ export class WorkspaceRegistry {
 
   async getWorkspaceIdForSession(sessionId: string): Promise<string | null> {
     const config = await this.configStore.load();
-    return config.sessionWorkspaceMap[sessionId] ?? null;
+    return Object.hasOwn(config.sessionWorkspaceMap, sessionId)
+      ? (config.sessionWorkspaceMap[sessionId] ?? null)
+      : null;
   }
 
   async bindSessionToWorkspace(sessionId: string, workspaceId: string): Promise<void> {
@@ -199,11 +201,14 @@ export class WorkspaceRegistry {
 
   async getSessionAdditionalDirs(sessionId: string): Promise<string[]> {
     const config = await this.configStore.load();
-    return config.sessionAdditionalDirs?.[sessionId] ?? [];
+    const map = config.sessionAdditionalDirs;
+    if (!map || !Object.hasOwn(map, sessionId)) {
+      return [];
+    }
+    return map[sessionId] ?? [];
   }
 
-  async setSessionAdditionalDirs(sessionId: string, dirs: string[]): Promise<string[]> {
-    validateSessionId(sessionId);
+  async validateAdditionalDirs(dirs: string[]): Promise<string[]> {
     const config = await this.configStore.load();
     const allowedRoots = this.effectiveAllowedRoots(config);
 
@@ -223,6 +228,12 @@ export class WorkspaceRegistry {
         resolvedUnique.push(resolved);
       }
     }
+    return resolvedUnique;
+  }
+
+  async setSessionAdditionalDirs(sessionId: string, dirs: string[]): Promise<string[]> {
+    validateSessionId(sessionId);
+    const resolvedUnique = await this.validateAdditionalDirs(dirs);
 
     await this.configStore.update((cfg) => ({
       ...cfg,

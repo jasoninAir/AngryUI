@@ -248,4 +248,58 @@ describe('HttpWsGateway end-to-end (Mock ACP Server)', () => {
     expect(completed.type).toBe('session_event');
     c2.ws.close();
   });
+
+  it('enforces CSWSH Origin checks, JSON Content-Type, and sessionId validation', async () => {
+    // 1. Cross-origin WS handshake must be rejected with HTTP 403
+    const wsStatus = await new Promise<number>((resolve, reject) => {
+      const evilWs = new WebSocket(wsUrl, { origin: 'https://evil.example' });
+      evilWs.once('unexpected-response', (_req, res) => {
+        evilWs.terminate();
+        resolve(res.statusCode ?? 0);
+      });
+      evilWs.once('open', () => {
+        evilWs.close();
+        reject(new Error('Cross-origin WebSocket unexpectedly connected'));
+      });
+      evilWs.once('error', (err) => {
+        reject(err);
+      });
+    });
+    expect(wsStatus).toBe(403);
+
+    // 2. Cross-origin POST must be rejected with 403
+    const evilPost = await fetch(`${baseUrl}/api/workspaces`, {
+      method: 'POST',
+      headers: {
+        Origin: 'https://evil.example',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ path: workspaceDir }),
+    });
+    expect(evilPost.status).toBe(403);
+
+    // 3. Non-JSON Content-Type POST (form/text CSWSH bypass vector) must be rejected with 400
+    const nonJsonPost = await fetch(`${baseUrl}/api/workspaces`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ path: workspaceDir }),
+    });
+    expect(nonJsonPost.status).toBe(400);
+
+    // 4. Prototype property query names do not crash 500, and invalid sessionId formats return 400
+    const wsRes = await fetch(`${baseUrl}/api/workspaces`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: workspaceDir }),
+    });
+    const { workspace } = (await wsRes.json()) as { workspace: { id: string } };
+    const protoSidFiles = await fetch(
+      `${baseUrl}/api/workspaces/${workspace.id}/files?sessionId=toString`,
+    );
+    expect(protoSidFiles.status).toBe(200);
+    const badSidFiles = await fetch(
+      `${baseUrl}/api/workspaces/${workspace.id}/files?sessionId=bad.id`,
+    );
+    expect(badSidFiles.status).toBe(400);
+  });
 });

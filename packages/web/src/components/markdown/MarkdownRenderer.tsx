@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import rehypeKatex from 'rehype-katex';
@@ -7,6 +7,7 @@ import remarkMath from 'remark-math';
 import { Check, Copy } from 'lucide-react';
 
 let mermaidInitPromise: Promise<typeof import('mermaid').default> | null = null;
+let mermaidRenderSeq = 0;
 
 function getMermaid(): Promise<typeof import('mermaid').default> {
   if (!mermaidInitPromise) {
@@ -16,6 +17,7 @@ function getMermaid(): Promise<typeof import('mermaid').default> {
         startOnLoad: false,
         theme: 'dark',
         securityLevel: 'strict',
+        suppressErrorRendering: true,
         fontFamily: 'ui-sans-serif, system-ui, -apple-system, sans-serif',
       });
       return m;
@@ -42,6 +44,7 @@ class MermaidErrorBoundary extends React.Component<
 
 function MermaidDiagram({ chart }: { chart: string }) {
   const reactId = useId().replace(/:/g, '');
+  const seqRef = useRef(0);
   const [svg, setSvg] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -49,8 +52,9 @@ function MermaidDiagram({ chart }: { chart: string }) {
     let cancelled = false;
     setFailed(false);
     setSvg(null);
+    const renderId = `mmd-${reactId}-${++mermaidRenderSeq}-${++seqRef.current}`;
     getMermaid()
-      .then((m) => m.render(`mmd-${reactId}`, chart))
+      .then((m) => m.render(renderId, chart))
       .then(({ svg: rendered }) => {
         if (!cancelled) setSvg(rendered);
       })
@@ -109,7 +113,18 @@ function CodeBlockWithCopy({
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(codeText);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(codeText);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = codeText;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -155,7 +170,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
           pre({ children }) {
             return <>{children}</>;
           },
-          code({ className: codeClass, children, ...rest }) {
+          code({ className: codeClass, children, node: _node, ...rest }) {
             const match = /language-([^\s]+)/.exec(codeClass || '');
             const lang = match?.[1];
             const rawText = extractText(children).replace(/\n$/, '');
@@ -175,6 +190,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
             if (lang === 'mermaid') {
               return (
                 <MermaidErrorBoundary
+                  key={rawText}
                   fallback={
                     <pre className="my-2 overflow-x-auto rounded-lg border border-slate-800 bg-slate-950 p-3 text-xs text-slate-300">
                       {rawText}

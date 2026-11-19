@@ -1,0 +1,16 @@
+[Unit]
+Description=agy_acp Antigravity ACP Web/PWA Remote Control Bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/myprojects/agy_acp
+ExecStart=/usr/bin/env node %h/myprojects/agy_acp/packages/server/dist/index.js
+Restart=always
+RestartSec=3
+Environment=NODE_ENV=production
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+
+[Install]
+WantedBy=default.target

@@ -178,4 +178,98 @@ describe('SessionEventHub', () => {
     expect(snap.messages).toHaveLength(2);
     expect(snap.messages[1]?.blocks?.[0]).toMatchObject({ type: 'text', text: 'Old answer' });
   });
+
+  it('forces session_snapshot on epoch mismatch and maintains parallel permission queue FIFO order', () => {
+    const hub = new SessionEventHub({ ringBufferCapacity: 20 });
+    const sInit = hub.ensureSession({ sessionId: 's-epoch', workspaceId: 'w1', cwd: '/repo' });
+    const firstEpoch = sInit.epoch;
+    hub.publish('s-epoch', {
+      type: 'user_message',
+      messageId: 'u1',
+      text: 'Before hydration',
+      timestamp: '2026-11-19T10:00:00Z',
+    });
+
+    // Hydration generates a new epoch; publish one live event afterward so RingBuffer has seq=2..2
+    hub.beginHydration('s-epoch');
+    hub.publish('s-epoch', {
+      type: 'user_message',
+      messageId: 'u2',
+      text: 'Hydrated turn',
+      timestamp: '2026-11-19T10:01:00Z',
+    });
+    hub.endHydration('s-epoch');
+
+    const newEpoch = hub.getSnapshot('s-epoch')!.epoch;
+    expect(newEpoch).not.toBe(firstEpoch);
+
+    hub.publish('s-epoch', {
+      type: 'user_message',
+      messageId: 'u3',
+      text: 'Live after hydration',
+      timestamp: '2026-11-19T10:01:30Z',
+    });
+
+    const staleClient = createMemorySink();
+    hub.subscribeSession('s-epoch', staleClient.sink, 1, firstEpoch);
+    expect(staleClient.messages[0]?.type).toBe('session_snapshot');
+
+    const freshClient = createMemorySink();
+    hub.subscribeSession('s-epoch', freshClient.sink, 1, newEpoch);
+    expect(freshClient.messages[0]?.type).toBe('session_event');
+    expect(freshClient.messages[1]).toMatchObject({
+      type: 'subscribed',
+      replayed: 1,
+      epoch: newEpoch,
+    });
+
+    // Two parallel permission requests queue cleanly and resolve in order without dropping status
+    hub.publish('s-epoch', {
+      type: 'permission_request',
+      permission: {
+        requestId: 'req-1',
+        sessionId: 's-epoch',
+        toolCall: { toolCallId: 't1', title: 'Tool 1' },
+        options: [{ optionId: 'allow', name: 'Allow', kind: 'allow_once' }],
+        createdAt: '2026-11-19T10:02:00Z',
+      },
+    });
+    hub.publish('s-epoch', {
+      type: 'permission_request',
+      permission: {
+        requestId: 'req-2',
+        sessionId: 's-epoch',
+        toolCall: { toolCallId: 't2', title: 'Tool 2' },
+        options: [{ optionId: 'allow', name: 'Allow', kind: 'allow_once' }],
+        createdAt: '2026-11-19T10:02:01Z',
+      },
+    });
+
+    let snap = hub.getSnapshot('s-epoch')!;
+    expect(snap.pendingPermissions.map((p) => p.requestId)).toEqual(['req-1', 'req-2']);
+    expect(snap.pendingPermission?.requestId).toBe('req-1');
+    expect(snap.status).toBe('awaiting_permission');
+
+    hub.publish('s-epoch', {
+      type: 'permission_resolved',
+      requestId: 'req-1',
+      optionId: 'allow',
+      outcome: 'selected',
+    });
+    snap = hub.getSnapshot('s-epoch')!;
+    expect(snap.pendingPermissions.map((p) => p.requestId)).toEqual(['req-2']);
+    expect(snap.pendingPermission?.requestId).toBe('req-2');
+    expect(snap.status).toBe('awaiting_permission');
+
+    hub.publish('s-epoch', {
+      type: 'permission_resolved',
+      requestId: 'req-2',
+      optionId: 'allow',
+      outcome: 'selected',
+    });
+    snap = hub.getSnapshot('s-epoch')!;
+    expect(snap.pendingPermissions).toEqual([]);
+    expect(snap.pendingPermission).toBeNull();
+    expect(snap.status).toBe('running');
+  });
 });

@@ -21,6 +21,7 @@ import {
 } from './composerUtils';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_IMAGES_PER_PROMPT = 5;
 const ALLOWED_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
 interface AttachedImage {
@@ -118,9 +119,14 @@ export function Composer() {
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const lastCompositionEndAtRef = useRef(0);
 
   // Reset draft attachments when switching sessions cleanly
   useEffect(() => {
+    setText('');
+    setCursorPos(0);
+    setFiles([]);
+    setImages([]);
     setTrigger(null);
     setFileResults([]);
     setLocalError(null);
@@ -208,6 +214,7 @@ export function Composer() {
   };
 
   const handleSelectFile = (match: FileMatch) => {
+    let nextPos = cursorPos;
     if (trigger) {
       const { nextText, nextCursorPos } = replaceTriggerToken(
         text,
@@ -217,6 +224,7 @@ export function Composer() {
       );
       setText(nextText);
       setCursorPos(nextCursorPos);
+      nextPos = nextCursorPos;
     }
     setFiles((prev) =>
       prev.some((f) => f.path === match.path)
@@ -224,7 +232,10 @@ export function Composer() {
         : [...prev, { path: match.path, name: match.name, relativePath: match.relativePath }],
     );
     setTrigger(null);
-    requestAnimationFrame(() => textareaRef.current?.focus());
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+      textareaRef.current?.setSelectionRange(nextPos, nextPos);
+    });
   };
 
   const handleFilesAdded = async (fileList: FileList | File[]) => {
@@ -232,23 +243,36 @@ export function Composer() {
     const items = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
     if (items.length === 0) return;
 
-    for (const item of items) {
+    const remainingSlots = Math.max(0, MAX_IMAGES_PER_PROMPT - images.length);
+    if (remainingSlots === 0) {
+      setLocalError(`单条消息最多附加 ${MAX_IMAGES_PER_PROMPT} 张图片`);
+      return;
+    }
+
+    for (const item of items.slice(0, remainingSlots)) {
       try {
         const compressed = await compressImageIfNeeded(item);
         const previewUrl = `data:${compressed.mimeType};base64,${compressed.data}`;
-        setImages((prev) => [
-          ...prev,
-          {
-            id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            mimeType: compressed.mimeType,
-            data: compressed.data,
-            name: item.name || 'image',
-            previewUrl,
-          },
-        ]);
+        setImages((prev) =>
+          prev.length >= MAX_IMAGES_PER_PROMPT
+            ? prev
+            : [
+                ...prev,
+                {
+                  id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                  mimeType: compressed.mimeType,
+                  data: compressed.data,
+                  name: item.name || 'image',
+                  previewUrl,
+                },
+              ],
+        );
       } catch (err) {
         setLocalError(err instanceof Error ? err.message : '图片处理失败');
       }
+    }
+    if (items.length > remainingSlots) {
+      setLocalError(`单条消息最多附加 ${MAX_IMAGES_PER_PROMPT} 张图片，已截取前 ${remainingSlots} 张`);
     }
   };
 
@@ -282,7 +306,10 @@ export function Composer() {
     trigger?.trigger === '/' ? commandResults.length : fileResults.length;
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (isImeComposingEvent(composingRef.current, e.nativeEvent.isComposing, e.keyCode)) {
+    if (
+      isImeComposingEvent(composingRef.current, e.nativeEvent.isComposing, e.keyCode) ||
+      (e.key === 'Enter' && performance.now() - lastCompositionEndAtRef.current < 80)
+    ) {
       return;
     }
 
@@ -474,8 +501,9 @@ export function Composer() {
           />
           <button
             type="button"
+            disabled={isAwaitingPermission}
             onClick={() => fileInputRef.current?.click()}
-            className="flex h-10 w-9 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+            className="flex h-10 w-9 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-800 hover:text-slate-100 disabled:opacity-40"
             aria-label="上传图片"
             title="上传图片"
           >
@@ -483,8 +511,9 @@ export function Composer() {
           </button>
           <button
             type="button"
+            disabled={isAwaitingPermission}
             onClick={() => insertHelperTrigger('/')}
-            className="flex h-10 w-8 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+            className="flex h-10 w-8 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-800 hover:text-slate-100 disabled:opacity-40"
             aria-label="插入命令"
             title="/ 命令与技能"
           >
@@ -492,8 +521,9 @@ export function Composer() {
           </button>
           <button
             type="button"
+            disabled={isAwaitingPermission}
             onClick={() => insertHelperTrigger('@')}
-            className="flex h-10 w-8 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+            className="flex h-10 w-8 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-800 hover:text-slate-100 disabled:opacity-40"
             aria-label="引用文件"
             title="@ 引用文件"
           >
@@ -524,6 +554,7 @@ export function Composer() {
           }}
           onCompositionEnd={(e) => {
             composingRef.current = false;
+            lastCompositionEndAtRef.current = performance.now();
             setIsComposing(false);
             setText(e.currentTarget.value);
             setCursorPos(e.currentTarget.selectionStart ?? e.currentTarget.value.length);
@@ -544,7 +575,7 @@ export function Composer() {
             }
           }}
           onKeyDown={handleKeyDown}
-          className="max-h-36 min-h-[40px] flex-1 resize-none bg-transparent px-1 py-2 text-sm text-slate-100 placeholder-slate-500 outline-none disabled:opacity-50"
+          className="max-h-36 min-h-[40px] min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-base text-slate-100 placeholder-slate-500 outline-none disabled:opacity-50 sm:text-sm"
         />
 
         {isRunning ? (

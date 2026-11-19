@@ -63,12 +63,14 @@ export interface SessionSnapshot {
   title: string;
   status: SessionStatus;
   isLoaded: boolean;
+  epoch: string;
   latestSeq: number;
   messages: ChatMessage[];
   configOptions: ConfigOption[];
   availableCommands: AvailableCommand[];
   usage: ContextUsage | null;
   pendingPermission: PendingPermission | null;
+  pendingPermissions: PendingPermission[];
   error: SessionErrorInfo | null;
   updatedAt: string | null;
 }

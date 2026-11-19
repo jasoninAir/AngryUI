@@ -2,6 +2,7 @@ import * as fs from 'node:fs/promises';
 import type * as http from 'node:http';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createAdaptorServer } from '@hono/node-server';
 import type {
   AppConfig,
@@ -9,12 +10,13 @@ import type {
   ServerWsMessage,
 } from '@agy-acp/shared';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { type WebSocket, WebSocketServer } from 'ws';
 import type { SessionManager } from '../acp/sessionManager.js';
 import type { DiffArtifactService } from '../diff/diffArtifactService.js';
-import { AppError, NotFoundError, ValidationError } from '../errors.js';
+import { AppError, NotFoundError, SecurityError, ValidationError } from '../errors.js';
 import type { SessionEventHub, WsClientSink } from '../hub/sessionEventHub.js';
-import { assertPathWithinRoots } from '../security/pathGuard.js';
+import { assertPathWithinRoots, validateSessionId } from '../security/pathGuard.js';
 import type { WorkspaceRegistry } from '../workspace/workspaceRegistry.js';
 
 export interface HttpWsGatewayDeps {
@@ -82,7 +84,15 @@ function parseClientWsMessage(raw: string): ClientWsMessage {
             : (() => {
                 throw new ValidationError('subscribe.lastSeq must be an integer');
               })();
-      return { type: 'subscribe', sessionId: parsed.sessionId, lastSeq };
+      const epoch =
+        parsed.epoch === undefined
+          ? undefined
+          : typeof parsed.epoch === 'string'
+            ? parsed.epoch
+            : (() => {
+                throw new ValidationError('subscribe.epoch must be a string');
+              })();
+      return { type: 'subscribe', sessionId: parsed.sessionId, lastSeq, epoch };
     }
 
     case 'unsubscribe': {
@@ -170,9 +180,40 @@ function parseClientWsMessage(raw: string): ClientWsMessage {
   }
 }
 
+function isAllowedBrowserOrigin(
+  origin: string | undefined,
+  host: string | undefined,
+  secFetchSite: string | undefined,
+): boolean {
+  if (secFetchSite && secFetchSite.toLowerCase() === 'cross-site') {
+    return false;
+  }
+  if (!origin) {
+    return true;
+  }
+  if (!host) {
+    return false;
+  }
+  try {
+    const parsedOrigin = new URL(origin);
+    return parsedOrigin.host.toLowerCase() === host.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
+function hasJsonContentType(contentType: string | undefined): boolean {
+  if (!contentType) return false;
+  return contentType.toLowerCase().split(';')[0]?.trim() === 'application/json';
+}
+
 async function readJsonBody<T extends Record<string, unknown>>(req: {
+  header(name: string): string | undefined;
   json(): Promise<unknown>;
 }): Promise<T> {
+  if (!hasJsonContentType(req.header('content-type'))) {
+    throw new ValidationError('Content-Type must be application/json');
+  }
   let body: unknown;
   try {
     body = await req.json();
@@ -186,10 +227,14 @@ async function readJsonBody<T extends Record<string, unknown>>(req: {
 }
 
 async function readOptionalJsonBody<T extends Record<string, unknown>>(req: {
+  header(name: string): string | undefined;
   text(): Promise<string>;
 }): Promise<T | null> {
   const raw = await req.text();
   if (!raw.trim()) return null;
+  if (!hasJsonContentType(req.header('content-type'))) {
+    throw new ValidationError('Content-Type must be application/json');
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -202,11 +247,15 @@ async function readOptionalJsonBody<T extends Record<string, unknown>>(req: {
   return parsed as T;
 }
 
+const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const PWA_CSP =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
+
 /** Creates the Hono HTTP server, WebSocket gateway on `/ws`, and static PWA host. */
 export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
   const app = new Hono();
   const staticDir =
-    deps.staticDir ?? path.resolve(import.meta.dirname, '..', '..', '..', 'web', 'dist');
+    deps.staticDir ?? path.resolve(CURRENT_DIR, '..', '..', '..', 'web', 'dist');
 
   app.onError((err, c) => {
     if (err instanceof AppError) {
@@ -215,8 +264,31 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
         err.statusCode as 400 | 403 | 404 | 409 | 413,
       );
     }
-    const message = err instanceof Error ? err.message : 'Internal server error';
-    return c.json({ error: message, code: 'INTERNAL_ERROR' }, 500);
+    console.error('[HttpWsGateway] Unexpected HTTP error:', err);
+    return c.json({ error: 'Internal server error', code: 'INTERNAL_ERROR' }, 500);
+  });
+
+  app.use(
+    '/api/*',
+    bodyLimit({
+      maxSize: 1024 * 1024,
+      onError: (c) => c.json({ error: 'Request body too large', code: 'FILE_TOO_LARGE' }, 413),
+    }),
+  );
+
+  app.use('/api/*', async (c, next) => {
+    const method = c.req.method.toUpperCase();
+    if (method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE') {
+      const ok = isAllowedBrowserOrigin(
+        c.req.header('origin'),
+        c.req.header('host'),
+        c.req.header('sec-fetch-site'),
+      );
+      if (!ok) {
+        throw new SecurityError('Cross-origin state-changing request rejected');
+      }
+    }
+    await next();
   });
 
   // 1. Health
@@ -261,6 +333,7 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
     const sessionId = c.req.query('sessionId');
     let roots = [ws.path];
     if (sessionId) {
+      validateSessionId(sessionId);
       const extras = await deps.workspaceRegistry.getSessionAdditionalDirs(sessionId);
       roots = [ws.path, ...extras];
     }
@@ -418,6 +491,9 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
           'Content-Type': mime,
           'Cache-Control': cacheControl,
           'X-Content-Type-Options': 'nosniff',
+          'X-Frame-Options': 'DENY',
+          'Referrer-Policy': 'no-referrer',
+          ...(ext === '.html' ? { 'Content-Security-Policy': PWA_CSP } : {}),
         },
       });
     };
@@ -454,7 +530,7 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
   const server = createAdaptorServer({ fetch: app.fetch }) as http.Server;
   const wss = new WebSocketServer({
     noServer: true,
-    maxPayload: 12 * 1024 * 1024,
+    maxPayload: 36 * 1024 * 1024,
   });
 
   const aliveSockets = new WeakMap<WebSocket, boolean>();
@@ -481,6 +557,18 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
       socket.destroy();
       return;
     }
+    const originHeader = Array.isArray(req.headers.origin)
+      ? req.headers.origin[0]
+      : req.headers.origin;
+    const hostHeader = Array.isArray(req.headers.host) ? req.headers.host[0] : req.headers.host;
+    const secFetchSite = Array.isArray(req.headers['sec-fetch-site'])
+      ? req.headers['sec-fetch-site'][0]
+      : req.headers['sec-fetch-site'];
+    if (!isAllowedBrowserOrigin(originHeader, hostHeader, secFetchSite)) {
+      socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      socket.destroy();
+      return;
+    }
     wss.handleUpgrade(req, socket, head, (ws) => {
       wss.emit('connection', ws, req);
     });
@@ -501,9 +589,17 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
     };
 
     const sendError = (err: unknown, sessionId?: string) => {
-      const code = err instanceof AppError ? err.code : 'INTERNAL_ERROR';
-      const message = err instanceof Error ? err.message : String(err);
-      sink.send({ type: 'error', sessionId, code, message });
+      if (err instanceof AppError) {
+        sink.send({ type: 'error', sessionId, code: err.code, message: err.message });
+        return;
+      }
+      console.error('[HttpWsGateway] Unexpected WS error:', err);
+      sink.send({
+        type: 'error',
+        sessionId,
+        code: 'INTERNAL_ERROR',
+        message: 'Internal server error',
+      });
     };
 
     ws.on('message', (data) => {
@@ -522,7 +618,7 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
           break;
         }
         case 'subscribe': {
-          deps.hub.subscribeSession(msg.sessionId, sink, msg.lastSeq);
+          deps.hub.subscribeSession(msg.sessionId, sink, msg.lastSeq, msg.epoch);
           break;
         }
         case 'unsubscribe': {
@@ -614,6 +710,7 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
       if (server.listening) {
         await new Promise<void>((resolve) => {
           server.close(() => resolve());
+          server.closeAllConnections?.();
         });
       }
     },

@@ -1,3 +1,4 @@
+import * as crypto from 'node:crypto';
 import {
   applyDomainEventToSnapshot,
   createEmptySnapshot,
@@ -83,7 +84,7 @@ function toOverviewItem(snapshot: SessionSnapshot): SessionOverviewItem {
     workspaceId: snapshot.workspaceId,
     title: snapshot.title,
     status: snapshot.status,
-    pendingPermissionCount: snapshot.pendingPermission ? 1 : 0,
+    pendingPermissionCount: snapshot.pendingPermissions.length,
     updatedAt: snapshot.updatedAt,
     isLoaded: snapshot.isLoaded,
     errorMessage: snapshot.error?.message,
@@ -180,9 +181,11 @@ export class SessionEventHub {
     state.buffer.clear();
     state.snapshot = {
       ...state.snapshot,
+      epoch: crypto.randomUUID(),
       messages: [],
       latestSeq: 0,
       pendingPermission: null,
+      pendingPermissions: [],
       error: null,
       status: 'idle',
     };
@@ -200,11 +203,32 @@ export class SessionEventHub {
     );
     state.snapshot = {
       ...state.snapshot,
-      status: state.snapshot.pendingPermission ? 'awaiting_permission' : 'idle',
+      status: state.snapshot.pendingPermissions.length > 0 ? 'awaiting_permission' : 'idle',
       isLoaded: true,
       messages,
     };
     this.broadcastOverview();
+    if (state.subscribers.size > 0) {
+      const snapMsg: ServerWsMessage = {
+        type: 'session_snapshot',
+        snapshot: state.snapshot,
+      };
+      const subMsg: ServerWsMessage = {
+        type: 'subscribed',
+        sessionId,
+        lastSeq: state.snapshot.latestSeq,
+        replayed: 0,
+        epoch: state.snapshot.epoch,
+      };
+      for (const sink of state.subscribers) {
+        try {
+          sink.send(snapMsg);
+          sink.send(subMsg);
+        } catch {
+          // Ignore closed socket send failures
+        }
+      }
+    }
   }
 
   publish(sessionId: string, event: DomainEvent, timestamp?: string): SequencedEvent | undefined {
@@ -274,7 +298,12 @@ export class SessionEventHub {
     return sequenced;
   }
 
-  subscribeSession(sessionId: string, sink: WsClientSink, lastSeq?: number): void {
+  subscribeSession(
+    sessionId: string,
+    sink: WsClientSink,
+    lastSeq?: number,
+    clientEpoch?: string,
+  ): void {
     const state = this.sessions.get(sessionId);
     if (!state) {
       sink.send({
@@ -289,8 +318,10 @@ export class SessionEventHub {
     state.subscribers.add(sink);
     const latestSeq = state.snapshot.latestSeq;
     const oldestSeq = state.buffer.oldest()?.seq;
+    const epochMatches = clientEpoch === undefined || clientEpoch === state.snapshot.epoch;
 
     const canReplayDelta =
+      epochMatches &&
       lastSeq !== undefined &&
       Number.isInteger(lastSeq) &&
       lastSeq >= 0 &&
@@ -315,6 +346,7 @@ export class SessionEventHub {
         sessionId,
         lastSeq: latestSeq,
         replayed: delta.length,
+        epoch: state.snapshot.epoch,
       });
       return;
     }
@@ -328,6 +360,7 @@ export class SessionEventHub {
       sessionId,
       lastSeq: latestSeq,
       replayed: 0,
+      epoch: state.snapshot.epoch,
     });
   }
 

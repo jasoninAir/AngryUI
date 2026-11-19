@@ -23,6 +23,7 @@ const execFileAsync = promisify(execFile);
 
 export const MAX_DIFF_LINES = 2000;
 export const MAX_ARTIFACT_BYTES = 2 * 1024 * 1024;
+const MAX_ARTIFACT_ENTRIES = 5000;
 const GIT_MAX_BUFFER = 10 * 1024 * 1024;
 
 interface GitNumstat {
@@ -31,12 +32,20 @@ interface GitNumstat {
   isBinary: boolean;
 }
 
+function hasSystemGeneratedSegment(relPath: string): boolean {
+  return relPath
+    .replace(/\\/g, '/')
+    .split('/')
+    .filter(Boolean)
+    .some((seg) => seg.toLowerCase() === '.system_generated');
+}
+
 async function runGit(
   cwd: string,
   args: string[],
 ): Promise<{ stdout: string; stderr: string }> {
-  // Always invoke git via execFile array args (shell: false) to eliminate shell injection.
-  return execFileAsync('git', args, {
+  // Always invoke git via execFile array args (shell: false) with literal pathspecs.
+  return execFileAsync('git', ['--literal-pathspecs', ...args], {
     cwd,
     shell: false,
     maxBuffer: GIT_MAX_BUFFER,
@@ -383,19 +392,6 @@ export class DiffArtifactService {
       rawDiff = [cachedRes.stdout, worktreeRes.stdout].filter(Boolean).join('\n');
     }
 
-    const isBinary =
-      /^Binary files .* differ$/m.test(rawDiff) || /^GIT binary patch$/m.test(rawDiff);
-    if (isBinary) {
-      return {
-        path: relPath,
-        status: 'modified',
-        diff: '',
-        isBinary: true,
-        truncated: false,
-        totalLines: 0,
-      };
-    }
-
     const statusRes = await runGit(cwd, ['status', '--porcelain=v1', '-z', '--', relPath]);
     const firstRecord = statusRes.stdout.split('\0')[0];
     const fileStatus: FileDiffResponse['status'] =
@@ -404,6 +400,19 @@ export class DiffArtifactService {
         : rawDiff
           ? 'modified'
           : 'clean';
+
+    const isBinary =
+      /^Binary files .* differ$/m.test(rawDiff) || /^GIT binary patch$/m.test(rawDiff);
+    if (isBinary) {
+      return {
+        path: relPath,
+        status: fileStatus === 'clean' ? 'modified' : fileStatus,
+        diff: '',
+        isBinary: true,
+        truncated: false,
+        totalLines: 0,
+      };
+    }
 
     const { diff, truncated, totalLines } = truncateDiffLines(rawDiff);
     return {
@@ -419,12 +428,17 @@ export class DiffArtifactService {
   private async walkArtifacts(
     dirPath: string,
     sessionRootReal: string,
+    visitedDirs: Set<string>,
+    state: { count: number },
   ): Promise<ArtifactEntry[]> {
     const entries = await fs.readdir(dirPath, { withFileTypes: true });
     const result: ArtifactEntry[] = [];
 
     for (const entry of entries) {
-      if (entry.name === '.system_generated') {
+      if (state.count >= MAX_ARTIFACT_ENTRIES) {
+        break;
+      }
+      if (entry.name.toLowerCase() === '.system_generated') {
         continue;
       }
       const fullPath = path.join(dirPath, entry.name);
@@ -435,30 +449,41 @@ export class DiffArtifactService {
         continue;
       }
 
+      const resolvedRel = path.relative(sessionRootReal, resolvedPath).split(path.sep).join('/');
+      if (hasSystemGeneratedSegment(resolvedRel)) {
+        continue;
+      }
+
       const relPath = path.relative(sessionRootReal, fullPath).split(path.sep).join('/');
-      if (entry.isDirectory() || (entry.isSymbolicLink() && (await fs.stat(resolvedPath)).isDirectory())) {
-        const children = await this.walkArtifacts(resolvedPath, sessionRootReal);
+      let stat;
+      try {
+        stat = await fs.stat(resolvedPath);
+      } catch {
+        continue;
+      }
+
+      if (stat.isDirectory()) {
+        if (visitedDirs.has(resolvedPath)) {
+          continue;
+        }
+        visitedDirs.add(resolvedPath);
+        state.count += 1;
+        const children = await this.walkArtifacts(resolvedPath, sessionRootReal, visitedDirs, state);
         result.push({
           name: entry.name,
           relativePath: relPath,
           kind: 'dir',
           children,
         });
-      } else {
-        try {
-          const stat = await fs.stat(resolvedPath);
-          if (stat.isFile()) {
-            result.push({
-              name: entry.name,
-              relativePath: relPath,
-              kind: 'file',
-              size: stat.size,
-              mimeType: getMimeTypeForArtifact(entry.name),
-            });
-          }
-        } catch {
-          // Ignore inaccessible file
-        }
+      } else if (stat.isFile()) {
+        state.count += 1;
+        result.push({
+          name: entry.name,
+          relativePath: relPath,
+          kind: 'file',
+          size: stat.size,
+          mimeType: getMimeTypeForArtifact(entry.name),
+        });
       }
     }
 
@@ -480,7 +505,7 @@ export class DiffArtifactService {
 
     let sessionRootReal: string;
     try {
-      sessionRootReal = await fs.realpath(sessionDir);
+      sessionRootReal = await assertPathWithinRoots(sessionDir, [baseDir]);
       const stat = await fs.stat(sessionRootReal);
       if (!stat.isDirectory()) {
         return { sessionId, exists: false, entries: [] };
@@ -489,7 +514,12 @@ export class DiffArtifactService {
       return { sessionId, exists: false, entries: [] };
     }
 
-    const entries = await this.walkArtifacts(sessionRootReal, sessionRootReal);
+    const entries = await this.walkArtifacts(
+      sessionRootReal,
+      sessionRootReal,
+      new Set([sessionRootReal]),
+      { count: 0 },
+    );
     return {
       sessionId,
       exists: true,
@@ -505,11 +535,8 @@ export class DiffArtifactService {
     validateSessionId(sessionId);
     validateRelativeRepoPath(relPath);
 
-    const normalizedSegments = path.posix
-      .normalize(relPath.replace(/\\/g, '/'))
-      .split('/')
-      .filter(Boolean);
-    if (normalizedSegments.includes('.system_generated')) {
+    const normalizedPosix = path.posix.normalize(relPath.replace(/\\/g, '/'));
+    if (hasSystemGeneratedSegment(normalizedPosix)) {
       throw new SecurityError('Access to .system_generated artifacts is forbidden');
     }
 
@@ -517,15 +544,22 @@ export class DiffArtifactService {
     const sessionDir = path.join(baseDir, sessionId);
     let sessionRootReal: string;
     try {
-      sessionRootReal = await fs.realpath(sessionDir);
-    } catch {
-      throw new NotFoundError('Session artifacts directory not found');
+      sessionRootReal = await assertPathWithinRoots(sessionDir, [baseDir]);
+    } catch (err) {
+      if (err instanceof NotFoundError) {
+        throw new NotFoundError('Session artifacts directory not found');
+      }
+      throw err;
     }
 
     const resolvedPath = await assertPathWithinRoots(
       path.resolve(sessionRootReal, relPath),
       [sessionRootReal],
     );
+    const resolvedRel = path.relative(sessionRootReal, resolvedPath);
+    if (hasSystemGeneratedSegment(resolvedRel)) {
+      throw new SecurityError('Access to .system_generated artifacts is forbidden');
+    }
     const stat = await fs.stat(resolvedPath);
     if (!stat.isFile()) {
       throw new ValidationError('Artifact path is not a regular file');

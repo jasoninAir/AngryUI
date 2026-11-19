@@ -65,6 +65,19 @@ async function resolveAncestorWithinRoots(
       if (err instanceof SecurityError) {
         throw err;
       }
+      // If cursor itself is an intermediate broken symlink, verify its link target stays inside roots
+      try {
+        const lstat = await fs.lstat(cursor);
+        if (lstat.isSymbolicLink()) {
+          const linkTarget = await fs.readlink(cursor);
+          const resolvedLinkAbs = path.resolve(path.dirname(cursor), linkTarget);
+          await resolveAncestorWithinRoots(resolvedLinkAbs, resolvedRoots);
+        }
+      } catch (lstatErr) {
+        if (lstatErr instanceof SecurityError) {
+          throw lstatErr;
+        }
+      }
       const parent = path.dirname(cursor);
       if (parent === cursor) {
         throw new SecurityError('Target path has no accessible ancestor inside allowed roots');

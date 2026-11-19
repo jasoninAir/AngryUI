@@ -561,7 +561,9 @@ export function SidebarDrawer() {
                       <button
                         type="button"
                         disabled={loadingSessionId === '__new__'}
-                        onClick={() => void createNewSession(group.id)}
+                        onClick={() => {
+                          void createNewSession(group.id).catch(() => {});
+                        }}
                         className="inline-flex h-9 items-center gap-1 rounded-lg bg-sky-500 px-2.5 text-[11px] font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-50"
                       >
                         <Plus className="h-3.5 w-3.5" />
@@ -569,7 +571,11 @@ export function SidebarDrawer() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => void removeWorkspace(group.id)}
+                        onClick={() => {
+                          if (window.confirm(`确定移除工作区「${group.name}」吗？（不会删除本地文件）`)) {
+                            void removeWorkspace(group.id).catch(() => {});
+                          }
+                        }}
                         className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-800 hover:text-rose-400"
                         title="移除工作区（不删除本地文件）"
                         aria-label={`移除工作区 ${group.name}`}
@@ -604,7 +610,9 @@ export function SidebarDrawer() {
                             <div className="flex items-start justify-between gap-2">
                               <button
                                 type="button"
-                                onClick={() => void selectSession(s.sessionId)}
+                                onClick={() => {
+                                  void selectSession(s.sessionId).catch(() => {});
+                                }}
                                 className="min-w-0 flex-1 text-left"
                               >
                                 <div className="flex items-center gap-1.5">
