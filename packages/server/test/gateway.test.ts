@@ -302,4 +302,102 @@ describe('HttpWsGateway end-to-end (Mock ACP Server)', () => {
     );
     expect(badSidFiles.status).toBe(400);
   });
+
+  it('supports workspace rename/delete-with-archive, session rename/archive, and project tree preview', async () => {
+    await fs.mkdir(path.join(workspaceDir, 'sub'), { recursive: true });
+    await fs.writeFile(path.join(workspaceDir, 'sub', 'hello.ts'), 'export const hello = 1;\n', 'utf8');
+    await fs.mkdir(path.join(workspaceDir, '.system_generated'), { recursive: true });
+    await fs.writeFile(path.join(workspaceDir, '.system_generated', 'secret.txt'), 'nope', 'utf8');
+
+    const wsRes = await fetch(`${baseUrl}/api/workspaces`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: workspaceDir, name: 'OrigName' }),
+    });
+    const { workspace } = (await wsRes.json()) as { workspace: { id: string; name: string } };
+
+    // Rename workspace
+    const renameWsRes = await fetch(`${baseUrl}/api/workspaces/${workspace.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'NewWorkspaceName' }),
+    });
+    expect(renameWsRes.status).toBe(200);
+    const renamedWs = (await renameWsRes.json()) as { workspace: { name: string } };
+    expect(renamedWs.workspace.name).toBe('NewWorkspaceName');
+
+    // Create session & test project directory tree + file preview
+    const sessRes = await fetch(`${baseUrl}/api/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ workspaceId: workspace.id }),
+    });
+    const { snapshot } = (await sessRes.json()) as { snapshot: { sessionId: string } };
+    const sid = snapshot.sessionId;
+
+    const treeRes = await fetch(`${baseUrl}/api/sessions/${sid}/tree`);
+    expect(treeRes.status).toBe(200);
+    const treeJson = (await treeRes.json()) as { entries: Array<{ name: string; kind: string }> };
+    expect(treeJson.entries.some((e) => e.name === 'sub' && e.kind === 'dir')).toBe(true);
+    expect(treeJson.entries.some((e) => e.name === '.system_generated')).toBe(false);
+
+    const fileRes = await fetch(`${baseUrl}/api/sessions/${sid}/file?path=sub/hello.ts`);
+    expect(fileRes.status).toBe(200);
+    const fileJson = (await fileRes.json()) as { content: string };
+    expect(fileJson.content).toContain('export const hello = 1;');
+
+    const blockedFileRes = await fetch(
+      `${baseUrl}/api/sessions/${sid}/file?path=.system_generated/secret.txt`,
+    );
+    expect(blockedFileRes.status).toBe(403);
+
+    // Bind catalog session to workspace, rename it, archive & unarchive it
+    const bindRes = await fetch(`${baseUrl}/api/sessions/hist-valid/workspace`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ workspaceId: workspace.id }),
+    });
+    expect(bindRes.status).toBe(200);
+
+    const renameSessRes = await fetch(`${baseUrl}/api/sessions/hist-valid/title`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Renamed Session' }),
+    });
+    expect(renameSessRes.status).toBe(200);
+
+    const archiveRes = await fetch(`${baseUrl}/api/sessions/hist-valid/archive`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ archived: true }),
+    });
+    expect(archiveRes.status).toBe(200);
+
+    const sessionsAfterArchive = (await (await fetch(`${baseUrl}/api/sessions`)).json()) as {
+      sessions: Array<{ sessionId: string; archived?: boolean; title: string }>;
+    };
+    const archivedItem = sessionsAfterArchive.sessions.find((s) => s.sessionId === 'hist-valid');
+    expect(archivedItem?.archived).toBe(true);
+    expect(archivedItem?.title).toBe('Renamed Session');
+
+    const unarchiveRes = await fetch(`${baseUrl}/api/sessions/hist-valid/archive`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ archived: false }),
+    });
+    expect(unarchiveRes.status).toBe(200);
+
+    // Delete workspace removes workspace and archives all associated sessions without deleting disk files
+    const delWsRes = await fetch(`${baseUrl}/api/workspaces/${workspace.id}`, {
+      method: 'DELETE',
+    });
+    expect(delWsRes.status).toBe(200);
+    const delWsJson = (await delWsRes.json()) as { ok: boolean; archivedSessionIds: string[] };
+    expect(delWsJson.ok).toBe(true);
+    expect(delWsJson.archivedSessionIds).toContain(sid);
+    expect(delWsJson.archivedSessionIds).toContain('hist-valid');
+    expect(await fs.readFile(path.join(workspaceDir, 'sub', 'hello.ts'), 'utf8')).toContain(
+      'export const hello = 1;',
+    );
+  });
 });

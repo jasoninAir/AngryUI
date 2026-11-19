@@ -23,6 +23,8 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   workspaces: [],
   sessionWorkspaceMap: {},
   sessionAdditionalDirs: {},
+  archivedSessionIds: [],
+  sessionTitleOverrides: {},
 };
 
 function cloneDefaultConfig(): AppConfig {
@@ -35,6 +37,8 @@ function cloneDefaultConfig(): AppConfig {
     workspaces: [],
     sessionWorkspaceMap: {},
     sessionAdditionalDirs: {},
+    archivedSessionIds: [],
+    sessionTitleOverrides: {},
   };
 }
 
@@ -77,6 +81,21 @@ function mergeWithDefaults(raw: Partial<AppConfig> | null | undefined): AppConfi
               k,
               Array.isArray(v) ? [...v] : [],
             ]),
+          )
+        : {},
+    archivedSessionIds: Array.isArray(raw.archivedSessionIds)
+      ? Array.from(
+          new Set(
+            raw.archivedSessionIds.filter((x): x is string => typeof x === 'string' && x.length > 0),
+          ),
+        )
+      : [],
+    sessionTitleOverrides:
+      raw.sessionTitleOverrides && typeof raw.sessionTitleOverrides === 'object'
+        ? Object.fromEntries(
+            Object.entries(raw.sessionTitleOverrides).filter(
+              (entry): entry is [string, string] => typeof entry[1] === 'string',
+            ),
           )
         : {},
     allowedRoots: Array.isArray(raw.allowedRoots) ? [...raw.allowedRoots] : undefined,

@@ -172,4 +172,51 @@ describe('ConfigStore and WorkspaceRegistry', () => {
       true,
     );
   });
+
+  it('supports workspace rename, session title overrides, archival, auto-grouping, and safe directory tree preview', async () => {
+    const autoDir = path.join(allowedRoot, 'auto-app');
+    const nestedDir = path.join(autoDir, 'src');
+    const sysDir = path.join(autoDir, '.System_Generated');
+    await fs.mkdir(nestedDir, { recursive: true });
+    await fs.mkdir(sysDir, { recursive: true });
+    await fs.writeFile(path.join(nestedDir, 'index.ts'), 'export const ok = true;\n', 'utf8');
+    await fs.writeFile(path.join(sysDir, 'internal.txt'), 'secret', 'utf8');
+
+    // Auto-discover non-archived session cwd while ignoring archived & out-of-root sessions
+    await registry.setSessionsArchived(['s-archived'], true);
+    await registry.syncAutoWorkspaces([
+      { sessionId: 's-auto-1', cwd: autoDir },
+      { sessionId: 's-archived', cwd: path.join(allowedRoot, 'ignored-archived-dir') },
+      { sessionId: 's-outside', cwd: outsideRoot },
+    ]);
+
+    const list = await registry.listWorkspaces();
+    expect(list).toHaveLength(1);
+    const autoWs = list[0]!;
+    expect(autoWs.path).toBe(await fs.realpath(autoDir));
+    expect(await registry.getWorkspaceIdForSession('s-auto-1')).toBe(autoWs.id);
+
+    const renamed = await registry.renameWorkspace(autoWs.id, 'Renamed Auto App');
+    expect(renamed.name).toBe('Renamed Auto App');
+    await expect(registry.renameWorkspace(autoWs.id, '   ')).rejects.toThrow(ValidationError);
+
+    expect(await registry.setSessionTitle('s-auto-1', 'Custom Title')).toBe('Custom Title');
+    const loadedCfg = await configStore.load();
+    expect(loadedCfg.sessionTitleOverrides?.['s-auto-1']).toBe('Custom Title');
+
+    // Directory tree excludes .git/.System_Generated and previews text safely
+    const tree = await registry.listDirectoryTree([autoDir], 0, '');
+    expect(tree.entries.map((e) => e.name)).toEqual(['src']);
+    const subTree = await registry.listDirectoryTree([autoDir], 0, 'src');
+    expect(subTree.entries.map((e) => e.relativePath)).toEqual(['src/index.ts']);
+
+    const preview = await registry.readWorkspaceFilePreview([autoDir], 0, 'src/index.ts');
+    expect(preview.content).toContain('export const ok = true;');
+    await expect(
+      registry.listDirectoryTree([autoDir], 0, '.System_Generated'),
+    ).rejects.toThrow(SecurityError);
+    await expect(
+      registry.readWorkspaceFilePreview([autoDir], 0, '../outside/secret.txt'),
+    ).rejects.toThrow(SecurityError);
+  });
 });

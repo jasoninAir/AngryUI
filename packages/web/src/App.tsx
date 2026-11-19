@@ -15,13 +15,15 @@ export function App() {
   }, [init]);
 
   return (
-    <div className="flex h-[100dvh] w-full max-w-full flex-col overflow-hidden bg-slate-950 text-slate-100">
-      <TopBar />
-      <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <ChatStream />
-        <Composer />
-      </main>
+    <div className="flex h-[100dvh] w-full max-w-full overflow-hidden bg-slate-950 text-slate-100">
       <SidebarDrawer />
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <TopBar />
+        <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <ChatStream />
+          <Composer />
+        </main>
+      </div>
       <InspectorDrawer />
       <SettingsModal />
     </div>

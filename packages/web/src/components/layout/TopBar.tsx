@@ -1,9 +1,6 @@
-import { useMemo, useState } from 'react';
-import type { ConfigOption } from '@agy-acp/shared';
+import { useMemo } from 'react';
 import {
   AlertTriangle,
-  Check,
-  ChevronDown,
   FileDiff,
   Menu,
   Settings,
@@ -11,96 +8,6 @@ import {
   X,
 } from 'lucide-react';
 import { useAppStore } from '../../stores/appStore';
-
-function formatTokenCount(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
-  if (n >= 1_000) return `${Math.round(n / 1_000)}k`;
-  return String(n);
-}
-
-function ConfigPickerSheet({
-  option,
-  onSelect,
-  onClose,
-}: {
-  option: ConfigOption;
-  onSelect: (value: string) => void;
-  onClose: () => void;
-}) {
-  const grouped = useMemo(() => {
-    const groups = new Map<string, typeof option.options>();
-    for (const item of option.options) {
-      const key = item.group || '';
-      const arr = groups.get(key) ?? [];
-      arr.push(item);
-      groups.set(key, arr);
-    }
-    return Array.from(groups.entries());
-  }, [option.options]);
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center">
-      <div className="safe-bottom flex max-h-[75dvh] w-full max-w-lg flex-col rounded-t-2xl border border-slate-800 bg-slate-900 shadow-2xl sm:rounded-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-          <div>
-            <h3 className="text-sm font-semibold text-white">{option.name}</h3>
-            {option.description && (
-              <p className="text-xs text-slate-400">{option.description}</p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-slate-400 hover:bg-slate-800 hover:text-white"
-            aria-label="关闭"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <div className="overflow-y-auto p-3 space-y-3">
-          {grouped.map(([groupName, items]) => (
-            <div key={groupName || '__default'} className="space-y-1">
-              {groupName && (
-                <div className="px-2 py-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-                  {groupName}
-                </div>
-              )}
-              {items.map((item) => {
-                const selected = item.value === option.currentValue;
-                return (
-                  <button
-                    key={item.value}
-                    type="button"
-                    onClick={() => {
-                      onSelect(item.value);
-                      onClose();
-                    }}
-                    className={`flex min-h-[44px] w-full items-center justify-between rounded-xl px-3 py-2.5 text-left transition-colors ${
-                      selected
-                        ? 'border border-sky-500/40 bg-sky-500/15 text-sky-100'
-                        : 'border border-transparent bg-slate-800/40 text-slate-200 hover:bg-slate-800'
-                    }`}
-                  >
-                    <div className="min-w-0 pr-3">
-                      <div className="truncate text-sm font-medium">{item.name}</div>
-                      {item.description && (
-                        <div className="line-clamp-2 text-xs text-slate-400">
-                          {item.description}
-                        </div>
-                      )}
-                    </div>
-                    {selected && <Check className="h-4 w-4 shrink-0 text-sky-400" />}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 export function TopBar() {
   const wsStatus = useAppStore((s) => s.wsStatus);
@@ -111,15 +18,13 @@ export function TopBar() {
   const overviewBySession = useAppStore((s) => s.overviewBySession);
   const diffSummary = useAppStore((s) => s.diffSummary);
   const globalError = useAppStore((s) => s.globalError);
+  const sidebarPinned = useAppStore((s) => s.sidebarPinned);
   const setSidebarOpen = useAppStore((s) => s.setSidebarOpen);
   const setInspectorOpen = useAppStore((s) => s.setInspectorOpen);
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
-  const setConfigOption = useAppStore((s) => s.setConfigOption);
   const selectSession = useAppStore((s) => s.selectSession);
   const refreshHealth = useAppStore((s) => s.refreshHealth);
   const clearError = useAppStore((s) => s.clearError);
-
-  const [editingOption, setEditingOption] = useState<ConfigOption | null>(null);
 
   const activeSnapshot = activeSessionId ? snapshots[activeSessionId] : undefined;
   const activeWorkspace = activeSnapshot?.workspaceId
@@ -144,10 +49,6 @@ export function TopBar() {
   );
 
   const changedFileCount = diffSummary?.isGitRepo ? diffSummary.files.length : 0;
-  const usagePercent =
-    activeSnapshot?.usage && activeSnapshot.usage.size > 0
-      ? Math.min(100, Math.round((activeSnapshot.usage.used / activeSnapshot.usage.size) * 100))
-      : 0;
 
   const showAuthBanner =
     health?.authHealthy === false || activeSnapshot?.error?.isAuthError === true;
@@ -166,7 +67,9 @@ export function TopBar() {
         <button
           type="button"
           onClick={() => setSidebarOpen(true)}
-          className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-200 hover:bg-slate-800/80 active:bg-slate-800"
+          className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-200 hover:bg-slate-800/80 active:bg-slate-800 ${
+            sidebarPinned ? 'lg:hidden' : ''
+          }`}
           aria-label="打开工作区与会话菜单"
         >
           <Menu className="h-5 w-5" />
@@ -207,7 +110,7 @@ export function TopBar() {
               type="button"
               onClick={() => setInspectorOpen(true)}
               className="relative flex h-11 w-11 items-center justify-center rounded-xl text-slate-200 hover:bg-slate-800/80 active:bg-slate-800"
-              aria-label="查看代码变更与产物"
+              aria-label="查看代码变更、产物与项目目录"
             >
               <FileDiff className="h-5 w-5" />
               {changedFileCount > 0 && (
@@ -227,49 +130,6 @@ export function TopBar() {
           </button>
         </div>
       </div>
-
-      {/* Dynamic ACP Config Capsules + Context Usage Bar */}
-      {activeSnapshot && (activeSnapshot.configOptions.length > 0 || activeSnapshot.usage) && (
-        <div className="flex items-center justify-between gap-2 border-t border-slate-800/60 px-3 py-1.5">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
-            {activeSnapshot.configOptions.map((opt) => {
-              const currentLabel =
-                opt.options.find((o) => o.value === opt.currentValue)?.name ?? opt.currentValue;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setEditingOption(opt)}
-                  className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-full border border-slate-700/80 bg-slate-900 px-2.5 py-1 text-xs text-slate-200 hover:border-sky-500/50 hover:bg-slate-800 active:bg-slate-700"
-                >
-                  <span className="text-slate-400">{opt.name}:</span>
-                  <span className="max-w-[120px] truncate font-medium text-sky-300">
-                    {currentLabel}
-                  </span>
-                  <ChevronDown className="h-3 w-3 text-slate-500" />
-                </button>
-              );
-            })}
-          </div>
-
-          {activeSnapshot.usage && (
-            <div className="flex shrink-0 items-center gap-1.5 text-[11px] text-slate-400">
-              <div className="h-1.5 w-12 overflow-hidden rounded-full bg-slate-800">
-                <div
-                  className={`h-full transition-all ${
-                    usagePercent > 85 ? 'bg-rose-500' : 'bg-sky-500'
-                  }`}
-                  style={{ width: `${usagePercent}%` }}
-                />
-              </div>
-              <span className="tabular-nums">
-                {formatTokenCount(activeSnapshot.usage.used)} /{' '}
-                {formatTokenCount(activeSnapshot.usage.size)}
-              </span>
-            </div>
-          )}
-        </div>
-      )}
 
       {/* Cross-session pending permission jump banner */}
       {otherPendingSession && (
@@ -327,14 +187,6 @@ export function TopBar() {
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
-      )}
-
-      {editingOption && activeSnapshot && (
-        <ConfigPickerSheet
-          option={editingOption}
-          onSelect={(val) => setConfigOption(activeSnapshot.sessionId, editingOption.id, val)}
-          onClose={() => setEditingOption(null)}
-        />
       )}
     </header>
   );

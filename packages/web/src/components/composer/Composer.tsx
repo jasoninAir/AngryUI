@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { FileMatch } from '@agy-acp/shared';
+import type { ConfigOption, FileMatch } from '@agy-acp/shared';
 import {
   AtSign,
+  Check,
+  ChevronDown,
   FileText,
   ImagePlus,
   Loader2,
@@ -95,14 +97,106 @@ async function compressImageIfNeeded(file: File): Promise<{ mimeType: string; da
   }
 }
 
+function formatTokenCount(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (n >= 1_000) return `${Math.round(n / 1_000)}k`;
+  return String(n);
+}
+
+function ConfigPickerSheet({
+  option,
+  onSelect,
+  onClose,
+}: {
+  option: ConfigOption;
+  onSelect: (value: string) => void;
+  onClose: () => void;
+}) {
+  const grouped = useMemo(() => {
+    const groups = new Map<string, typeof option.options>();
+    for (const item of option.options) {
+      const key = item.group || '';
+      const arr = groups.get(key) ?? [];
+      arr.push(item);
+      groups.set(key, arr);
+    }
+    return Array.from(groups.entries());
+  }, [option.options]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center">
+      <div className="safe-bottom flex max-h-[75dvh] w-full max-w-lg flex-col rounded-t-2xl border border-slate-800 bg-slate-900 shadow-2xl sm:rounded-2xl">
+        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+          <div>
+            <h3 className="text-sm font-semibold text-white">{option.name}</h3>
+            {option.description && (
+              <p className="text-xs text-slate-400">{option.description}</p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-10 w-10 items-center justify-center rounded-full text-slate-400 hover:bg-slate-800 hover:text-white"
+            aria-label="关闭"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="space-y-3 overflow-y-auto p-3">
+          {grouped.map(([groupName, items]) => (
+            <div key={groupName || '__default'} className="space-y-1">
+              {groupName && (
+                <div className="px-2 py-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                  {groupName}
+                </div>
+              )}
+              {items.map((item) => {
+                const selected = item.value === option.currentValue;
+                return (
+                  <button
+                    key={item.value}
+                    type="button"
+                    onClick={() => {
+                      onSelect(item.value);
+                      onClose();
+                    }}
+                    className={`flex min-h-[44px] w-full items-center justify-between rounded-xl px-3 py-2.5 text-left transition-colors ${
+                      selected
+                        ? 'border border-sky-500/40 bg-sky-500/15 text-sky-100'
+                        : 'border border-transparent bg-slate-800/40 text-slate-200 hover:bg-slate-800'
+                    }`}
+                  >
+                    <div className="min-w-0 pr-3">
+                      <div className="truncate text-sm font-medium">{item.name}</div>
+                      {item.description && (
+                        <div className="line-clamp-2 text-xs text-slate-400">
+                          {item.description}
+                        </div>
+                      )}
+                    </div>
+                    {selected && <Check className="h-4 w-4 shrink-0 text-sky-400" />}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Composer() {
   const activeSessionId = useAppStore((s) => s.activeSessionId);
   const snapshots = useAppStore((s) => s.snapshots);
   const sendPrompt = useAppStore((s) => s.sendPrompt);
   const cancelActiveTurn = useAppStore((s) => s.cancelActiveTurn);
+  const setConfigOption = useAppStore((s) => s.setConfigOption);
 
   const snapshot = activeSessionId ? snapshots[activeSessionId] : undefined;
 
+  const [editingOption, setEditingOption] = useState<ConfigOption | null>(null);
   const [text, setText] = useState('');
   const [cursorPos, setCursorPos] = useState(0);
   const [isComposing, setIsComposing] = useState(false);
@@ -130,6 +224,7 @@ export function Composer() {
     setTrigger(null);
     setFileResults([]);
     setLocalError(null);
+    setEditingOption(null);
   }, [activeSessionId]);
 
   // Auto-resize textarea height
@@ -600,6 +695,69 @@ export function Composer() {
           </button>
         )}
       </div>
+
+      {/* Bottom Session Controls: Model, Thought Level, Execution Mode + Context Usage */}
+      {(snapshot.configOptions.length > 0 || snapshot.usage) && (
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5">
+            {snapshot.configOptions.map((opt) => {
+              const currentLabel =
+                opt.options.find((o) => o.value === opt.currentValue)?.name ?? opt.currentValue;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setEditingOption(opt)}
+                  className="inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-full border border-slate-700/80 bg-slate-900 px-2.5 py-0.5 text-[11px] text-slate-200 hover:border-sky-500/50 hover:bg-slate-800 active:bg-slate-700"
+                >
+                  <span className="text-slate-400">{opt.name}:</span>
+                  <span className="max-w-[120px] truncate font-medium text-sky-300">
+                    {currentLabel}
+                  </span>
+                  <ChevronDown className="h-3 w-3 text-slate-500" />
+                </button>
+              );
+            })}
+          </div>
+
+          {snapshot.usage && (
+            <div className="flex shrink-0 items-center gap-1.5 text-[11px] text-slate-400">
+              <div className="h-1.5 w-12 overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className={`h-full transition-all ${
+                    snapshot.usage.size > 0 &&
+                    snapshot.usage.used / snapshot.usage.size > 0.85
+                      ? 'bg-rose-500'
+                      : 'bg-sky-500'
+                  }`}
+                  style={{
+                    width: `${
+                      snapshot.usage.size > 0
+                        ? Math.min(
+                            100,
+                            Math.round((snapshot.usage.used / snapshot.usage.size) * 100),
+                          )
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+              <span className="tabular-nums">
+                {formatTokenCount(snapshot.usage.used)} /{' '}
+                {formatTokenCount(snapshot.usage.size)}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {editingOption && (
+        <ConfigPickerSheet
+          option={editingOption}
+          onSelect={(val) => setConfigOption(snapshot.sessionId, editingOption.id, val)}
+          onClose={() => setEditingOption(null)}
+        />
+      )}
     </div>
   );
 }

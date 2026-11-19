@@ -272,4 +272,45 @@ describe('SessionEventHub', () => {
     expect(snap.pendingPermission).toBeNull();
     expect(snap.status).toBe('running');
   });
+
+  it('tracks hasCompletedWork and lastCompletedAt on turn completion and hydration', () => {
+    const hub = new SessionEventHub({ ringBufferCapacity: 20 });
+    hub.ensureSession({ sessionId: 's-work', workspaceId: 'w1', cwd: '/repo' });
+    expect(hub.getSessionWorkMeta('s-work')).toEqual({
+      hasCompletedWork: false,
+      lastCompletedAt: null,
+    });
+
+    hub.publish('s-work', {
+      type: 'user_message',
+      messageId: 'u1',
+      text: 'Do work',
+      timestamp: '2026-11-19T12:00:00Z',
+    });
+    hub.publish('s-work', { type: 'text_delta', delta: 'Done!' }, '2026-11-19T12:00:05Z');
+    hub.publish('s-work', { type: 'turn_completed', stopReason: 'end_turn' }, '2026-11-19T12:00:06Z');
+
+    expect(hub.getSessionWorkMeta('s-work')).toEqual({
+      hasCompletedWork: true,
+      lastCompletedAt: '2026-11-19T12:00:06Z',
+    });
+    const overview = hub.getOverview().find((item) => item.sessionId === 's-work');
+    expect(overview?.hasCompletedWork).toBe(true);
+    expect(overview?.lastCompletedAt).toBe('2026-11-19T12:00:06Z');
+
+    // Hydrated session with assistant message also marks hasCompletedWork
+    hub.ensureSession({ sessionId: 's-hist', workspaceId: 'w1', cwd: '/repo', updatedAt: '2026-11-19T11:00:00Z' });
+    hub.beginHydration('s-hist');
+    hub.publish('s-hist', {
+      type: 'user_message',
+      messageId: 'u-h',
+      text: 'Old prompt',
+      timestamp: '2026-11-19T11:00:00Z',
+    });
+    hub.publish('s-hist', { type: 'text_delta', delta: 'Old result' }, '2026-11-19T11:00:05Z');
+    hub.publish('s-hist', { type: 'turn_completed', stopReason: 'end_turn' }, '2026-11-19T11:00:06Z');
+    hub.endHydration('s-hist');
+
+    expect(hub.getSessionWorkMeta('s-hist').hasCompletedWork).toBe(true);
+  });
 });

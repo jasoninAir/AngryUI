@@ -8,10 +8,18 @@ import type {
   ListDirsResponse,
   SearchFilesResponse,
   Workspace,
+  WorkspaceFilePreviewResponse,
+  WorkspaceTreeEntry,
+  WorkspaceTreeResponse,
+  WorkspaceTreeRootInfo,
 } from '@agy-acp/shared';
 import type { ConfigStore } from '../config/configStore.js';
 import { ConflictError, NotFoundError, SecurityError, ValidationError } from '../errors.js';
-import { assertPathWithinRoots, validateSessionId } from '../security/pathGuard.js';
+import {
+  assertPathWithinRoots,
+  readSafeTextFile,
+  validateSessionId,
+} from '../security/pathGuard.js';
 
 const IGNORED_SEARCH_DIRS = new Set([
   '.git',
@@ -26,6 +34,15 @@ const IGNORED_SEARCH_DIRS = new Set([
 ]);
 
 const MAX_SCAN_ENTRIES = 20_000;
+const MAX_TREE_ENTRIES = 1_000;
+const MAX_PREVIEW_BYTES = 256 * 1024;
+
+function hasSystemGeneratedSegment(relOrAbsPath: string): boolean {
+  const normalized = relOrAbsPath.replace(/\\/g, '/');
+  return normalized
+    .split('/')
+    .some((segment) => segment.toLowerCase() === '.system_generated');
+}
 
 export interface WorkspaceRegistryOptions {
   defaultAllowedRoots?: string[];
@@ -153,6 +170,182 @@ export class WorkspaceRegistry {
     });
 
     return created;
+  }
+
+  async renameWorkspace(id: string, name: string): Promise<Workspace> {
+    const trimmed = typeof name === 'string' ? name.trim() : '';
+    if (!trimmed) {
+      throw new ValidationError('Workspace name cannot be empty');
+    }
+    if (trimmed.length > 100) {
+      throw new ValidationError('Workspace name is too long (max 100 chars)');
+    }
+    let updated!: Workspace;
+    await this.configStore.update((cfg) => {
+      const idx = cfg.workspaces.findIndex((w) => w.id === id);
+      if (idx === -1) {
+        throw new NotFoundError(`Workspace not found: ${id}`);
+      }
+      updated = { ...cfg.workspaces[idx]!, name: trimmed };
+      const nextWorkspaces = [...cfg.workspaces];
+      nextWorkspaces[idx] = updated;
+      return {
+        ...cfg,
+        workspaces: nextWorkspaces,
+      };
+    });
+    return updated;
+  }
+
+  async setSessionTitle(sessionId: string, title: string): Promise<string> {
+    validateSessionId(sessionId);
+    const trimmed = typeof title === 'string' ? title.trim() : '';
+    if (!trimmed) {
+      throw new ValidationError('Session title cannot be empty');
+    }
+    if (trimmed.length > 200) {
+      throw new ValidationError('Session title is too long (max 200 chars)');
+    }
+    await this.configStore.update((cfg) => ({
+      ...cfg,
+      sessionTitleOverrides: {
+        ...(cfg.sessionTitleOverrides ?? {}),
+        [sessionId]: trimmed,
+      },
+    }));
+    return trimmed;
+  }
+
+  async setSessionsArchived(sessionIds: string[], archived: boolean): Promise<string[]> {
+    const validIds = Array.from(new Set(sessionIds.map((id) => validateSessionId(id))));
+    if (validIds.length === 0) {
+      const cfg = await this.configStore.load();
+      return cfg.archivedSessionIds ?? [];
+    }
+    let nextArchived: string[] = [];
+    await this.configStore.update((cfg) => {
+      const current = new Set(cfg.archivedSessionIds ?? []);
+      for (const sid of validIds) {
+        if (archived) {
+          current.add(sid);
+        } else {
+          current.delete(sid);
+        }
+      }
+      nextArchived = Array.from(current);
+      return {
+        ...cfg,
+        archivedSessionIds: nextArchived,
+      };
+    });
+    return nextArchived;
+  }
+
+  /**
+   * Auto-discovers workspaces from real session CWDs inside allowedRoots and binds
+   * unbound non-archived sessions to matching workspaces automatically.
+   */
+  async syncAutoWorkspaces(
+    entries: Array<{ sessionId: string; cwd: string }>,
+  ): Promise<void> {
+    if (entries.length === 0) return;
+
+    const currentCfg = await this.configStore.load();
+    const allowedRoots = this.effectiveAllowedRoots(currentCfg);
+    const archivedSet = new Set(currentCfg.archivedSessionIds ?? []);
+    const workspaceIds = new Set(currentCfg.workspaces.map((w) => w.id));
+
+    const resolvedCandidates: Array<{ sessionId: string; resolvedCwd: string }> = [];
+    const cwdResolutionCache = new Map<string, string | null>();
+
+    for (const entry of entries) {
+      if (archivedSet.has(entry.sessionId)) continue;
+      const existingWsId = Object.hasOwn(currentCfg.sessionWorkspaceMap, entry.sessionId)
+        ? currentCfg.sessionWorkspaceMap[entry.sessionId]
+        : undefined;
+      if (existingWsId && workspaceIds.has(existingWsId)) continue;
+
+      const rawCwd = entry.cwd?.trim();
+      if (!rawCwd) continue;
+
+      let resolvedCwd: string | null | undefined = cwdResolutionCache.get(rawCwd);
+      if (resolvedCwd === undefined) {
+        resolvedCwd = null;
+        try {
+          const candidate = await assertPathWithinRoots(rawCwd, allowedRoots);
+          const stat = await fs.stat(candidate);
+          if (stat.isDirectory()) {
+            resolvedCwd = candidate;
+          }
+        } catch {
+          resolvedCwd = null;
+        }
+        cwdResolutionCache.set(rawCwd, resolvedCwd);
+      }
+
+      if (resolvedCwd) {
+        resolvedCandidates.push({ sessionId: entry.sessionId, resolvedCwd });
+      }
+    }
+
+    if (resolvedCandidates.length === 0) return;
+
+    const existingRealPaths = new Map<string, string>();
+    for (const ws of currentCfg.workspaces) {
+      try {
+        existingRealPaths.set(ws.id, await fs.realpath(ws.path));
+      } catch {
+        existingRealPaths.set(ws.id, path.resolve(ws.path));
+      }
+    }
+
+    await this.configStore.update((cfg) => {
+      const nextWorkspaces = [...cfg.workspaces];
+      const nextMap = { ...cfg.sessionWorkspaceMap };
+      const wsByRealPath = new Map<string, Workspace>();
+      for (const ws of nextWorkspaces) {
+        const real = existingRealPaths.get(ws.id) ?? path.resolve(ws.path);
+        wsByRealPath.set(real, ws);
+      }
+
+      const cfgWsIds = new Set(nextWorkspaces.map((w) => w.id));
+      const cfgArchived = new Set(cfg.archivedSessionIds ?? []);
+      let changed = false;
+
+      for (const item of resolvedCandidates) {
+        if (cfgArchived.has(item.sessionId)) continue;
+        const boundId = Object.hasOwn(nextMap, item.sessionId)
+          ? nextMap[item.sessionId]
+          : undefined;
+        if (boundId && cfgWsIds.has(boundId)) continue;
+
+        let targetWs = wsByRealPath.get(item.resolvedCwd);
+        if (!targetWs) {
+          targetWs = {
+            id: makeWorkspaceId(path.basename(item.resolvedCwd)),
+            name: path.basename(item.resolvedCwd) || item.resolvedCwd,
+            path: item.resolvedCwd,
+          };
+          nextWorkspaces.push(targetWs);
+          cfgWsIds.add(targetWs.id);
+          wsByRealPath.set(item.resolvedCwd, targetWs);
+          changed = true;
+        }
+        if (nextMap[item.sessionId] !== targetWs.id) {
+          nextMap[item.sessionId] = targetWs.id;
+          changed = true;
+        }
+      }
+
+      if (!changed) {
+        return cfg;
+      }
+      return {
+        ...cfg,
+        workspaces: nextWorkspaces,
+        sessionWorkspaceMap: nextMap,
+      };
+    });
   }
 
   async removeWorkspace(id: string): Promise<void> {
@@ -434,6 +627,176 @@ export class WorkspaceRegistry {
     return {
       files: collected.slice(0, clampedLimit).map((item) => item.match),
       truncated,
+    };
+  }
+
+  private async resolveValidRoots(
+    roots: string[],
+  ): Promise<Array<{ info: WorkspaceTreeRootInfo; realPath: string }>> {
+    const out: Array<{ info: WorkspaceTreeRootInfo; realPath: string }> = [];
+    const seen = new Set<string>();
+
+    for (const r of roots) {
+      if (!r) continue;
+      try {
+        const real = await fs.realpath(r);
+        const stat = await fs.stat(real);
+        if (stat.isDirectory() && !seen.has(real)) {
+          seen.add(real);
+          const idx = out.length;
+          out.push({
+            info: {
+              index: idx,
+              label: path.basename(real) || real,
+              path: real,
+            },
+            realPath: real,
+          });
+        }
+      } catch {
+        // Skip invalid root
+      }
+    }
+    return out;
+  }
+
+  /** Lists direct children (directories first, then files) under a session root cleanly and safely. */
+  async listDirectoryTree(
+    roots: string[],
+    rootIndex = 0,
+    relativePath = '',
+  ): Promise<WorkspaceTreeResponse> {
+    const resolvedRoots = await this.resolveValidRoots(roots);
+    if (resolvedRoots.length === 0) {
+      throw new SecurityError('No valid workspace root directory available');
+    }
+    if (!Number.isInteger(rootIndex) || rootIndex < 0 || rootIndex >= resolvedRoots.length) {
+      throw new ValidationError('Invalid rootIndex');
+    }
+
+    const cleanRel = relativePath.trim().replace(/^\/+/, '');
+    if (cleanRel && hasSystemGeneratedSegment(cleanRel)) {
+      throw new SecurityError('Access to .system_generated is prohibited');
+    }
+
+    const selected = resolvedRoots[rootIndex]!;
+    const candidateAbs = cleanRel
+      ? path.resolve(selected.realPath, cleanRel)
+      : selected.realPath;
+    const resolvedDir = await assertPathWithinRoots(candidateAbs, [selected.realPath]);
+    const relAfterReal = path.relative(selected.realPath, resolvedDir);
+    if (relAfterReal && hasSystemGeneratedSegment(relAfterReal)) {
+      throw new SecurityError('Access to .system_generated is prohibited');
+    }
+
+    const dirStat = await fs.stat(resolvedDir);
+    if (!dirStat.isDirectory()) {
+      throw new ValidationError('Target path is not a directory');
+    }
+
+    const rawEntries = await fs.readdir(resolvedDir, { withFileTypes: true });
+    const entries: WorkspaceTreeEntry[] = [];
+    let truncated = false;
+
+    for (const item of rawEntries) {
+      if (item.name === '.git' || item.name.toLowerCase() === '.system_generated') {
+        continue;
+      }
+      if (entries.length >= MAX_TREE_ENTRIES) {
+        truncated = true;
+        break;
+      }
+
+      const fullPath = path.join(resolvedDir, item.name);
+      const itemRel = path.relative(selected.realPath, fullPath).split(path.sep).join('/');
+
+      if (item.isDirectory()) {
+        entries.push({ name: item.name, relativePath: itemRel, kind: 'dir' });
+      } else if (item.isFile()) {
+        let size: number | undefined;
+        try {
+          size = (await fs.stat(fullPath)).size;
+        } catch {
+          size = undefined;
+        }
+        entries.push({ name: item.name, relativePath: itemRel, kind: 'file', size });
+      } else if (item.isSymbolicLink()) {
+        try {
+          const targetReal = await fs.realpath(fullPath);
+          await assertPathWithinRoots(targetReal, [selected.realPath]);
+          const relTarget = path.relative(selected.realPath, targetReal);
+          if (hasSystemGeneratedSegment(relTarget)) {
+            continue;
+          }
+          const targetStat = await fs.stat(targetReal);
+          if (targetStat.isDirectory()) {
+            entries.push({ name: item.name, relativePath: itemRel, kind: 'dir' });
+          } else if (targetStat.isFile()) {
+            entries.push({
+              name: item.name,
+              relativePath: itemRel,
+              kind: 'file',
+              size: targetStat.size,
+            });
+          }
+        } catch {
+          // Skip broken or escaping symlinks
+        }
+      }
+    }
+
+    entries.sort((a, b) => {
+      if (a.kind !== b.kind) return a.kind === 'dir' ? -1 : 1;
+      const aDot = a.name.startsWith('.');
+      const bDot = b.name.startsWith('.');
+      if (aDot !== bDot) return aDot ? 1 : -1;
+      return a.name.localeCompare(b.name);
+    });
+
+    return {
+      rootIndex,
+      roots: resolvedRoots.map((r) => r.info),
+      relativePath: relAfterReal.split(path.sep).join('/'),
+      entries,
+      truncated,
+    };
+  }
+
+  /** Reads a UTF-8 workspace file preview safely (256 KB cap, binary & .system_generated blocked). */
+  async readWorkspaceFilePreview(
+    roots: string[],
+    rootIndex = 0,
+    relativePath: string,
+  ): Promise<WorkspaceFilePreviewResponse> {
+    const resolvedRoots = await this.resolveValidRoots(roots);
+    if (resolvedRoots.length === 0) {
+      throw new SecurityError('No valid workspace root directory available');
+    }
+    if (!Number.isInteger(rootIndex) || rootIndex < 0 || rootIndex >= resolvedRoots.length) {
+      throw new ValidationError('Invalid rootIndex');
+    }
+    const cleanRel = relativePath.trim().replace(/^\/+/, '');
+    if (!cleanRel) {
+      throw new ValidationError('File path is required');
+    }
+    if (hasSystemGeneratedSegment(cleanRel)) {
+      throw new SecurityError('Access to .system_generated is prohibited');
+    }
+
+    const selected = resolvedRoots[rootIndex]!;
+    const candidateAbs = path.resolve(selected.realPath, cleanRel);
+    const safeRes = await readSafeTextFile(candidateAbs, [selected.realPath], MAX_PREVIEW_BYTES);
+    const relAfterReal = path.relative(selected.realPath, safeRes.resolvedPath);
+    if (hasSystemGeneratedSegment(relAfterReal)) {
+      throw new SecurityError('Access to .system_generated is prohibited');
+    }
+
+    return {
+      rootIndex,
+      path: safeRes.resolvedPath,
+      relativePath: relAfterReal.split(path.sep).join('/'),
+      size: safeRes.size,
+      content: safeRes.content,
     };
   }
 }

@@ -4,6 +4,9 @@ import type {
   ArtifactEntry,
   DiffFileSummary,
   FileDiffResponse,
+  WorkspaceFilePreviewResponse,
+  WorkspaceTreeEntry,
+  WorkspaceTreeRootInfo,
 } from '@agy-acp/shared';
 import {
   ArrowLeft,
@@ -108,6 +111,94 @@ function ArtifactTree({
   );
 }
 
+function ProjectDirTree({
+  entriesByDir,
+  expandedDirs,
+  loadingDirs,
+  relativePath,
+  onToggleDir,
+  onSelectFile,
+}: {
+  entriesByDir: Record<string, WorkspaceTreeEntry[]>;
+  expandedDirs: Record<string, boolean>;
+  loadingDirs: Record<string, boolean>;
+  relativePath: string;
+  onToggleDir: (relPath: string) => void;
+  onSelectFile: (entry: WorkspaceTreeEntry) => void;
+}) {
+  const entries = entriesByDir[relativePath] ?? [];
+  return (
+    <div className="space-y-0.5">
+      {entries.map((entry) => {
+        if (entry.kind === 'dir') {
+          const isOpen = expandedDirs[entry.relativePath] ?? false;
+          const isLoading = loadingDirs[entry.relativePath] ?? false;
+          return (
+            <div key={entry.relativePath}>
+              <button
+                type="button"
+                onClick={() => onToggleDir(entry.relativePath)}
+                className="flex min-h-[38px] w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-xs font-medium text-slate-200 hover:bg-slate-800/70"
+              >
+                {isLoading ? (
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-sky-400" />
+                ) : isOpen ? (
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                )}
+                <Folder className="h-4 w-4 shrink-0 text-amber-400/80" />
+                <span className="truncate font-mono">{entry.name}</span>
+              </button>
+              {isOpen && (
+                <div className="ml-4 border-l border-slate-800 pl-2">
+                  {entriesByDir[entry.relativePath] &&
+                  entriesByDir[entry.relativePath]!.length === 0 ? (
+                    <div className="px-2 py-1 text-[11px] text-slate-500">空目录</div>
+                  ) : (
+                    <ProjectDirTree
+                      entriesByDir={entriesByDir}
+                      expandedDirs={expandedDirs}
+                      loadingDirs={loadingDirs}
+                      relativePath={entry.relativePath}
+                      onToggleDir={onToggleDir}
+                      onSelectFile={onSelectFile}
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        }
+
+        const isMd = /\.(md|mdx|markdown)$/i.test(entry.name);
+        return (
+          <button
+            key={entry.relativePath}
+            type="button"
+            onClick={() => onSelectFile(entry)}
+            className="flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-200 hover:bg-slate-800/70"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              {isMd ? (
+                <FileText className="h-4 w-4 shrink-0 text-emerald-400" />
+              ) : (
+                <FileCode2 className="h-4 w-4 shrink-0 text-slate-400" />
+              )}
+              <span className="truncate font-mono">{entry.name}</span>
+            </div>
+            {entry.size !== undefined && (
+              <span className="shrink-0 text-[10px] text-slate-500">
+                {entry.size < 1024 ? `${entry.size}B` : `${Math.round(entry.size / 1024)}KB`}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function InspectorDrawer() {
   const inspectorOpen = useAppStore((s) => s.inspectorOpen);
   const inspectorTab = useAppStore((s) => s.inspectorTab);
@@ -128,6 +219,18 @@ export function InspectorDrawer() {
   const [artifactError, setArtifactError] = useState<string | null>(null);
   const [imageZoom, setImageZoom] = useState(1);
 
+  const [treeRootIndex, setTreeRootIndex] = useState(0);
+  const [treeRoots, setTreeRoots] = useState<WorkspaceTreeRootInfo[]>([]);
+  const [treeEntriesByDir, setTreeEntriesByDir] = useState<Record<string, WorkspaceTreeEntry[]>>(
+    {},
+  );
+  const [expandedTreeDirs, setExpandedTreeDirs] = useState<Record<string, boolean>>({});
+  const [loadingTreeDirs, setLoadingTreeDirs] = useState<Record<string, boolean>>({});
+  const [treeLoading, setTreeLoading] = useState(false);
+  const [treeError, setTreeError] = useState<string | null>(null);
+  const [selectedProjectFile, setSelectedProjectFile] =
+    useState<WorkspaceFilePreviewResponse | null>(null);
+
   useEffect(() => {
     setSelectedFile(null);
     setFileDiff(null);
@@ -136,13 +239,35 @@ export function InspectorDrawer() {
     setArtifactError(null);
     setArtifactEntries([]);
     setArtifactsExists(false);
+    setTreeRootIndex(0);
+    setTreeRoots([]);
+    setTreeEntriesByDir({});
+    setExpandedTreeDirs({});
+    setLoadingTreeDirs({});
+    setTreeError(null);
+    setSelectedProjectFile(null);
   }, [activeSessionId]);
+
+  const loadRootTree = (sid: string, rootIdx: number) => {
+    setTreeLoading(true);
+    setTreeError(null);
+    api
+      .fetchSessionTree(sid, rootIdx, '')
+      .then((res) => {
+        setTreeRoots(res.roots);
+        setTreeEntriesByDir({ '': res.entries });
+      })
+      .catch((err) => {
+        setTreeError(err instanceof Error ? err.message : '读取项目目录树失败');
+      })
+      .finally(() => setTreeLoading(false));
+  };
 
   useEffect(() => {
     if (!inspectorOpen || !activeSessionId) return;
     if (inspectorTab === 'changes') {
       void refreshDiffSummary(activeSessionId);
-    } else {
+    } else if (inspectorTab === 'artifacts') {
       setArtifactsLoading(true);
       setArtifactError(null);
       api
@@ -155,8 +280,10 @@ export function InspectorDrawer() {
           setArtifactError(err instanceof Error ? err.message : '加载产物列表失败');
         })
         .finally(() => setArtifactsLoading(false));
+    } else if (inspectorTab === 'files') {
+      loadRootTree(activeSessionId, treeRootIndex);
     }
-  }, [inspectorOpen, inspectorTab, activeSessionId, refreshDiffSummary]);
+  }, [inspectorOpen, inspectorTab, activeSessionId, treeRootIndex, refreshDiffSummary]);
 
   if (!inspectorOpen || !activeSessionId) return null;
 
@@ -188,11 +315,44 @@ export function InspectorDrawer() {
     }
   };
 
+  const toggleProjectDir = async (relPath: string) => {
+    const nextOpen = !expandedTreeDirs[relPath];
+    setExpandedTreeDirs((prev) => ({ ...prev, [relPath]: nextOpen }));
+    if (nextOpen && !treeEntriesByDir[relPath]) {
+      setLoadingTreeDirs((prev) => ({ ...prev, [relPath]: true }));
+      try {
+        const res = await api.fetchSessionTree(activeSessionId, treeRootIndex, relPath);
+        setTreeEntriesByDir((prev) => ({ ...prev, [relPath]: res.entries }));
+      } catch (err) {
+        setTreeError(err instanceof Error ? err.message : '加载子目录失败');
+      } finally {
+        setLoadingTreeDirs((prev) => ({ ...prev, [relPath]: false }));
+      }
+    }
+  };
+
+  const openProjectFile = async (entry: WorkspaceTreeEntry) => {
+    setTreeLoading(true);
+    setTreeError(null);
+    try {
+      const preview = await api.fetchSessionFile(
+        activeSessionId,
+        treeRootIndex,
+        entry.relativePath,
+      );
+      setSelectedProjectFile(preview);
+    } catch (err) {
+      setTreeError(err instanceof Error ? err.message : '读取文件内容失败');
+    } finally {
+      setTreeLoading(false);
+    }
+  };
+
   const handleRefresh = () => {
     if (inspectorTab === 'changes') {
       void refreshDiffSummary(activeSessionId).catch(() => {});
       if (selectedFile) void openFileDiff(selectedFile);
-    } else {
+    } else if (inspectorTab === 'artifacts') {
       setArtifactsLoading(true);
       setArtifactError(null);
       api
@@ -205,6 +365,16 @@ export function InspectorDrawer() {
           setArtifactError(err instanceof Error ? err.message : '加载产物失败');
         })
         .finally(() => setArtifactsLoading(false));
+    } else if (inspectorTab === 'files') {
+      setExpandedTreeDirs({});
+      setTreeEntriesByDir({});
+      loadRootTree(activeSessionId, treeRootIndex);
+      if (selectedProjectFile) {
+        void api
+          .fetchSessionFile(activeSessionId, treeRootIndex, selectedProjectFile.relativePath)
+          .then((res) => setSelectedProjectFile(res))
+          .catch(() => {});
+      }
     }
   };
 
@@ -221,7 +391,7 @@ export function InspectorDrawer() {
             <button
               type="button"
               onClick={() => setInspectorOpen(true, 'changes')}
-              className={`min-h-[36px] rounded-lg px-3 text-xs font-semibold transition-colors ${
+              className={`min-h-[36px] rounded-lg px-2.5 text-xs font-semibold transition-colors ${
                 inspectorTab === 'changes'
                   ? 'bg-sky-500 text-slate-950'
                   : 'text-slate-300 hover:text-white'
@@ -232,13 +402,24 @@ export function InspectorDrawer() {
             <button
               type="button"
               onClick={() => setInspectorOpen(true, 'artifacts')}
-              className={`min-h-[36px] rounded-lg px-3 text-xs font-semibold transition-colors ${
+              className={`min-h-[36px] rounded-lg px-2.5 text-xs font-semibold transition-colors ${
                 inspectorTab === 'artifacts'
                   ? 'bg-sky-500 text-slate-950'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
               Artifacts
+            </button>
+            <button
+              type="button"
+              onClick={() => setInspectorOpen(true, 'files')}
+              className={`min-h-[36px] rounded-lg px-2.5 text-xs font-semibold transition-colors ${
+                inspectorTab === 'files'
+                  ? 'bg-sky-500 text-slate-950'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              目录树
             </button>
           </div>
 
@@ -360,6 +541,99 @@ export function InspectorDrawer() {
                       );
                     })}
                   </div>
+                )}
+              </div>
+            )
+          ) : inspectorTab === 'files' ? (
+            selectedProjectFile ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedProjectFile(null);
+                      setTreeError(null);
+                    }}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-3 text-xs text-slate-200 hover:bg-slate-800"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    返回目录树
+                  </button>
+                  <span className="text-[11px] text-slate-500">
+                    {selectedProjectFile.size < 1024
+                      ? `${selectedProjectFile.size} B`
+                      : `${Math.round(selectedProjectFile.size / 1024)} KB`}
+                  </span>
+                </div>
+                <div className="truncate font-mono text-xs font-medium text-sky-300">
+                  {selectedProjectFile.relativePath}
+                </div>
+                {/\.(md|mdx|markdown)$/i.test(selectedProjectFile.relativePath) ? (
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3">
+                    <MarkdownRenderer content={selectedProjectFile.content} />
+                  </div>
+                ) : (
+                  <pre className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950 p-3 font-mono text-xs text-slate-200">
+                    {selectedProjectFile.content}
+                  </pre>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {treeRoots.length > 1 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {treeRoots.map((root) => (
+                      <button
+                        key={root.index}
+                        type="button"
+                        onClick={() => {
+                          setTreeRootIndex(root.index);
+                          setExpandedTreeDirs({});
+                          setTreeEntriesByDir({});
+                          setSelectedProjectFile(null);
+                        }}
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                          treeRootIndex === root.index
+                            ? 'bg-sky-500 text-slate-950'
+                            : 'border border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800'
+                        }`}
+                      >
+                        {root.index === 0 ? `主目录: ${root.label}` : `附加: ${root.label}`}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {treeRoots[treeRootIndex] && (
+                  <div className="truncate rounded-xl border border-slate-800/80 bg-slate-900/50 px-3 py-1.5 font-mono text-[11px] text-slate-400">
+                    {treeRoots[treeRootIndex]!.path}
+                  </div>
+                )}
+
+                {treeError && (
+                  <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 p-3 text-xs text-rose-300">
+                    {treeError}
+                  </div>
+                )}
+
+                {treeLoading && !treeEntriesByDir[''] ? (
+                  <div className="flex items-center justify-center py-12 text-xs text-slate-400">
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    加载项目目录树中...
+                  </div>
+                ) : (treeEntriesByDir[''] ?? []).length === 0 ? (
+                  <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-6 text-center text-xs text-slate-500">
+                    当前目录为空。
+                  </div>
+                ) : (
+                  <ProjectDirTree
+                    entriesByDir={treeEntriesByDir}
+                    expandedDirs={expandedTreeDirs}
+                    loadingDirs={loadingTreeDirs}
+                    relativePath=""
+                    onToggleDir={(rel) => void toggleProjectDir(rel)}
+                    onSelectFile={(entry) => void openProjectFile(entry)}
+                  />
                 )}
               </div>
             )

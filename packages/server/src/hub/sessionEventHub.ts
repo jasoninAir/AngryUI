@@ -76,9 +76,12 @@ interface HubSessionState {
   buffer: RingBuffer<SequencedEvent>;
   hydrating: boolean;
   subscribers: Set<WsClientSink>;
+  hasCompletedWork: boolean;
+  lastCompletedAt: string | null;
 }
 
-function toOverviewItem(snapshot: SessionSnapshot): SessionOverviewItem {
+function toOverviewItem(state: HubSessionState): SessionOverviewItem {
+  const snapshot = state.snapshot;
   return {
     sessionId: snapshot.sessionId,
     workspaceId: snapshot.workspaceId,
@@ -87,6 +90,8 @@ function toOverviewItem(snapshot: SessionSnapshot): SessionOverviewItem {
     pendingPermissionCount: snapshot.pendingPermissions.length,
     updatedAt: snapshot.updatedAt,
     isLoaded: snapshot.isLoaded,
+    hasCompletedWork: state.hasCompletedWork,
+    lastCompletedAt: state.lastCompletedAt,
     errorMessage: snapshot.error?.message,
     isAuthError: snapshot.error?.isAuthError,
   };
@@ -99,6 +104,8 @@ function overviewChanged(prev: SessionOverviewItem, next: SessionOverviewItem): 
     prev.status !== next.status ||
     prev.pendingPermissionCount !== next.pendingPermissionCount ||
     prev.isLoaded !== next.isLoaded ||
+    prev.hasCompletedWork !== next.hasCompletedWork ||
+    prev.lastCompletedAt !== next.lastCompletedAt ||
     prev.errorMessage !== next.errorMessage ||
     prev.isAuthError !== next.isAuthError
   );
@@ -122,7 +129,7 @@ export class SessionEventHub {
   ensureSession(init: InitSnapshotParams): SessionSnapshot {
     const existing = this.sessions.get(init.sessionId);
     if (existing) {
-      const prevOverview = toOverviewItem(existing.snapshot);
+      const prevOverview = toOverviewItem(existing);
       existing.snapshot = {
         ...existing.snapshot,
         workspaceId: init.workspaceId !== undefined ? init.workspaceId : existing.snapshot.workspaceId,
@@ -134,7 +141,7 @@ export class SessionEventHub {
         title: init.title || existing.snapshot.title,
         isLoaded: true,
       };
-      if (overviewChanged(prevOverview, toOverviewItem(existing.snapshot))) {
+      if (overviewChanged(prevOverview, toOverviewItem(existing))) {
         this.broadcastOverview();
       }
       return existing.snapshot;
@@ -146,9 +153,24 @@ export class SessionEventHub {
       buffer: new RingBuffer<SequencedEvent>(this.ringBufferCapacity),
       hydrating: false,
       subscribers: new Set<WsClientSink>(),
+      hasCompletedWork: false,
+      lastCompletedAt: null,
     });
     this.broadcastOverview();
     return snapshot;
+  }
+
+  getSessionWorkMeta(
+    sessionId: string,
+  ): { hasCompletedWork: boolean; lastCompletedAt: string | null } {
+    const state = this.sessions.get(sessionId);
+    if (!state) {
+      return { hasCompletedWork: false, lastCompletedAt: null };
+    }
+    return {
+      hasCompletedWork: state.hasCompletedWork,
+      lastCompletedAt: state.lastCompletedAt,
+    };
   }
 
   updateSessionMeta(
@@ -159,7 +181,7 @@ export class SessionEventHub {
   ): SessionSnapshot | undefined {
     const state = this.sessions.get(sessionId);
     if (!state) return undefined;
-    const prevOverview = toOverviewItem(state.snapshot);
+    const prevOverview = toOverviewItem(state);
     state.snapshot = {
       ...state.snapshot,
       ...patch,
@@ -168,7 +190,7 @@ export class SessionEventHub {
           ? [...patch.additionalDirectories]
           : state.snapshot.additionalDirectories,
     };
-    if (overviewChanged(prevOverview, toOverviewItem(state.snapshot))) {
+    if (overviewChanged(prevOverview, toOverviewItem(state))) {
       this.broadcastOverview();
     }
     return state.snapshot;
@@ -178,6 +200,8 @@ export class SessionEventHub {
     const state = this.sessions.get(sessionId);
     if (!state) return;
     state.hydrating = true;
+    state.hasCompletedWork = false;
+    state.lastCompletedAt = null;
     state.buffer.clear();
     state.snapshot = {
       ...state.snapshot,
@@ -201,6 +225,11 @@ export class SessionEventHub {
         ? { ...m, stopReason: 'end_turn' }
         : m,
     );
+    const hasAssistantOutput = messages.some(
+      (m) => m.role === 'assistant' && ((m.blocks?.length ?? 0) > 0 || Boolean(m.text)),
+    );
+    state.hasCompletedWork = hasAssistantOutput;
+    state.lastCompletedAt = hasAssistantOutput ? state.snapshot.updatedAt : null;
     state.snapshot = {
       ...state.snapshot,
       status: state.snapshot.pendingPermissions.length > 0 ? 'awaiting_permission' : 'idle',
@@ -236,7 +265,7 @@ export class SessionEventHub {
     if (!state) return undefined;
 
     const ts = timestamp ?? new Date().toISOString();
-    const prevOverview = toOverviewItem(state.snapshot);
+    const prevOverview = toOverviewItem(state);
     const prevStatus = state.snapshot.status;
 
     const seq = state.snapshot.latestSeq + 1;
@@ -259,6 +288,10 @@ export class SessionEventHub {
     }
 
     state.snapshot = nextSnapshot;
+    if (event.type === 'turn_completed' && event.stopReason !== 'cancelled') {
+      state.hasCompletedWork = true;
+      state.lastCompletedAt = ts;
+    }
 
     const msg: ServerWsMessage = {
       type: 'session_event',
@@ -275,7 +308,7 @@ export class SessionEventHub {
       }
     }
 
-    const nextOverview = toOverviewItem(state.snapshot);
+    const nextOverview = toOverviewItem(state);
     if (overviewChanged(prevOverview, nextOverview)) {
       this.broadcastOverview();
     }
@@ -397,7 +430,7 @@ export class SessionEventHub {
   }
 
   getOverview(): SessionOverviewItem[] {
-    return Array.from(this.sessions.values(), (s) => toOverviewItem(s.snapshot));
+    return Array.from(this.sessions.values(), (s) => toOverviewItem(s));
   }
 
   removeSession(sessionId: string): void {

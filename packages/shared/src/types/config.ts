@@ -29,5 +29,7 @@ export interface AppConfig {
   workspaces: Workspace[];
   sessionWorkspaceMap: Record<string, string>;
   sessionAdditionalDirs?: Record<string, string[]>;
+  archivedSessionIds?: string[];
+  sessionTitleOverrides?: Record<string, string>;
   allowedRoots?: string[];
 }

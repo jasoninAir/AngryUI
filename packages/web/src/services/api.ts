@@ -10,6 +10,8 @@ import type {
   SessionSnapshot,
   SessionsListResponse,
   Workspace,
+  WorkspaceFilePreviewResponse,
+  WorkspaceTreeResponse,
   WorkspacesResponse,
 } from '@agy-acp/shared';
 
@@ -66,10 +68,20 @@ export const api = {
     });
   },
 
-  removeWorkspace(id: string): Promise<{ ok: boolean }> {
-    return requestJson<{ ok: boolean }>(`/api/workspaces/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
+  renameWorkspace(id: string, name: string): Promise<{ workspace: Workspace }> {
+    return requestJson<{ workspace: Workspace }>(`/api/workspaces/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
     });
+  },
+
+  removeWorkspace(id: string): Promise<{ ok: boolean; archivedSessionIds?: string[] }> {
+    return requestJson<{ ok: boolean; archivedSessionIds?: string[] }>(
+      `/api/workspaces/${encodeURIComponent(id)}`,
+      {
+        method: 'DELETE',
+      },
+    );
   },
 
   listDirs(dirPath?: string): Promise<ListDirsResponse> {
@@ -180,6 +192,52 @@ export const api = {
     const params = new URLSearchParams({ path: relPath });
     return requestJson<ArtifactContentResponse>(
       `/api/sessions/${encodeURIComponent(sessionId)}/artifacts/content?${params.toString()}`,
+    );
+  },
+
+  renameSession(sessionId: string, title: string): Promise<{ ok: boolean; title: string }> {
+    return requestJson<{ ok: boolean; title: string }>(
+      `/api/sessions/${encodeURIComponent(sessionId)}/title`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ title }),
+      },
+    );
+  },
+
+  archiveSession(sessionId: string, archived: boolean): Promise<{ ok: boolean; archived: boolean }> {
+    return requestJson<{ ok: boolean; archived: boolean }>(
+      `/api/sessions/${encodeURIComponent(sessionId)}/archive`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ archived }),
+      },
+    );
+  },
+
+  fetchSessionTree(
+    sessionId: string,
+    rootIndex = 0,
+    relativePath = '',
+  ): Promise<WorkspaceTreeResponse> {
+    const params = new URLSearchParams({ rootIndex: String(rootIndex) });
+    if (relativePath) params.set('path', relativePath);
+    return requestJson<WorkspaceTreeResponse>(
+      `/api/sessions/${encodeURIComponent(sessionId)}/tree?${params.toString()}`,
+    );
+  },
+
+  fetchSessionFile(
+    sessionId: string,
+    rootIndex: number,
+    relativePath: string,
+  ): Promise<WorkspaceFilePreviewResponse> {
+    const params = new URLSearchParams({
+      rootIndex: String(rootIndex),
+      path: relativePath,
+    });
+    return requestJson<WorkspaceFilePreviewResponse>(
+      `/api/sessions/${encodeURIComponent(sessionId)}/file?${params.toString()}`,
     );
   },
 };

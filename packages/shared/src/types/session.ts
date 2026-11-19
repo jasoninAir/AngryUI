@@ -65,6 +65,8 @@ export interface SessionOverviewItem {
   pendingPermissionCount: number;
   updatedAt: string | null;
   isLoaded: boolean;
+  hasCompletedWork?: boolean;
+  lastCompletedAt?: string | null;
   errorMessage?: string;
   isAuthError?: boolean;
 }
@@ -79,6 +81,9 @@ export interface SessionListItem {
   isLoaded: boolean;
   pendingPermissionCount: number;
   additionalDirectories: string[];
+  archived?: boolean;
+  hasCompletedWork?: boolean;
+  lastCompletedAt?: string | null;
 }
 
 export interface WorkspaceSessionGroup {

@@ -13,6 +13,24 @@ import { api } from '../services/api';
 import { wsClient, type WsConnectionStatus } from '../services/wsClient';
 
 const ACTIVE_SESSION_STORAGE_KEY = 'agy_acp_active_session';
+const SIDEBAR_PINNED_STORAGE_KEY = 'agy_acp_sidebar_pinned';
+
+function readStoredSidebarPinned(): boolean {
+  try {
+    const raw = window.localStorage.getItem(SIDEBAR_PINNED_STORAGE_KEY);
+    return raw === null ? true : raw === '1';
+  } catch {
+    return true;
+  }
+}
+
+function writeStoredSidebarPinned(pinned: boolean): void {
+  try {
+    window.localStorage.setItem(SIDEBAR_PINNED_STORAGE_KEY, pinned ? '1' : '0');
+  } catch {
+    // Ignore storage error
+  }
+}
 
 function readStoredActiveSessionId(): string | null {
   try {
@@ -46,15 +64,20 @@ interface AppState {
   activeSessionId: string | null;
   loadingSessionId: string | null;
   sidebarOpen: boolean;
+  sidebarPinned: boolean;
+  showArchived: boolean;
+  unreadCompletedIds: Record<string, boolean>;
   inspectorOpen: boolean;
-  inspectorTab: 'changes' | 'artifacts';
+  inspectorTab: 'changes' | 'artifacts' | 'files';
   settingsOpen: boolean;
   diffSummary: DiffSummaryResponse | null;
   globalError: string | null;
 
   init: () => Promise<void>;
   setSidebarOpen: (open: boolean) => void;
-  setInspectorOpen: (open: boolean, tab?: 'changes' | 'artifacts') => void;
+  setSidebarPinned: (pinned: boolean) => void;
+  setShowArchived: (show: boolean) => void;
+  setInspectorOpen: (open: boolean, tab?: 'changes' | 'artifacts' | 'files') => void;
   setSettingsOpen: (open: boolean) => void;
   clearError: () => void;
 
@@ -64,6 +87,7 @@ interface AppState {
   refreshDiffSummary: (sessionId?: string) => Promise<void>;
 
   addWorkspace: (path: string, name?: string) => Promise<Workspace>;
+  renameWorkspace: (id: string, name: string) => Promise<Workspace>;
   removeWorkspace: (id: string) => Promise<void>;
 
   createNewSession: (workspaceId: string, additionalDirectories?: string[]) => Promise<void>;
@@ -72,6 +96,8 @@ interface AppState {
     fallbackWorkspaceId?: string,
     options?: { force?: boolean },
   ) => Promise<void>;
+  renameSession: (sessionId: string, title: string) => Promise<void>;
+  archiveSession: (sessionId: string, archived: boolean) => Promise<void>;
   closeActiveWorker: (sessionId: string) => Promise<void>;
   recoverErroredSession: (sessionId: string) => Promise<void>;
   bindSessionWorkspace: (sessionId: string, workspaceId: string) => Promise<void>;
@@ -90,6 +116,7 @@ interface AppState {
 }
 
 const lastAutoReloadAt = new Map<string, number>();
+const lastSeenCompletedAt = new Map<string, string>();
 
 export const useAppStore = create<AppState>((set, get) => ({
   initialized: false,
@@ -103,6 +130,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   activeSessionId: readStoredActiveSessionId(),
   loadingSessionId: null,
   sidebarOpen: false,
+  sidebarPinned: readStoredSidebarPinned(),
+  showArchived: false,
+  unreadCompletedIds: {},
   inspectorOpen: false,
   inspectorTab: 'changes',
   settingsOpen: false,
@@ -143,6 +173,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
+  setSidebarPinned: (sidebarPinned) => {
+    writeStoredSidebarPinned(sidebarPinned);
+    set({ sidebarPinned });
+  },
+  setShowArchived: (showArchived) => set({ showArchived }),
   setInspectorOpen: (inspectorOpen, tab) =>
     set((state) => ({
       inspectorOpen,
@@ -172,7 +207,15 @@ export const useAppStore = create<AppState>((set, get) => ({
   async refreshSessions() {
     try {
       const res = await api.fetchSessions();
-      set({ sessionGroups: res.groups });
+      const autoWorkspaces = res.groups
+        .map((g) => g.workspace)
+        .filter((w): w is Workspace => w !== null);
+      set((state) => ({
+        sessionGroups: res.groups,
+        ...(autoWorkspaces.length > 0 || state.workspaces.length > 0
+          ? { workspaces: autoWorkspaces }
+          : {}),
+      }));
     } catch (err) {
       set({ globalError: err instanceof Error ? err.message : '加载会话列表失败' });
     }
@@ -200,9 +243,80 @@ export const useAppStore = create<AppState>((set, get) => ({
     return res.workspace;
   },
 
-  async removeWorkspace(id: string) {
-    await api.removeWorkspace(id);
+  async renameWorkspace(id: string, name: string) {
+    const res = await api.renameWorkspace(id, name);
     await Promise.all([get().refreshWorkspaces(), get().refreshSessions()]);
+    return res.workspace;
+  },
+
+  async removeWorkspace(id: string) {
+    const res = await api.removeWorkspace(id);
+    const archivedIds = new Set(res.archivedSessionIds ?? []);
+    set((state) => {
+      const nextSnapshots = { ...state.snapshots };
+      const nextUnread = { ...state.unreadCompletedIds };
+      let nextActive = state.activeSessionId;
+      for (const sid of archivedIds) {
+        delete nextSnapshots[sid];
+        delete nextUnread[sid];
+      }
+      if (nextActive && archivedIds.has(nextActive)) {
+        nextActive = null;
+        writeStoredActiveSessionId(null);
+        wsClient.clearActiveSession();
+      }
+      return {
+        snapshots: nextSnapshots,
+        unreadCompletedIds: nextUnread,
+        activeSessionId: nextActive,
+        diffSummary: nextActive ? state.diffSummary : null,
+      };
+    });
+    await Promise.all([get().refreshWorkspaces(), get().refreshSessions()]);
+  },
+
+  async renameSession(sessionId: string, title: string) {
+    const res = await api.renameSession(sessionId, title);
+    set((state) => {
+      const existingSnap = state.snapshots[sessionId];
+      return {
+        snapshots: existingSnap
+          ? { ...state.snapshots, [sessionId]: { ...existingSnap, title: res.title } }
+          : state.snapshots,
+        sessionGroups: state.sessionGroups.map((group) => ({
+          ...group,
+          sessions: group.sessions.map((s) =>
+            s.sessionId === sessionId ? { ...s, title: res.title } : s,
+          ),
+        })),
+      };
+    });
+    await get().refreshSessions();
+  },
+
+  async archiveSession(sessionId: string, archived: boolean) {
+    await api.archiveSession(sessionId, archived);
+    set((state) => {
+      const nextUnread = { ...state.unreadCompletedIds };
+      const nextSnapshots = { ...state.snapshots };
+      let nextActive = state.activeSessionId;
+      if (archived) {
+        delete nextUnread[sessionId];
+        delete nextSnapshots[sessionId];
+        if (nextActive === sessionId) {
+          nextActive = null;
+          writeStoredActiveSessionId(null);
+          wsClient.clearActiveSession();
+        }
+      }
+      return {
+        snapshots: nextSnapshots,
+        unreadCompletedIds: nextUnread,
+        activeSessionId: nextActive,
+        diffSummary: nextActive ? state.diffSummary : null,
+      };
+    });
+    await get().refreshSessions();
   },
 
   async createNewSession(workspaceId: string, additionalDirectories?: string[]) {
@@ -237,12 +351,22 @@ export const useAppStore = create<AppState>((set, get) => ({
         snapshot = res.snapshot;
       }
       writeStoredActiveSessionId(sessionId);
-      set((state) => ({
-        snapshots: { ...state.snapshots, [sessionId]: snapshot! },
-        activeSessionId: sessionId,
-        loadingSessionId: null,
-        sidebarOpen: false,
-      }));
+      const completedAt =
+        get().overviewBySession[sessionId]?.lastCompletedAt ?? snapshot.updatedAt;
+      if (completedAt) {
+        lastSeenCompletedAt.set(sessionId, completedAt);
+      }
+      set((state) => {
+        const nextUnread = { ...state.unreadCompletedIds };
+        delete nextUnread[sessionId];
+        return {
+          snapshots: { ...state.snapshots, [sessionId]: snapshot! },
+          activeSessionId: sessionId,
+          loadingSessionId: null,
+          sidebarOpen: false,
+          unreadCompletedIds: nextUnread,
+        };
+      });
       wsClient.subscribeSession(sessionId, snapshot.latestSeq, snapshot.epoch);
       await Promise.allSettled([get().refreshSessions(), get().refreshDiffSummary(sessionId)]);
     } catch (err) {
@@ -372,6 +496,25 @@ export const useAppStore = create<AppState>((set, get) => ({
           nextMap[item.sessionId] = item;
         }
         set((state) => {
+          const nextUnread = { ...state.unreadCompletedIds };
+          for (const item of msg.sessions) {
+            const prevItem = state.overviewBySession[item.sessionId];
+            if (!item.lastCompletedAt) continue;
+            const prevSeen = lastSeenCompletedAt.get(item.sessionId);
+            if (item.sessionId === state.activeSessionId) {
+              lastSeenCompletedAt.set(item.sessionId, item.lastCompletedAt);
+              delete nextUnread[item.sessionId];
+            } else if (
+              prevItem &&
+              (prevItem.status === 'running' || prevItem.status === 'awaiting_permission') &&
+              item.status === 'idle' &&
+              item.hasCompletedWork &&
+              item.lastCompletedAt !== prevSeen
+            ) {
+              nextUnread[item.sessionId] = true;
+            }
+          }
+
           const nextSnapshots: Record<string, SessionSnapshot> = {};
           for (const [sid, snap] of Object.entries(state.snapshots)) {
             const live = nextMap[sid];
@@ -381,6 +524,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           }
           return {
             overviewBySession: nextMap,
+            unreadCompletedIds: nextUnread,
             snapshots: nextSnapshots,
             sessionGroups: state.sessionGroups.map((group) => ({
               ...group,
@@ -396,6 +540,8 @@ export const useAppStore = create<AppState>((set, get) => ({
                   isLoaded: live.isLoaded,
                   pendingPermissionCount: live.pendingPermissionCount,
                   updatedAt: live.updatedAt ?? s.updatedAt,
+                  hasCompletedWork: live.hasCompletedWork ?? s.hasCompletedWork,
+                  lastCompletedAt: live.lastCompletedAt ?? s.lastCompletedAt,
                 };
               }),
             })),

@@ -122,4 +122,45 @@ export interface ArtifactContentResponse {
   content: string;
 }
 
+export interface RenameWorkspaceRequest {
+  name: string;
+}
+
+export interface RenameSessionRequest {
+  title: string;
+}
+
+export interface ArchiveSessionRequest {
+  archived: boolean;
+}
+
+export interface WorkspaceTreeEntry {
+  name: string;
+  relativePath: string;
+  kind: 'dir' | 'file';
+  size?: number;
+}
+
+export interface WorkspaceTreeRootInfo {
+  index: number;
+  label: string;
+  path: string;
+}
+
+export interface WorkspaceTreeResponse {
+  rootIndex: number;
+  roots: WorkspaceTreeRootInfo[];
+  relativePath: string;
+  entries: WorkspaceTreeEntry[];
+  truncated: boolean;
+}
+
+export interface WorkspaceFilePreviewResponse {
+  rootIndex: number;
+  path: string;
+  relativePath: string;
+  size: number;
+  content: string;
+}
+
 export type { AgyConfig, ServerConfig };

@@ -87,6 +87,7 @@ export class SessionManager {
   private readonly sessionLocks = new Map<string, Promise<void>>();
   private readonly earlyEvents = new Map<string, DomainEvent[]>();
   private readonly sessionListCache = new Map<string, NormalizedSessionListEntry>();
+  private readonly titleOverridesCache = new Map<string, string>();
 
   private catalogAdapter: AcpAdapter | null = null;
   private catalogInitPromise: Promise<void> | null = null;
@@ -309,8 +310,19 @@ export class SessionManager {
       this.sessionListCache.set(entry.sessionId, entry);
     }
 
+    await this.workspaceRegistry.syncAutoWorkspaces(
+      entries.map((e) => ({ sessionId: e.sessionId, cwd: e.cwd })),
+    );
+
     const config = await this.configStore.load();
     const workspaceIds = new Set(config.workspaces.map((w) => w.id));
+    const archivedSet = new Set(config.archivedSessionIds ?? []);
+    const titleOverrides = config.sessionTitleOverrides ?? {};
+
+    this.titleOverridesCache.clear();
+    for (const [k, v] of Object.entries(titleOverrides)) {
+      this.titleOverridesCache.set(k, v);
+    }
 
     const mergedById = new Map<string, SessionListItem>();
     for (const entry of entries) {
@@ -320,21 +332,28 @@ export class SessionManager {
       const workspaceId = mappedWsId && workspaceIds.has(mappedWsId) ? mappedWsId : null;
       const snap = this.hub.getSnapshot(entry.sessionId);
       const isLoaded = this.workers.has(entry.sessionId) && Boolean(snap);
+      const workMeta = this.hub.getSessionWorkMeta(entry.sessionId);
       const storedExtra =
         config.sessionAdditionalDirs && Object.hasOwn(config.sessionAdditionalDirs, entry.sessionId)
           ? config.sessionAdditionalDirs[entry.sessionId]
           : undefined;
+      const overrideTitle = Object.hasOwn(titleOverrides, entry.sessionId)
+        ? titleOverrides[entry.sessionId]
+        : undefined;
 
       mergedById.set(entry.sessionId, {
         sessionId: entry.sessionId,
         workspaceId: snap?.workspaceId ?? workspaceId,
-        title: snap?.title ?? entry.title,
+        title: overrideTitle || snap?.title || entry.title,
         cwd: snap?.cwd ?? entry.cwd,
         updatedAt: snap?.updatedAt ?? entry.updatedAt,
         status: snap?.status ?? 'idle',
         isLoaded,
         pendingPermissionCount: snap?.pendingPermissions.length ?? 0,
         additionalDirectories: snap?.additionalDirectories ?? storedExtra ?? entry.additionalDirectories,
+        archived: archivedSet.has(entry.sessionId),
+        hasCompletedWork: workMeta.hasCompletedWork,
+        lastCompletedAt: workMeta.lastCompletedAt,
       });
     }
 
@@ -343,16 +362,23 @@ export class SessionManager {
       if (mergedById.has(worker.sessionId)) continue;
       const snap = this.hub.getSnapshot(worker.sessionId);
       if (!snap) continue;
+      const workMeta = this.hub.getSessionWorkMeta(worker.sessionId);
+      const overrideTitle = Object.hasOwn(titleOverrides, worker.sessionId)
+        ? titleOverrides[worker.sessionId]
+        : undefined;
       mergedById.set(worker.sessionId, {
         sessionId: snap.sessionId,
         workspaceId: snap.workspaceId,
-        title: snap.title,
+        title: overrideTitle || snap.title,
         cwd: snap.cwd,
         updatedAt: snap.updatedAt,
         status: snap.status,
         isLoaded: true,
         pendingPermissionCount: snap.pendingPermissions.length,
         additionalDirectories: snap.additionalDirectories,
+        archived: archivedSet.has(worker.sessionId),
+        hasCompletedWork: workMeta.hasCompletedWork,
+        lastCompletedAt: workMeta.lastCompletedAt,
       });
     }
 
@@ -407,10 +433,8 @@ export class SessionManager {
         }
       },
       onSessionInfo: (sid, info) => {
-        if (this.hub.hasSession(sid)) {
-          this.hub.updateSessionMeta(sid, {
-            ...(info.title ? { title: info.title } : {}),
-          });
+        if (this.hub.hasSession(sid) && info.title && !this.titleOverridesCache.has(sid)) {
+          this.hub.updateSessionMeta(sid, { title: info.title });
         }
       },
       onExit: ({ code, signal, stderr }) => {
@@ -609,6 +633,13 @@ export class SessionManager {
       storedExtras.length > 0 ? storedExtras : (cached?.additionalDirectories ?? []);
     const additionalDirectories = await this.filterValidAdditionalDirs(rawExtras, allowedRoots);
 
+    const configSnapshot = await this.configStore.load();
+    const overrides = configSnapshot.sessionTitleOverrides ?? {};
+    const overrideTitle = Object.hasOwn(overrides, sessionId) ? overrides[sessionId] : undefined;
+    if (overrideTitle) {
+      this.titleOverridesCache.set(sessionId, overrideTitle);
+    }
+
     const agyCfg = await this.getEffectiveAgyConfig();
     const adapter = this.spawnSessionAdapter(agyCfg, cwd);
     this.inFlightAdapters.add(adapter);
@@ -620,7 +651,7 @@ export class SessionManager {
         workspaceId,
         cwd,
         additionalDirectories,
-        title: cached?.title || '会话',
+        title: overrideTitle || cached?.title || '会话',
         updatedAt: cached?.updatedAt ?? new Date().toISOString(),
       });
 
@@ -969,6 +1000,78 @@ export class SessionManager {
   async closeSession(sessionId: string): Promise<void> {
     validateSessionId(sessionId);
     return this.runSessionOp(sessionId, () => this.closeSessionLocked(sessionId));
+  }
+
+  async renameSession(sessionId: string, title: string): Promise<string> {
+    validateSessionId(sessionId);
+    const updatedTitle = await this.workspaceRegistry.setSessionTitle(sessionId, title);
+    this.titleOverridesCache.set(sessionId, updatedTitle);
+    if (this.hub.hasSession(sessionId)) {
+      this.hub.updateSessionMeta(sessionId, { title: updatedTitle });
+    }
+    return updatedTitle;
+  }
+
+  async setSessionArchived(sessionId: string, archived: boolean): Promise<void> {
+    validateSessionId(sessionId);
+    if (archived) {
+      await this.closeSession(sessionId);
+    }
+    await this.workspaceRegistry.setSessionsArchived([sessionId], archived);
+  }
+
+  async deleteWorkspaceAndArchiveSessions(
+    workspaceId: string,
+  ): Promise<{ archivedSessionIds: string[] }> {
+    const ws = await this.workspaceRegistry.getWorkspace(workspaceId);
+    if (this.sessionListCache.size === 0) {
+      try {
+        await this.listSessions();
+      } catch {
+        // Proceed with cached + mapped sessions if catalog probe is unavailable
+      }
+    }
+
+    const wsReal = await fs.realpath(ws.path).catch(() => path.resolve(ws.path));
+    const config = await this.configStore.load();
+    const targetIds = new Set<string>();
+
+    for (const [sid, boundWsId] of Object.entries(config.sessionWorkspaceMap)) {
+      if (boundWsId === workspaceId) {
+        targetIds.add(sid);
+      }
+    }
+
+    for (const worker of this.workers.values()) {
+      const snap = this.hub.getSnapshot(worker.sessionId);
+      if (snap?.workspaceId === workspaceId) {
+        targetIds.add(worker.sessionId);
+      } else if (snap?.cwd) {
+        const snapReal = await fs.realpath(snap.cwd).catch(() => path.resolve(snap.cwd));
+        if (snapReal === wsReal) {
+          targetIds.add(worker.sessionId);
+        }
+      }
+    }
+
+    for (const entry of this.sessionListCache.values()) {
+      if (!entry.cwd) continue;
+      const entryReal = await fs.realpath(entry.cwd).catch(() => path.resolve(entry.cwd));
+      if (entryReal === wsReal) {
+        targetIds.add(entry.sessionId);
+      }
+    }
+
+    const idsToArchive = Array.from(targetIds);
+    for (const sid of idsToArchive) {
+      if (this.workers.has(sid) || this.hub.hasSession(sid)) {
+        await this.closeSession(sid);
+      }
+    }
+
+    await this.workspaceRegistry.setSessionsArchived(idsToArchive, true);
+    await this.workspaceRegistry.removeWorkspace(workspaceId);
+    return { archivedSessionIds: idsToArchive };
   }
 
   async getSessionRoots(sessionId: string): Promise<string[]> {

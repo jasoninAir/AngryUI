@@ -315,9 +315,18 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
     return c.json({ workspace }, 201);
   });
 
+  app.patch('/api/workspaces/:id', async (c) => {
+    const body = await readJsonBody<{ name?: unknown }>(c.req);
+    if (typeof body.name !== 'string') {
+      throw new ValidationError('name must be a string');
+    }
+    const workspace = await deps.workspaceRegistry.renameWorkspace(c.req.param('id'), body.name);
+    return c.json({ workspace });
+  });
+
   app.delete('/api/workspaces/:id', async (c) => {
-    await deps.workspaceRegistry.removeWorkspace(c.req.param('id'));
-    return c.json({ ok: true });
+    const res = await deps.sessionManager.deleteWorkspaceAndArchiveSessions(c.req.param('id'));
+    return c.json({ ok: true, archivedSessionIds: res.archivedSessionIds });
   });
 
   // 3. Local filesystem directory picker & @ file search
@@ -410,6 +419,42 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
       snapshot,
       additionalDirectories: await deps.workspaceRegistry.getSessionAdditionalDirs(c.req.param('id')),
     });
+  });
+
+  app.patch('/api/sessions/:id/title', async (c) => {
+    const body = await readJsonBody<{ title?: unknown }>(c.req);
+    if (typeof body.title !== 'string') {
+      throw new ValidationError('title must be a string');
+    }
+    const title = await deps.sessionManager.renameSession(c.req.param('id'), body.title);
+    return c.json({ ok: true, title });
+  });
+
+  app.patch('/api/sessions/:id/archive', async (c) => {
+    const body = await readJsonBody<{ archived?: unknown }>(c.req);
+    if (typeof body.archived !== 'boolean') {
+      throw new ValidationError('archived must be a boolean');
+    }
+    await deps.sessionManager.setSessionArchived(c.req.param('id'), body.archived);
+    return c.json({ ok: true, archived: body.archived });
+  });
+
+  app.get('/api/sessions/:id/tree', async (c) => {
+    const rawRootIdx = c.req.query('rootIndex');
+    const rootIndex = rawRootIdx === undefined || rawRootIdx === '' ? 0 : Number(rawRootIdx);
+    const relPath = c.req.query('path') ?? '';
+    const roots = await deps.sessionManager.getSessionRoots(c.req.param('id'));
+    const tree = await deps.workspaceRegistry.listDirectoryTree(roots, rootIndex, relPath);
+    return c.json(tree);
+  });
+
+  app.get('/api/sessions/:id/file', async (c) => {
+    const rawRootIdx = c.req.query('rootIndex');
+    const rootIndex = rawRootIdx === undefined || rawRootIdx === '' ? 0 : Number(rawRootIdx);
+    const relPath = c.req.query('path') ?? '';
+    const roots = await deps.sessionManager.getSessionRoots(c.req.param('id'));
+    const preview = await deps.workspaceRegistry.readWorkspaceFilePreview(roots, rootIndex, relPath);
+    return c.json(preview);
   });
 
   // 5. Git Diff & Artifacts (read-only)
