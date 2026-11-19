@@ -1,0 +1,69 @@
+import type { SequencedEvent } from './events.js';
+import type { SessionOverviewItem } from './session.js';
+import type { SessionSnapshot } from './snapshot.js';
+
+export type ClientWsMessage =
+  | {
+      type: 'subscribe';
+      sessionId: string;
+      lastSeq?: number;
+    }
+  | {
+      type: 'unsubscribe';
+      sessionId: string;
+    }
+  | {
+      type: 'subscribe_overview';
+    }
+  | {
+      type: 'prompt';
+      sessionId: string;
+      text: string;
+      files?: string[];
+      images?: Array<{ mimeType: string; data: string; name?: string }>;
+    }
+  | {
+      type: 'permission_response';
+      sessionId: string;
+      requestId: string;
+      optionId: string;
+    }
+  | {
+      type: 'set_config';
+      sessionId: string;
+      configId: string;
+      value: string;
+    }
+  | {
+      type: 'cancel';
+      sessionId: string;
+    };
+
+export type ServerWsMessage =
+  | {
+      type: 'overview_state';
+      sessions: SessionOverviewItem[];
+    }
+  | {
+      type: 'session_snapshot';
+      snapshot: SessionSnapshot;
+    }
+  | {
+      type: 'session_event';
+      sessionId: string;
+      seq: number;
+      timestamp: string;
+      event: SequencedEvent['event'];
+    }
+  | {
+      type: 'subscribed';
+      sessionId: string;
+      lastSeq: number;
+      replayed: number;
+    }
+  | {
+      type: 'error';
+      sessionId?: string;
+      code: string;
+      message: string;
+    };

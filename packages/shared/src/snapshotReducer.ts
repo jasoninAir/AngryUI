@@ -1,0 +1,292 @@
+import type { DomainEvent } from './types/events.js';
+import type { ChatMessage, MessageBlock, SessionSnapshot } from './types/snapshot.js';
+
+export interface InitSnapshotParams {
+  sessionId: string;
+  workspaceId: string | null;
+  cwd: string;
+  additionalDirectories?: string[];
+  title?: string;
+  updatedAt?: string | null;
+}
+
+export function createEmptySnapshot(init: InitSnapshotParams): SessionSnapshot {
+  return {
+    sessionId: init.sessionId,
+    workspaceId: init.workspaceId,
+    cwd: init.cwd,
+    additionalDirectories: init.additionalDirectories ? [...init.additionalDirectories] : [],
+    title: init.title || '新会话',
+    status: 'idle',
+    isLoaded: true,
+    latestSeq: 0,
+    messages: [],
+    configOptions: [],
+    availableCommands: [],
+    usage: null,
+    pendingPermission: null,
+    error: null,
+    updatedAt: init.updatedAt ?? new Date().toISOString(),
+  };
+}
+
+function getOrCreateActiveAssistantMessage(
+  messages: ChatMessage[],
+  timestamp: string,
+): ChatMessage[] {
+  const last = messages[messages.length - 1];
+  if (last && last.role === 'assistant' && !last.stopReason) {
+    return messages;
+  }
+  const newMsg: ChatMessage = {
+    id: `assistant-${messages.length + 1}`,
+    role: 'assistant',
+    timestamp,
+    blocks: [],
+  };
+  return [...messages, newMsg];
+}
+
+function updateLastAssistantMessage(
+  messages: ChatMessage[],
+  timestamp: string,
+  updater: (blocks: MessageBlock[]) => MessageBlock[],
+): ChatMessage[] {
+  const ensured = getOrCreateActiveAssistantMessage(messages, timestamp);
+  const idx = ensured.length - 1;
+  const last = ensured[idx]!;
+  const updatedBlocks = updater(last.blocks ?? []);
+  const next = ensured.slice();
+  next[idx] = {
+    ...last,
+    blocks: updatedBlocks,
+  };
+  return next;
+}
+
+function deriveTitleFromUserText(text: string): string | null {
+  const trimmed = text.trim().replace(/\s+/g, ' ');
+  if (!trimmed) return null;
+  return trimmed.length > 40 ? `${trimmed.slice(0, 40)}...` : trimmed;
+}
+
+export function applyDomainEventToSnapshot(
+  snapshot: SessionSnapshot,
+  event: DomainEvent,
+  timestamp: string = new Date().toISOString(),
+): SessionSnapshot {
+  switch (event.type) {
+    case 'user_message': {
+      const userMsg: ChatMessage = {
+        id: event.messageId,
+        role: 'user',
+        timestamp: event.timestamp || timestamp,
+        text: event.text,
+        files: event.files,
+        images: event.images,
+      };
+      // Mark any prior assistant message as finalized
+      const prevMessages = snapshot.messages.map((m, i) =>
+        i === snapshot.messages.length - 1 && m.role === 'assistant' && !m.stopReason
+          ? { ...m, stopReason: 'end_turn' }
+          : m,
+      );
+      const maybeTitle =
+        snapshot.messages.length === 0 && (snapshot.title === '新会话' || !snapshot.title)
+          ? deriveTitleFromUserText(event.text)
+          : null;
+      return {
+        ...snapshot,
+        title: maybeTitle ?? snapshot.title,
+        messages: [...prevMessages, userMsg],
+        error: null,
+        updatedAt: event.timestamp || timestamp,
+      };
+    }
+
+    case 'thought_delta': {
+      if (!event.delta) return snapshot;
+      const messages = updateLastAssistantMessage(snapshot.messages, timestamp, (blocks) => {
+        const last = blocks[blocks.length - 1];
+        if (last && last.type === 'thought') {
+          const next = blocks.slice();
+          next[blocks.length - 1] = { ...last, text: last.text + event.delta };
+          return next;
+        }
+        return [
+          ...blocks,
+          { id: `thought-${blocks.length + 1}`, type: 'thought', text: event.delta },
+        ];
+      });
+      return { ...snapshot, messages, updatedAt: timestamp };
+    }
+
+    case 'text_delta': {
+      if (!event.delta) return snapshot;
+      const messages = updateLastAssistantMessage(snapshot.messages, timestamp, (blocks) => {
+        const last = blocks[blocks.length - 1];
+        if (last && last.type === 'text') {
+          const next = blocks.slice();
+          next[blocks.length - 1] = { ...last, text: last.text + event.delta };
+          return next;
+        }
+        return [
+          ...blocks,
+          { id: `text-${blocks.length + 1}`, type: 'text', text: event.delta },
+        ];
+      });
+      return { ...snapshot, messages, updatedAt: timestamp };
+    }
+
+    case 'tool_call': {
+      // Search across recent assistant messages (primarily the active one) for matching toolCallId
+      const ensured = getOrCreateActiveAssistantMessage(snapshot.messages, timestamp);
+      const nextMessages = ensured.slice();
+      let updatedExisting = false;
+
+      for (let mIdx = nextMessages.length - 1; mIdx >= 0; mIdx -= 1) {
+        const msg = nextMessages[mIdx]!;
+        if (msg.role !== 'assistant' || !msg.blocks) continue;
+        const bIdx = msg.blocks.findIndex(
+          (b) => b.type === 'tool_call' && b.toolCallId === event.toolCallId,
+        );
+        if (bIdx !== -1) {
+          const existing = msg.blocks[bIdx] as Extract<MessageBlock, { type: 'tool_call' }>;
+          const nextBlocks = msg.blocks.slice();
+          nextBlocks[bIdx] = {
+            ...existing,
+            title: event.title ?? existing.title,
+            kind: event.kind ?? existing.kind,
+            status: event.status ?? existing.status,
+            rawInput: event.rawInput !== undefined ? event.rawInput : existing.rawInput,
+            rawOutput: event.rawOutput !== undefined ? event.rawOutput : existing.rawOutput,
+            content: event.content !== undefined ? event.content : existing.content,
+            locations: event.locations !== undefined ? event.locations : existing.locations,
+          };
+          nextMessages[mIdx] = { ...msg, blocks: nextBlocks };
+          updatedExisting = true;
+          break;
+        }
+      }
+
+      if (!updatedExisting) {
+        const lastIdx = nextMessages.length - 1;
+        const lastMsg = nextMessages[lastIdx]!;
+        const blocks = lastMsg.blocks ?? [];
+        const newBlock: MessageBlock = {
+          id: `tool-${event.toolCallId}`,
+          type: 'tool_call',
+          toolCallId: event.toolCallId,
+          title: event.title ?? '工具调用',
+          kind: event.kind,
+          status: event.status ?? 'pending',
+          rawInput: event.rawInput,
+          rawOutput: event.rawOutput,
+          content: event.content,
+          locations: event.locations,
+        };
+        nextMessages[lastIdx] = { ...lastMsg, blocks: [...blocks, newBlock] };
+      }
+
+      return { ...snapshot, messages: nextMessages, updatedAt: timestamp };
+    }
+
+    case 'permission_request': {
+      return {
+        ...snapshot,
+        status: 'awaiting_permission',
+        pendingPermission: event.permission,
+        updatedAt: timestamp,
+      };
+    }
+
+    case 'permission_resolved': {
+      const stillPending =
+        snapshot.pendingPermission && snapshot.pendingPermission.requestId !== event.requestId
+          ? snapshot.pendingPermission
+          : null;
+      return {
+        ...snapshot,
+        pendingPermission: stillPending,
+        status: stillPending ? 'awaiting_permission' : 'running',
+        updatedAt: timestamp,
+      };
+    }
+
+    case 'commands_updated': {
+      return {
+        ...snapshot,
+        availableCommands: event.commands,
+      };
+    }
+
+    case 'config_updated': {
+      return {
+        ...snapshot,
+        configOptions: event.configOptions,
+      };
+    }
+
+    case 'usage_updated': {
+      return {
+        ...snapshot,
+        usage: event.usage,
+      };
+    }
+
+    case 'status_changed': {
+      return {
+        ...snapshot,
+        status: event.status,
+        error: event.status === 'running' || event.status === 'idle' ? null : snapshot.error,
+        updatedAt: timestamp,
+      };
+    }
+
+    case 'turn_completed': {
+      const messages = snapshot.messages.slice();
+      const last = messages[messages.length - 1];
+      if (last && last.role === 'assistant') {
+        messages[messages.length - 1] = {
+          ...last,
+          stopReason: event.stopReason ?? 'end_turn',
+        };
+      }
+      return {
+        ...snapshot,
+        status: 'idle',
+        pendingPermission: null,
+        messages,
+        updatedAt: timestamp,
+      };
+    }
+
+    case 'session_error': {
+      return {
+        ...snapshot,
+        status: 'error',
+        pendingPermission: null,
+        error: {
+          message: event.message,
+          isAuthError: event.isAuthError,
+          recoverable: event.recoverable,
+          timestamp,
+        },
+        updatedAt: timestamp,
+      };
+    }
+
+    case 'unknown_event': {
+      const messages = updateLastAssistantMessage(snapshot.messages, timestamp, (blocks) => [
+        ...blocks,
+        {
+          id: `unknown-${blocks.length + 1}`,
+          type: 'unknown_event',
+          rawType: event.rawType,
+          payload: event.payload,
+        },
+      ]);
+      return { ...snapshot, messages, updatedAt: timestamp };
+    }
+  }
+}

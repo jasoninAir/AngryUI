@@ -1,0 +1,91 @@
+import type { Workspace } from './config.js';
+
+export type SessionStatus = 'idle' | 'running' | 'awaiting_permission' | 'error';
+
+export interface ConfigOptionValue {
+  value: string;
+  name: string;
+  description?: string;
+  group?: string;
+}
+
+export interface ConfigOption {
+  id: string;
+  name: string;
+  description?: string;
+  category?: string;
+  type: 'select' | string;
+  currentValue: string;
+  options: ConfigOptionValue[];
+}
+
+export interface AvailableCommand {
+  name: string;
+  description: string;
+  inputHint?: string;
+}
+
+export interface ContextUsage {
+  used: number;
+  size: number;
+  cost?: {
+    amount: number;
+    currency: string;
+  };
+}
+
+export interface PermissionOption {
+  optionId: string;
+  name: string;
+  kind: string;
+}
+
+export interface PermissionToolCallSummary {
+  toolCallId: string;
+  title?: string;
+  kind?: string;
+  status?: string;
+  rawInput?: unknown;
+  locations?: Array<{ path: string; line?: number }>;
+}
+
+export interface PendingPermission {
+  requestId: string;
+  sessionId: string;
+  toolCall: PermissionToolCallSummary;
+  options: PermissionOption[];
+  createdAt: string;
+}
+
+export interface SessionOverviewItem {
+  sessionId: string;
+  workspaceId: string | null;
+  title: string;
+  status: SessionStatus;
+  pendingPermissionCount: number;
+  updatedAt: string | null;
+  isLoaded: boolean;
+  errorMessage?: string;
+  isAuthError?: boolean;
+}
+
+export interface SessionListItem {
+  sessionId: string;
+  workspaceId: string | null;
+  title: string;
+  cwd: string;
+  updatedAt: string | null;
+  status: SessionStatus;
+  isLoaded: boolean;
+  pendingPermissionCount: number;
+  additionalDirectories: string[];
+}
+
+export interface WorkspaceSessionGroup {
+  id: string;
+  name: string;
+  path: string | null;
+  isUnassigned: boolean;
+  workspace: Workspace | null;
+  sessions: SessionListItem[];
+}

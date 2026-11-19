@@ -1,0 +1,74 @@
+import type { ChatAttachmentFile, ChatAttachmentImage, ToolLocation } from './events.js';
+import type {
+  AvailableCommand,
+  ConfigOption,
+  ContextUsage,
+  PendingPermission,
+  SessionStatus,
+} from './session.js';
+
+export type MessageBlock =
+  | {
+      id: string;
+      type: 'thought';
+      text: string;
+    }
+  | {
+      id: string;
+      type: 'text';
+      text: string;
+    }
+  | {
+      id: string;
+      type: 'tool_call';
+      toolCallId: string;
+      title: string;
+      kind?: string;
+      status: string;
+      rawInput?: unknown;
+      rawOutput?: unknown;
+      content?: unknown;
+      locations?: ToolLocation[];
+    }
+  | {
+      id: string;
+      type: 'unknown_event';
+      rawType: string;
+      payload: unknown;
+    };
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  timestamp: string;
+  text?: string;
+  files?: ChatAttachmentFile[];
+  images?: ChatAttachmentImage[];
+  blocks?: MessageBlock[];
+  stopReason?: string;
+}
+
+export interface SessionErrorInfo {
+  message: string;
+  isAuthError?: boolean;
+  recoverable?: boolean;
+  timestamp: string;
+}
+
+export interface SessionSnapshot {
+  sessionId: string;
+  workspaceId: string | null;
+  cwd: string;
+  additionalDirectories: string[];
+  title: string;
+  status: SessionStatus;
+  isLoaded: boolean;
+  latestSeq: number;
+  messages: ChatMessage[];
+  configOptions: ConfigOption[];
+  availableCommands: AvailableCommand[];
+  usage: ContextUsage | null;
+  pendingPermission: PendingPermission | null;
+  error: SessionErrorInfo | null;
+  updatedAt: string | null;
+}
