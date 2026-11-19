@@ -1,0 +1,247 @@
+import React, { useEffect, useId, useState } from 'react';
+import Markdown from 'react-markdown';
+import rehypeHighlight from 'rehype-highlight';
+import rehypeKatex from 'rehype-katex';
+import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import { Check, Copy } from 'lucide-react';
+
+let mermaidInitPromise: Promise<typeof import('mermaid').default> | null = null;
+
+function getMermaid(): Promise<typeof import('mermaid').default> {
+  if (!mermaidInitPromise) {
+    mermaidInitPromise = import('mermaid').then((mod) => {
+      const m = mod.default;
+      m.initialize({
+        startOnLoad: false,
+        theme: 'dark',
+        securityLevel: 'strict',
+        fontFamily: 'ui-sans-serif, system-ui, -apple-system, sans-serif',
+      });
+      return m;
+    });
+  }
+  return mermaidInitPromise;
+}
+
+class MermaidErrorBoundary extends React.Component<
+  { fallback: React.ReactNode; children: React.ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback;
+    }
+    return this.props.children;
+  }
+}
+
+function MermaidDiagram({ chart }: { chart: string }) {
+  const reactId = useId().replace(/:/g, '');
+  const [svg, setSvg] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setFailed(false);
+    setSvg(null);
+    getMermaid()
+      .then((m) => m.render(`mmd-${reactId}`, chart))
+      .then(({ svg: rendered }) => {
+        if (!cancelled) setSvg(rendered);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [chart, reactId]);
+
+  if (failed) {
+    return (
+      <div className="my-2 rounded-lg border border-amber-500/30 bg-slate-900/90 p-3 text-xs">
+        <div className="mb-1 text-amber-400">Mermaid 渲染失败，已回退源码展示：</div>
+        <pre className="overflow-x-auto font-mono text-slate-300">{chart}</pre>
+      </div>
+    );
+  }
+
+  if (!svg) {
+    return (
+      <div className="my-2 rounded-lg border border-slate-800 bg-slate-900/70 p-3 text-xs text-slate-400">
+        正在渲染图表...
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="my-2 overflow-x-auto rounded-lg border border-slate-800 bg-slate-900/90 p-3 [&_svg]:mx-auto [&_svg]:max-w-full"
+      dangerouslySetInnerHTML={{ __html: svg }}
+    />
+  );
+}
+
+function extractText(node: React.ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(extractText).join('');
+  if (React.isValidElement<{ children?: React.ReactNode }>(node)) {
+    return extractText(node.props.children);
+  }
+  return '';
+}
+
+function CodeBlockWithCopy({
+  language,
+  codeText,
+  children,
+}: {
+  language?: string;
+  codeText: string;
+  children: React.ReactNode;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(codeText);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Ignore clipboard failure
+    }
+  };
+
+  return (
+    <div className="my-2 overflow-hidden rounded-lg border border-slate-800 bg-slate-950">
+      <div className="flex items-center justify-between border-b border-slate-800/80 bg-slate-900/90 px-3 py-1.5 text-xs text-slate-400">
+        <span className="font-mono">{language || 'code'}</span>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="inline-flex min-h-[28px] items-center gap-1 rounded px-2 py-0.5 text-slate-300 hover:bg-slate-800 active:bg-slate-700"
+        >
+          {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+          <span>{copied ? '已复制' : '复制'}</span>
+        </button>
+      </div>
+      <div className="overflow-x-auto p-3 text-xs leading-relaxed">
+        <pre className="font-mono">{children}</pre>
+      </div>
+    </div>
+  );
+}
+
+export interface MarkdownRendererProps {
+  content: string;
+  className?: string;
+}
+
+export const MarkdownRenderer = React.memo(function MarkdownRenderer({
+  content,
+  className = '',
+}: MarkdownRendererProps) {
+  return (
+    <div className={`markdown-body min-w-0 break-words text-sm leading-relaxed text-slate-100 ${className}`}>
+      <Markdown
+        remarkPlugins={[remarkGfm, remarkMath]}
+        rehypePlugins={[rehypeHighlight, rehypeKatex]}
+        components={{
+          pre({ children }) {
+            return <>{children}</>;
+          },
+          code({ className: codeClass, children, ...rest }) {
+            const match = /language-([^\s]+)/.exec(codeClass || '');
+            const lang = match?.[1];
+            const rawText = extractText(children).replace(/\n$/, '');
+            const isBlock = Boolean(lang) || rawText.includes('\n');
+
+            if (!isBlock) {
+              return (
+                <code
+                  className="rounded bg-slate-800/90 px-1.5 py-0.5 font-mono text-[0.85em] text-sky-300"
+                  {...rest}
+                >
+                  {children}
+                </code>
+              );
+            }
+
+            if (lang === 'mermaid') {
+              return (
+                <MermaidErrorBoundary
+                  fallback={
+                    <pre className="my-2 overflow-x-auto rounded-lg border border-slate-800 bg-slate-950 p-3 text-xs text-slate-300">
+                      {rawText}
+                    </pre>
+                  }
+                >
+                  <MermaidDiagram chart={rawText} />
+                </MermaidErrorBoundary>
+              );
+            }
+
+            return (
+              <CodeBlockWithCopy language={lang} codeText={rawText}>
+                <code className={codeClass} {...rest}>
+                  {children}
+                </code>
+              </CodeBlockWithCopy>
+            );
+          },
+          table({ children }) {
+            return (
+              <div className="my-2 max-w-full overflow-x-auto rounded-lg border border-slate-800">
+                <table className="text-xs">{children}</table>
+              </div>
+            );
+          },
+          a({ href, children }) {
+            return (
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sky-400 underline decoration-sky-400/50 underline-offset-2 hover:text-sky-300"
+              >
+                {children}
+              </a>
+            );
+          },
+          ul({ children }) {
+            return <ul className="my-1.5 list-disc space-y-1 pl-5">{children}</ul>;
+          },
+          ol({ children }) {
+            return <ol className="my-1.5 list-decimal space-y-1 pl-5">{children}</ol>;
+          },
+          blockquote({ children }) {
+            return (
+              <blockquote className="my-2 border-l-2 border-sky-500/60 pl-3 text-slate-300">
+                {children}
+              </blockquote>
+            );
+          },
+          p({ children }) {
+            return <p className="my-1.5 last:mb-0">{children}</p>;
+          },
+          h1({ children }) {
+            return <h1 className="mt-3 mb-1.5 text-base font-semibold text-white">{children}</h1>;
+          },
+          h2({ children }) {
+            return <h2 className="mt-3 mb-1.5 text-sm font-semibold text-white">{children}</h2>;
+          },
+          h3({ children }) {
+            return <h3 className="mt-2 mb-1 text-sm font-medium text-slate-100">{children}</h3>;
+          },
+        }}
+      >
+        {content}
+      </Markdown>
+    </div>
+  );
+});

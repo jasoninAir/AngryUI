@@ -1,0 +1,574 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { FileMatch } from '@agy-acp/shared';
+import {
+  AtSign,
+  FileText,
+  ImagePlus,
+  Loader2,
+  Send,
+  Slash,
+  Square,
+  X,
+} from 'lucide-react';
+import { api } from '../../services/api';
+import { useAppStore } from '../../stores/appStore';
+import {
+  type DetectedTrigger,
+  detectTrigger,
+  filterCommands,
+  isImeComposingEvent,
+  replaceTriggerToken,
+} from './composerUtils';
+
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+
+interface AttachedImage {
+  id: string;
+  mimeType: string;
+  data: string;
+  name: string;
+  previewUrl: string;
+}
+
+interface AttachedFile {
+  path: string;
+  name: string;
+  relativePath: string;
+}
+
+async function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = typeof reader.result === 'string' ? reader.result : '';
+      const idx = res.indexOf(',');
+      resolve(idx >= 0 ? res.slice(idx + 1) : res);
+    };
+    reader.onerror = () => reject(new Error('读取图片失败'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function compressImageIfNeeded(file: File): Promise<{ mimeType: string; data: string }> {
+  if (!ALLOWED_IMAGE_MIMES.has(file.type)) {
+    throw new Error('仅支持 PNG、JPEG、WebP 格式图片');
+  }
+
+  if (file.size <= MAX_IMAGE_BYTES) {
+    return {
+      mimeType: file.type,
+      data: await blobToBase64(file),
+    };
+  }
+
+  // Client-side canvas downscale/recompress when > 5 MB
+  const bitmap = await createImageBitmap(file);
+  try {
+    const maxDim = 2048;
+    const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('无法初始化图片压缩上下文');
+    ctx.drawImage(bitmap, 0, 0, width, height);
+
+    const targetMime = file.type === 'image/png' ? 'image/jpeg' : file.type;
+    for (const quality of [0.85, 0.7, 0.5]) {
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, targetMime, quality),
+      );
+      if (blob && blob.size <= MAX_IMAGE_BYTES) {
+        return {
+          mimeType: targetMime,
+          data: await blobToBase64(blob),
+        };
+      }
+    }
+    throw new Error('图片体积超过 5 MB 限制，请换用更小图片');
+  } finally {
+    bitmap.close();
+  }
+}
+
+export function Composer() {
+  const activeSessionId = useAppStore((s) => s.activeSessionId);
+  const snapshots = useAppStore((s) => s.snapshots);
+  const sendPrompt = useAppStore((s) => s.sendPrompt);
+  const cancelActiveTurn = useAppStore((s) => s.cancelActiveTurn);
+
+  const snapshot = activeSessionId ? snapshots[activeSessionId] : undefined;
+
+  const [text, setText] = useState('');
+  const [cursorPos, setCursorPos] = useState(0);
+  const [isComposing, setIsComposing] = useState(false);
+  const composingRef = useRef(false);
+
+  const [files, setFiles] = useState<AttachedFile[]>([]);
+  const [images, setImages] = useState<AttachedImage[]>([]);
+  const [localError, setLocalError] = useState<string | null>(null);
+
+  const [trigger, setTrigger] = useState<DetectedTrigger | null>(null);
+  const [fileResults, setFileResults] = useState<FileMatch[]>([]);
+  const [fileLoading, setFileLoading] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Reset draft attachments when switching sessions cleanly
+  useEffect(() => {
+    setTrigger(null);
+    setFileResults([]);
+    setLocalError(null);
+  }, [activeSessionId]);
+
+  // Auto-resize textarea height
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(144, el.scrollHeight)}px`;
+  }, [text]);
+
+  // Evaluate trigger whenever text/cursor changes OUTSIDE IME composition
+  useEffect(() => {
+    if (isComposing) return;
+    const detected = detectTrigger(text, cursorPos);
+    setTrigger(detected);
+    setActiveIndex(0);
+  }, [text, cursorPos, isComposing]);
+
+  // 150ms debounced @ file search
+  useEffect(() => {
+    if (!snapshot || trigger?.trigger !== '@') {
+      setFileResults([]);
+      setFileLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setFileLoading(true);
+    const timer = window.setTimeout(() => {
+      api
+        .searchSessionFiles(snapshot.sessionId, trigger.query)
+        .then((res) => {
+          if (!cancelled) {
+            setFileResults(res.files);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setFileResults([]);
+        })
+        .finally(() => {
+          if (!cancelled) setFileLoading(false);
+        });
+    }, 150);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [snapshot?.sessionId, trigger]);
+
+  const commandResults = useMemo(() => {
+    if (!snapshot || trigger?.trigger !== '/') return [];
+    return filterCommands(snapshot.availableCommands, trigger.query).slice(0, 30);
+  }, [snapshot, trigger]);
+
+  if (!snapshot) return null;
+
+  const isRunning = snapshot.status === 'running';
+  const isAwaitingPermission = snapshot.status === 'awaiting_permission';
+  const isError = snapshot.status === 'error';
+  const canSend =
+    !isRunning &&
+    !isAwaitingPermission &&
+    !isError &&
+    (text.trim().length > 0 || files.length > 0 || images.length > 0);
+
+  const handleSelectCommand = (name: string) => {
+    if (!trigger) return;
+    const { nextText, nextCursorPos } = replaceTriggerToken(
+      text,
+      trigger.startIndex,
+      cursorPos,
+      `/${name} `,
+    );
+    setText(nextText);
+    setCursorPos(nextCursorPos);
+    setTrigger(null);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+      textareaRef.current?.setSelectionRange(nextCursorPos, nextCursorPos);
+    });
+  };
+
+  const handleSelectFile = (match: FileMatch) => {
+    if (trigger) {
+      const { nextText, nextCursorPos } = replaceTriggerToken(
+        text,
+        trigger.startIndex,
+        cursorPos,
+        '',
+      );
+      setText(nextText);
+      setCursorPos(nextCursorPos);
+    }
+    setFiles((prev) =>
+      prev.some((f) => f.path === match.path)
+        ? prev
+        : [...prev, { path: match.path, name: match.name, relativePath: match.relativePath }],
+    );
+    setTrigger(null);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  };
+
+  const handleFilesAdded = async (fileList: FileList | File[]) => {
+    setLocalError(null);
+    const items = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
+    if (items.length === 0) return;
+
+    for (const item of items) {
+      try {
+        const compressed = await compressImageIfNeeded(item);
+        const previewUrl = `data:${compressed.mimeType};base64,${compressed.data}`;
+        setImages((prev) => [
+          ...prev,
+          {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            mimeType: compressed.mimeType,
+            data: compressed.data,
+            name: item.name || 'image',
+            previewUrl,
+          },
+        ]);
+      } catch (err) {
+        setLocalError(err instanceof Error ? err.message : '图片处理失败');
+      }
+    }
+  };
+
+  const handleSend = () => {
+    if (!canSend) return;
+    setLocalError(null);
+    const currentText = text;
+    const currentFiles = files.map((f) => f.path);
+    const currentImages = images.map((img) => ({
+      mimeType: img.mimeType,
+      data: img.data,
+      name: img.name,
+    }));
+
+    setText('');
+    setCursorPos(0);
+    setFiles([]);
+    setImages([]);
+    setTrigger(null);
+
+    void sendPrompt(currentText, currentFiles, currentImages);
+  };
+
+  const showPopover =
+    !isComposing &&
+    trigger !== null &&
+    ((trigger.trigger === '/' && snapshot.availableCommands.length > 0) ||
+      trigger.trigger === '@');
+
+  const activeListLength =
+    trigger?.trigger === '/' ? commandResults.length : fileResults.length;
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (isImeComposingEvent(composingRef.current, e.nativeEvent.isComposing, e.keyCode)) {
+      return;
+    }
+
+    if (showPopover && activeListLength > 0) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setActiveIndex((i) => (i + 1) % activeListLength);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setActiveIndex((i) => (i - 1 + activeListLength) % activeListLength);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setTrigger(null);
+        return;
+      }
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        if (trigger?.trigger === '/') {
+          const cmd = commandResults[activeIndex];
+          if (cmd) handleSelectCommand(cmd.name);
+        } else if (trigger?.trigger === '@') {
+          const match = fileResults[activeIndex];
+          if (match) handleSelectFile(match);
+        }
+        return;
+      }
+    }
+
+    // Desktop convenience: Enter submits without Shift; mobile uses explicit Send button or Return cleanly
+    if (e.key === 'Enter' && !e.shiftKey && (e.metaKey || e.ctrlKey || window.innerWidth >= 768)) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
+
+  const insertHelperTrigger = (char: '/' | '@') => {
+    const el = textareaRef.current;
+    const prefix = text.length > 0 && !/\s$/.test(text) ? ' ' : '';
+    const nextText = `${text}${prefix}${char}`;
+    const nextPos = nextText.length;
+    setText(nextText);
+    setCursorPos(nextPos);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(nextPos, nextPos);
+    });
+  };
+
+  return (
+    <div
+      className="safe-bottom relative flex-none border-t border-slate-800/90 bg-slate-950/95 px-2.5 pt-2 pb-2 backdrop-blur-md sm:px-3"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        if (e.dataTransfer.files.length > 0) {
+          void handleFilesAdded(e.dataTransfer.files);
+        }
+      }}
+    >
+      {/* / or @ Autocomplete Popover */}
+      {showPopover && (
+        <div className="absolute right-2.5 bottom-full left-2.5 z-30 mb-1.5 max-h-60 overflow-y-auto rounded-2xl border border-slate-700/80 bg-slate-900 shadow-2xl sm:right-3 sm:left-3">
+          {trigger?.trigger === '/' ? (
+            commandResults.length === 0 ? (
+              <div className="px-3 py-3 text-xs text-slate-400">未找到匹配的命令或技能</div>
+            ) : (
+              commandResults.map((cmd, idx) => (
+                <button
+                  key={cmd.name}
+                  type="button"
+                  onClick={() => handleSelectCommand(cmd.name)}
+                  className={`flex min-h-[44px] w-full flex-col justify-center border-b border-slate-800/60 px-3 py-2 text-left last:border-b-0 ${
+                    idx === activeIndex ? 'bg-sky-500/20' : 'hover:bg-slate-800'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-semibold text-sky-300">
+                      /{cmd.name}
+                    </span>
+                    {cmd.inputHint && (
+                      <span className="text-[11px] text-slate-500">{cmd.inputHint}</span>
+                    )}
+                  </div>
+                  <div className="line-clamp-1 text-[11px] text-slate-400">{cmd.description}</div>
+                </button>
+              ))
+            )
+          ) : fileLoading ? (
+            <div className="flex items-center gap-2 px-3 py-3 text-xs text-slate-400">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              检索工作区文件...
+            </div>
+          ) : fileResults.length === 0 ? (
+            <div className="px-3 py-3 text-xs text-slate-400">未找到匹配的工作区文件</div>
+          ) : (
+            fileResults.map((f, idx) => (
+              <button
+                key={f.path}
+                type="button"
+                onClick={() => handleSelectFile(f)}
+                className={`flex min-h-[44px] w-full items-center justify-between gap-2 border-b border-slate-800/60 px-3 py-2 text-left last:border-b-0 ${
+                  idx === activeIndex ? 'bg-sky-500/20' : 'hover:bg-slate-800'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="truncate font-mono text-xs font-medium text-slate-100">
+                    {f.name}
+                  </div>
+                  <div className="truncate font-mono text-[10px] text-slate-400">
+                    {f.relativePath}
+                  </div>
+                </div>
+                {f.rootIndex > 0 && (
+                  <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">
+                    附加目录
+                  </span>
+                )}
+              </button>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* Attached file chips & image previews */}
+      {(files.length > 0 || images.length > 0 || localError) && (
+        <div className="mb-2 space-y-1.5">
+          {localError && <div className="text-xs text-rose-400">{localError}</div>}
+          {(files.length > 0 || images.length > 0) && (
+            <div className="flex flex-wrap gap-1.5">
+              {files.map((f) => (
+                <span
+                  key={f.path}
+                  className="inline-flex items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-xs text-sky-200"
+                >
+                  <FileText className="h-3.5 w-3.5 shrink-0" />
+                  <span className="max-w-[140px] truncate font-mono">{f.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => setFiles((prev) => prev.filter((x) => x.path !== f.path))}
+                    className="ml-0.5 rounded p-0.5 hover:bg-sky-500/20"
+                    aria-label={`移除文件 ${f.name}`}
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+              {images.map((img) => (
+                <div
+                  key={img.id}
+                  className="relative overflow-hidden rounded-lg border border-slate-700 bg-slate-900"
+                >
+                  <img
+                    src={img.previewUrl}
+                    alt={img.name}
+                    className="h-12 w-12 object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setImages((prev) => prev.filter((x) => x.id !== img.id))}
+                    className="absolute top-0.5 right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/75 text-white hover:bg-rose-600"
+                    aria-label="移除图片"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Main Input Row */}
+      <div className="flex items-end gap-1.5 rounded-2xl border border-slate-800 bg-slate-900/90 p-1.5 focus-within:border-sky-500/60">
+        <div className="flex shrink-0 items-center">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              if (e.target.files) void handleFilesAdded(e.target.files);
+              e.target.value = '';
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="flex h-10 w-9 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+            aria-label="上传图片"
+            title="上传图片"
+          >
+            <ImagePlus className="h-4.5 w-4.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => insertHelperTrigger('/')}
+            className="flex h-10 w-8 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+            aria-label="插入命令"
+            title="/ 命令与技能"
+          >
+            <Slash className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => insertHelperTrigger('@')}
+            className="flex h-10 w-8 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+            aria-label="引用文件"
+            title="@ 引用文件"
+          >
+            <AtSign className="h-4 w-4" />
+          </button>
+        </div>
+
+        <textarea
+          ref={textareaRef}
+          rows={1}
+          value={text}
+          disabled={isAwaitingPermission}
+          placeholder={
+            isAwaitingPermission
+              ? '请先处理上方的权限审批...'
+              : '输入指令（/ 技能 · @ 文件 · 可粘贴图片）'
+          }
+          onChange={(e) => {
+            setText(e.target.value);
+            setCursorPos(e.target.selectionStart ?? e.target.value.length);
+          }}
+          onSelect={(e) => {
+            setCursorPos(e.currentTarget.selectionStart ?? e.currentTarget.value.length);
+          }}
+          onCompositionStart={() => {
+            composingRef.current = true;
+            setIsComposing(true);
+          }}
+          onCompositionEnd={(e) => {
+            composingRef.current = false;
+            setIsComposing(false);
+            setText(e.currentTarget.value);
+            setCursorPos(e.currentTarget.selectionStart ?? e.currentTarget.value.length);
+          }}
+          onPaste={(e) => {
+            const items = e.clipboardData?.items;
+            if (!items) return;
+            const pastedImages: File[] = [];
+            for (const item of items) {
+              if (item.kind === 'file' && item.type.startsWith('image/')) {
+                const file = item.getAsFile();
+                if (file) pastedImages.push(file);
+              }
+            }
+            if (pastedImages.length > 0) {
+              e.preventDefault();
+              void handleFilesAdded(pastedImages);
+            }
+          }}
+          onKeyDown={handleKeyDown}
+          className="max-h-36 min-h-[40px] flex-1 resize-none bg-transparent px-1 py-2 text-sm text-slate-100 placeholder-slate-500 outline-none disabled:opacity-50"
+        />
+
+        {isRunning ? (
+          <button
+            type="button"
+            onClick={() => cancelActiveTurn(snapshot.sessionId)}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-500 text-white hover:bg-rose-400 active:scale-95"
+            aria-label="停止生成"
+            title="停止生成"
+          >
+            <Square className="h-4 w-4 fill-current" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={!canSend}
+            onClick={handleSend}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500 text-slate-950 transition-colors hover:bg-sky-400 disabled:bg-slate-800 disabled:text-slate-600"
+            aria-label="发送"
+          >
+            <Send className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

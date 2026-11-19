@@ -1,0 +1,433 @@
+import {
+  applyDomainEventToSnapshot,
+  type DiffSummaryResponse,
+  type HealthResponse,
+  type ServerWsMessage,
+  type SessionOverviewItem,
+  type SessionSnapshot,
+  type Workspace,
+  type WorkspaceSessionGroup,
+} from '@agy-acp/shared';
+import { create } from 'zustand';
+import { api } from '../services/api';
+import { wsClient, type WsConnectionStatus } from '../services/wsClient';
+
+const ACTIVE_SESSION_STORAGE_KEY = 'agy_acp_active_session';
+
+function readStoredActiveSessionId(): string | null {
+  try {
+    return window.localStorage.getItem(ACTIVE_SESSION_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredActiveSessionId(id: string | null): void {
+  try {
+    if (id) {
+      window.localStorage.setItem(ACTIVE_SESSION_STORAGE_KEY, id);
+    } else {
+      window.localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage error
+  }
+}
+
+interface AppState {
+  initialized: boolean;
+  wsStatus: WsConnectionStatus;
+  health: HealthResponse | null;
+  workspaces: Workspace[];
+  homeDir: string;
+  sessionGroups: WorkspaceSessionGroup[];
+  overviewBySession: Record<string, SessionOverviewItem>;
+  snapshots: Record<string, SessionSnapshot>;
+  activeSessionId: string | null;
+  loadingSessionId: string | null;
+  sidebarOpen: boolean;
+  inspectorOpen: boolean;
+  inspectorTab: 'changes' | 'artifacts';
+  settingsOpen: boolean;
+  diffSummary: DiffSummaryResponse | null;
+  globalError: string | null;
+
+  init: () => Promise<void>;
+  setSidebarOpen: (open: boolean) => void;
+  setInspectorOpen: (open: boolean, tab?: 'changes' | 'artifacts') => void;
+  setSettingsOpen: (open: boolean) => void;
+  clearError: () => void;
+
+  refreshHealth: () => Promise<void>;
+  refreshWorkspaces: () => Promise<void>;
+  refreshSessions: () => Promise<void>;
+  refreshDiffSummary: (sessionId?: string) => Promise<void>;
+
+  addWorkspace: (path: string, name?: string) => Promise<Workspace>;
+  removeWorkspace: (id: string) => Promise<void>;
+
+  createNewSession: (workspaceId: string, additionalDirectories?: string[]) => Promise<void>;
+  selectSession: (sessionId: string, fallbackWorkspaceId?: string) => Promise<void>;
+  closeActiveWorker: (sessionId: string) => Promise<void>;
+  recoverErroredSession: (sessionId: string) => Promise<void>;
+  bindSessionWorkspace: (sessionId: string, workspaceId: string) => Promise<void>;
+  updateAdditionalDirs: (sessionId: string, dirs: string[]) => Promise<void>;
+
+  sendPrompt: (
+    text: string,
+    files?: string[],
+    images?: Array<{ mimeType: string; data: string; name?: string }>,
+  ) => Promise<void>;
+  respondPermission: (sessionId: string, requestId: string, optionId: string) => void;
+  setConfigOption: (sessionId: string, configId: string, value: string) => void;
+  cancelActiveTurn: (sessionId: string) => void;
+
+  handleWsMessage: (msg: ServerWsMessage) => void;
+}
+
+export const useAppStore = create<AppState>((set, get) => ({
+  initialized: false,
+  wsStatus: 'disconnected',
+  health: null,
+  workspaces: [],
+  homeDir: '',
+  sessionGroups: [],
+  overviewBySession: {},
+  snapshots: {},
+  activeSessionId: readStoredActiveSessionId(),
+  loadingSessionId: null,
+  sidebarOpen: false,
+  inspectorOpen: false,
+  inspectorTab: 'changes',
+  settingsOpen: false,
+  diffSummary: null,
+  globalError: null,
+
+  async init() {
+    if (get().initialized) return;
+    set({ initialized: true });
+
+    wsClient.start({
+      onStatusChange: (wsStatus) => set({ wsStatus }),
+      onMessage: (msg) => get().handleWsMessage(msg),
+      getLastSeq: (sessionId) => get().snapshots[sessionId]?.latestSeq,
+    });
+
+    await Promise.allSettled([
+      get().refreshHealth(),
+      get().refreshWorkspaces(),
+      get().refreshSessions(),
+    ]);
+
+    const storedId = get().activeSessionId;
+    if (storedId) {
+      await get()
+        .selectSession(storedId)
+        .catch(() => {
+          writeStoredActiveSessionId(null);
+          set({ activeSessionId: null });
+        });
+    } else if (get().workspaces.length === 0) {
+      // First-time visit: open sidebar drawer so user can immediately add workspace or pick history
+      set({ sidebarOpen: true });
+    }
+  },
+
+  setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
+  setInspectorOpen: (inspectorOpen, tab) =>
+    set((state) => ({
+      inspectorOpen,
+      inspectorTab: tab ?? state.inspectorTab,
+    })),
+  setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+  clearError: () => set({ globalError: null }),
+
+  async refreshHealth() {
+    try {
+      const health = await api.fetchHealth();
+      set({ health });
+    } catch (err) {
+      set({ globalError: err instanceof Error ? err.message : '无法连接服务健康接口' });
+    }
+  },
+
+  async refreshWorkspaces() {
+    try {
+      const res = await api.fetchWorkspaces();
+      set({ workspaces: res.workspaces, homeDir: res.homeDir });
+    } catch (err) {
+      set({ globalError: err instanceof Error ? err.message : '加载工作区列表失败' });
+    }
+  },
+
+  async refreshSessions() {
+    try {
+      const res = await api.fetchSessions();
+      set({ sessionGroups: res.groups });
+    } catch (err) {
+      set({ globalError: err instanceof Error ? err.message : '加载会话列表失败' });
+    }
+  },
+
+  async refreshDiffSummary(sessionId?: string) {
+    const sid = sessionId ?? get().activeSessionId;
+    if (!sid) {
+      set({ diffSummary: null });
+      return;
+    }
+    try {
+      const diffSummary = await api.fetchSessionDiff(sid);
+      if (get().activeSessionId === sid) {
+        set({ diffSummary });
+      }
+    } catch {
+      // Non-fatal if session isn't loaded yet
+    }
+  },
+
+  async addWorkspace(path: string, name?: string) {
+    const res = await api.addWorkspace(path, name);
+    await Promise.all([get().refreshWorkspaces(), get().refreshSessions()]);
+    return res.workspace;
+  },
+
+  async removeWorkspace(id: string) {
+    await api.removeWorkspace(id);
+    await Promise.all([get().refreshWorkspaces(), get().refreshSessions()]);
+  },
+
+  async createNewSession(workspaceId: string, additionalDirectories?: string[]) {
+    set({ loadingSessionId: '__new__', globalError: null });
+    try {
+      const { snapshot } = await api.createSession(workspaceId, additionalDirectories);
+      writeStoredActiveSessionId(snapshot.sessionId);
+      set((state) => ({
+        snapshots: { ...state.snapshots, [snapshot.sessionId]: snapshot },
+        activeSessionId: snapshot.sessionId,
+        loadingSessionId: null,
+        sidebarOpen: false,
+      }));
+      wsClient.subscribeSession(snapshot.sessionId, snapshot.latestSeq);
+      await Promise.allSettled([get().refreshSessions(), get().refreshDiffSummary(snapshot.sessionId)]);
+    } catch (err) {
+      set({
+        loadingSessionId: null,
+        globalError: err instanceof Error ? err.message : '创建会话失败',
+      });
+      throw err;
+    }
+  },
+
+  async selectSession(sessionId: string, fallbackWorkspaceId?: string) {
+    set({ loadingSessionId: sessionId, globalError: null });
+    try {
+      const existing = get().snapshots[sessionId];
+      let snapshot = existing;
+      if (!snapshot || !snapshot.isLoaded) {
+        const res = await api.loadSession(sessionId, fallbackWorkspaceId);
+        snapshot = res.snapshot;
+      }
+      writeStoredActiveSessionId(sessionId);
+      set((state) => ({
+        snapshots: { ...state.snapshots, [sessionId]: snapshot! },
+        activeSessionId: sessionId,
+        loadingSessionId: null,
+        sidebarOpen: false,
+      }));
+      wsClient.subscribeSession(sessionId, snapshot.latestSeq);
+      await Promise.allSettled([get().refreshSessions(), get().refreshDiffSummary(sessionId)]);
+    } catch (err) {
+      set({
+        loadingSessionId: null,
+        globalError: err instanceof Error ? err.message : '加载会话失败',
+      });
+      throw err;
+    }
+  },
+
+  async closeActiveWorker(sessionId: string) {
+    await api.closeSession(sessionId);
+    set((state) => {
+      const nextSnapshots = { ...state.snapshots };
+      delete nextSnapshots[sessionId];
+      const isCurrent = state.activeSessionId === sessionId;
+      if (isCurrent) {
+        writeStoredActiveSessionId(null);
+        wsClient.clearActiveSession();
+      }
+      return {
+        snapshots: nextSnapshots,
+        activeSessionId: isCurrent ? null : state.activeSessionId,
+        diffSummary: isCurrent ? null : state.diffSummary,
+      };
+    });
+    await get().refreshSessions();
+  },
+
+  async recoverErroredSession(sessionId: string) {
+    set({ loadingSessionId: sessionId, globalError: null });
+    try {
+      const { snapshot } = await api.recoverSession(sessionId);
+      set((state) => ({
+        snapshots: { ...state.snapshots, [sessionId]: snapshot },
+        loadingSessionId: null,
+      }));
+      wsClient.subscribeSession(sessionId, snapshot.latestSeq);
+      await get().refreshSessions();
+    } catch (err) {
+      set({
+        loadingSessionId: null,
+        globalError: err instanceof Error ? err.message : '恢复会话失败',
+      });
+    }
+  },
+
+  async bindSessionWorkspace(sessionId: string, workspaceId: string) {
+    await api.bindSessionWorkspace(sessionId, workspaceId);
+    set((state) => {
+      const existing = state.snapshots[sessionId];
+      if (!existing) return state;
+      return {
+        snapshots: {
+          ...state.snapshots,
+          [sessionId]: { ...existing, workspaceId },
+        },
+      };
+    });
+    await get().refreshSessions();
+  },
+
+  async updateAdditionalDirs(sessionId: string, dirs: string[]) {
+    const res = await api.updateSessionDirectories(sessionId, dirs);
+    if (res.snapshot) {
+      set((state) => ({
+        snapshots: { ...state.snapshots, [sessionId]: res.snapshot! },
+      }));
+      wsClient.subscribeSession(sessionId, res.snapshot.latestSeq);
+    }
+    await get().refreshSessions();
+  },
+
+  async sendPrompt(text, files, images) {
+    const sid = get().activeSessionId;
+    if (!sid) {
+      set({ globalError: '请先选择或新建一个会话' });
+      return;
+    }
+    const ok = wsClient.send({
+      type: 'prompt',
+      sessionId: sid,
+      text,
+      files,
+      images,
+    });
+    if (!ok) {
+      set({ globalError: 'WebSocket 正在重连中，请稍后再试' });
+    }
+  },
+
+  respondPermission(sessionId, requestId, optionId) {
+    const ok = wsClient.send({
+      type: 'permission_response',
+      sessionId,
+      requestId,
+      optionId,
+    });
+    if (!ok) {
+      set({ globalError: 'WebSocket 未连接，请等待重连后重试审批' });
+    }
+  },
+
+  setConfigOption(sessionId, configId, value) {
+    const ok = wsClient.send({
+      type: 'set_config',
+      sessionId,
+      configId,
+      value,
+    });
+    if (!ok) {
+      set({ globalError: 'WebSocket 未连接，无法切换配置' });
+    }
+  },
+
+  cancelActiveTurn(sessionId) {
+    wsClient.send({ type: 'cancel', sessionId });
+  },
+
+  handleWsMessage(msg) {
+    switch (msg.type) {
+      case 'overview_state': {
+        const nextMap: Record<string, SessionOverviewItem> = {};
+        for (const item of msg.sessions) {
+          nextMap[item.sessionId] = item;
+        }
+        set((state) => ({
+          overviewBySession: nextMap,
+          sessionGroups: state.sessionGroups.map((group) => ({
+            ...group,
+            sessions: group.sessions.map((s) => {
+              const live = nextMap[s.sessionId];
+              if (!live) {
+                return { ...s, isLoaded: false, status: 'idle', pendingPermissionCount: 0 };
+              }
+              return {
+                ...s,
+                title: live.title,
+                status: live.status,
+                isLoaded: live.isLoaded,
+                pendingPermissionCount: live.pendingPermissionCount,
+                updatedAt: live.updatedAt ?? s.updatedAt,
+              };
+            }),
+          })),
+        }));
+        break;
+      }
+
+      case 'session_snapshot': {
+        const snap = msg.snapshot;
+        set((state) => ({
+          snapshots: { ...state.snapshots, [snap.sessionId]: snap },
+        }));
+        break;
+      }
+
+      case 'session_event': {
+        const state = get();
+        const existing = state.snapshots[msg.sessionId];
+        if (!existing) return;
+        if (msg.seq <= existing.latestSeq) return;
+
+        const updated = {
+          ...applyDomainEventToSnapshot(existing, msg.event, msg.timestamp),
+          latestSeq: msg.seq,
+        };
+        set((prev) => ({
+          snapshots: { ...prev.snapshots, [msg.sessionId]: updated },
+        }));
+
+        if (msg.event.type === 'turn_completed' && msg.sessionId === state.activeSessionId) {
+          void get().refreshDiffSummary(msg.sessionId);
+        }
+        if (msg.event.type === 'session_error' && msg.event.isAuthError) {
+          void get().refreshHealth();
+        }
+        break;
+      }
+
+      case 'subscribed': {
+        break;
+      }
+
+      case 'error': {
+        if (msg.code === 'SESSION_NOT_LOADED' && msg.sessionId && msg.sessionId === get().activeSessionId) {
+          // Worker was reaped (e.g. server restart or 30m idle timeout) -> reload transparently
+          void get().selectSession(msg.sessionId);
+          return;
+        }
+        set({ globalError: msg.message });
+        break;
+      }
+    }
+  },
+}));

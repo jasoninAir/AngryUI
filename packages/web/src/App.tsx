@@ -1,0 +1,31 @@
+import { useEffect } from 'react';
+import { ChatStream } from './components/chat/ChatStream';
+import { Composer } from './components/composer/Composer';
+import { InspectorDrawer } from './components/drawer/InspectorDrawer';
+import { SettingsModal } from './components/layout/SettingsModal';
+import { TopBar } from './components/layout/TopBar';
+import { SidebarDrawer } from './components/sidebar/SidebarDrawer';
+import { useAppStore } from './stores/appStore';
+
+export function App() {
+  const init = useAppStore((s) => s.init);
+
+  useEffect(() => {
+    void init();
+  }, [init]);
+
+  return (
+    <div className="flex h-[100dvh] w-full max-w-full flex-col overflow-hidden bg-slate-950 text-slate-100">
+      <TopBar />
+      <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <ChatStream />
+        <Composer />
+      </main>
+      <SidebarDrawer />
+      <InspectorDrawer />
+      <SettingsModal />
+    </div>
+  );
+}
+
+export default App;
