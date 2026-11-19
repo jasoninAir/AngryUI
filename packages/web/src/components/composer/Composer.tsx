@@ -3,7 +3,7 @@ import type { ConfigOption, FileMatch } from '@agy-acp/shared';
 import {
   AtSign,
   Check,
-  ChevronDown,
+  ChevronUp,
   FileText,
   ImagePlus,
   Loader2,
@@ -103,12 +103,19 @@ function formatTokenCount(n: number): string {
   return String(n);
 }
 
-function ConfigPickerSheet({
+interface AnchorRect {
+  top: number;
+  left: number;
+}
+
+function ConfigPickerPopover({
   option,
+  anchorRect,
   onSelect,
   onClose,
 }: {
   option: ConfigOption;
+  anchorRect: AnchorRect;
   onSelect: (value: string) => void;
   onClose: () => void;
 }) {
@@ -123,31 +130,59 @@ function ConfigPickerSheet({
     return Array.from(groups.entries());
   }, [option.options]);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 844;
+  const isNarrow = vw < 480;
+  const popoverWidth = isNarrow ? vw - 24 : Math.min(340, vw - 24);
+  const left = isNarrow
+    ? 12
+    : Math.max(12, Math.min(anchorRect.left, vw - popoverWidth - 12));
+  const bottom = Math.max(12, vh - anchorRect.top + 8);
+  const maxHeight = Math.max(160, Math.min(400, anchorRect.top - 24));
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center">
-      <div className="safe-bottom flex max-h-[75dvh] w-full max-w-lg flex-col rounded-t-2xl border border-slate-800 bg-slate-900 shadow-2xl sm:rounded-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-          <div>
-            <h3 className="text-sm font-semibold text-white">{option.name}</h3>
+    <div className="fixed inset-0 z-50" onClick={onClose}>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          position: 'fixed',
+          left,
+          bottom,
+          width: popoverWidth,
+          maxHeight,
+        }}
+        className="flex flex-col overflow-hidden rounded-2xl border border-slate-700/90 bg-slate-900 shadow-2xl shadow-black/60"
+      >
+        <div className="flex items-center justify-between border-b border-slate-800 px-3.5 py-2.5">
+          <div className="min-w-0 pr-2">
+            <h3 className="truncate text-xs font-semibold text-white">{option.name}</h3>
             {option.description && (
-              <p className="text-xs text-slate-400">{option.description}</p>
+              <p className="truncate text-[11px] text-slate-400">{option.description}</p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-slate-400 hover:bg-slate-800 hover:text-white"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-slate-800 hover:text-white"
             aria-label="关闭"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-3 overflow-y-auto p-3">
+        <div className="space-y-2.5 overflow-y-auto p-2.5">
           {grouped.map(([groupName, items]) => (
             <div key={groupName || '__default'} className="space-y-1">
               {groupName && (
-                <div className="px-2 py-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                <div className="px-2 py-0.5 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
                   {groupName}
                 </div>
               )}
@@ -161,16 +196,16 @@ function ConfigPickerSheet({
                       onSelect(item.value);
                       onClose();
                     }}
-                    className={`flex min-h-[44px] w-full items-center justify-between rounded-xl px-3 py-2.5 text-left transition-colors ${
+                    className={`flex min-h-[40px] w-full items-center justify-between rounded-xl px-3 py-2 text-left transition-colors ${
                       selected
                         ? 'border border-sky-500/40 bg-sky-500/15 text-sky-100'
                         : 'border border-transparent bg-slate-800/40 text-slate-200 hover:bg-slate-800'
                     }`}
                   >
                     <div className="min-w-0 pr-3">
-                      <div className="truncate text-sm font-medium">{item.name}</div>
+                      <div className="truncate text-xs font-medium">{item.name}</div>
                       {item.description && (
-                        <div className="line-clamp-2 text-xs text-slate-400">
+                        <div className="line-clamp-2 text-[11px] text-slate-400">
                           {item.description}
                         </div>
                       )}
@@ -196,7 +231,10 @@ export function Composer() {
 
   const snapshot = activeSessionId ? snapshots[activeSessionId] : undefined;
 
-  const [editingOption, setEditingOption] = useState<ConfigOption | null>(null);
+  const [editing, setEditing] = useState<{
+    option: ConfigOption;
+    rect: AnchorRect;
+  } | null>(null);
   const [text, setText] = useState('');
   const [cursorPos, setCursorPos] = useState(0);
   const [isComposing, setIsComposing] = useState(false);
@@ -224,7 +262,7 @@ export function Composer() {
     setTrigger(null);
     setFileResults([]);
     setLocalError(null);
-    setEditingOption(null);
+    setEditing(null);
   }, [activeSessionId]);
 
   // Auto-resize textarea height
@@ -707,14 +745,25 @@ export function Composer() {
                 <button
                   key={opt.id}
                   type="button"
-                  onClick={() => setEditingOption(opt)}
-                  className="inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-full border border-slate-700/80 bg-slate-900 px-2.5 py-0.5 text-[11px] text-slate-200 hover:border-sky-500/50 hover:bg-slate-800 active:bg-slate-700"
+                  onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setEditing((prev) =>
+                      prev?.option.id === opt.id
+                        ? null
+                        : { option: opt, rect: { top: rect.top, left: rect.left } },
+                    );
+                  }}
+                  className={`inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] text-slate-200 transition-colors ${
+                    editing?.option.id === opt.id
+                      ? 'border-sky-500/70 bg-slate-800'
+                      : 'border-slate-700/80 bg-slate-900 hover:border-sky-500/50 hover:bg-slate-800 active:bg-slate-700'
+                  }`}
                 >
                   <span className="text-slate-400">{opt.name}:</span>
                   <span className="max-w-[120px] truncate font-medium text-sky-300">
                     {currentLabel}
                   </span>
-                  <ChevronDown className="h-3 w-3 text-slate-500" />
+                  <ChevronUp className="h-3 w-3 text-slate-500" />
                 </button>
               );
             })}
@@ -751,11 +800,12 @@ export function Composer() {
         </div>
       )}
 
-      {editingOption && (
-        <ConfigPickerSheet
-          option={editingOption}
-          onSelect={(val) => setConfigOption(snapshot.sessionId, editingOption.id, val)}
-          onClose={() => setEditingOption(null)}
+      {editing && (
+        <ConfigPickerPopover
+          option={editing.option}
+          anchorRect={editing.rect}
+          onSelect={(val) => setConfigOption(snapshot.sessionId, editing.option.id, val)}
+          onClose={() => setEditing(null)}
         />
       )}
     </div>
