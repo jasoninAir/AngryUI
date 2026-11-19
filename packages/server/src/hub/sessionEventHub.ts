@@ -1,0 +1,392 @@
+import {
+  applyDomainEventToSnapshot,
+  createEmptySnapshot,
+  type DomainEvent,
+  type InitSnapshotParams,
+  type SequencedEvent,
+  type ServerWsMessage,
+  type SessionOverviewItem,
+  type SessionSnapshot,
+} from '@agy-acp/shared';
+
+export interface WsClientSink {
+  send(message: ServerWsMessage): void;
+}
+
+export interface SessionHubHooks {
+  onAwaitingPermission?: (info: { sessionId: string; snapshot: SessionSnapshot }) => void;
+  onTurnCompleted?: (info: { sessionId: string; snapshot: SessionSnapshot }) => void;
+}
+
+export interface SessionEventHubOptions {
+  ringBufferCapacity?: number;
+  hooks?: SessionHubHooks;
+}
+
+/** O(1) push circular buffer retaining the newest `capacity` items. */
+class RingBuffer<T> {
+  private readonly capacity: number;
+  private items: Array<T | undefined>;
+  private start = 0;
+  private count = 0;
+
+  constructor(capacity: number) {
+    this.capacity = Math.max(1, capacity);
+    this.items = new Array<T | undefined>(this.capacity);
+  }
+
+  push(item: T): void {
+    if (this.count < this.capacity) {
+      const idx = (this.start + this.count) % this.capacity;
+      this.items[idx] = item;
+      this.count += 1;
+    } else {
+      this.items[this.start] = item;
+      this.start = (this.start + 1) % this.capacity;
+    }
+  }
+
+  oldest(): T | undefined {
+    if (this.count === 0) return undefined;
+    return this.items[this.start];
+  }
+
+  toArray(): T[] {
+    const out: T[] = [];
+    for (let i = 0; i < this.count; i += 1) {
+      const idx = (this.start + i) % this.capacity;
+      const item = this.items[idx];
+      if (item !== undefined) {
+        out.push(item);
+      }
+    }
+    return out;
+  }
+
+  clear(): void {
+    this.items = new Array<T | undefined>(this.capacity);
+    this.start = 0;
+    this.count = 0;
+  }
+}
+
+interface HubSessionState {
+  snapshot: SessionSnapshot;
+  buffer: RingBuffer<SequencedEvent>;
+  hydrating: boolean;
+  subscribers: Set<WsClientSink>;
+}
+
+function toOverviewItem(snapshot: SessionSnapshot): SessionOverviewItem {
+  return {
+    sessionId: snapshot.sessionId,
+    workspaceId: snapshot.workspaceId,
+    title: snapshot.title,
+    status: snapshot.status,
+    pendingPermissionCount: snapshot.pendingPermission ? 1 : 0,
+    updatedAt: snapshot.updatedAt,
+    isLoaded: snapshot.isLoaded,
+    errorMessage: snapshot.error?.message,
+    isAuthError: snapshot.error?.isAuthError,
+  };
+}
+
+function overviewChanged(prev: SessionOverviewItem, next: SessionOverviewItem): boolean {
+  return (
+    prev.workspaceId !== next.workspaceId ||
+    prev.title !== next.title ||
+    prev.status !== next.status ||
+    prev.pendingPermissionCount !== next.pendingPermissionCount ||
+    prev.isLoaded !== next.isLoaded ||
+    prev.errorMessage !== next.errorMessage ||
+    prev.isAuthError !== next.isAuthError
+  );
+}
+
+/**
+ * Maintains per-session RingBuffers, aggregated SessionSnapshots, delta replay on reconnect,
+ * global overview broadcasting, and V2 notification hooks.
+ */
+export class SessionEventHub {
+  private readonly ringBufferCapacity: number;
+  private readonly hooks: SessionHubHooks;
+  private readonly sessions = new Map<string, HubSessionState>();
+  private readonly overviewSubscribers = new Set<WsClientSink>();
+
+  constructor(options?: SessionEventHubOptions) {
+    this.ringBufferCapacity = options?.ringBufferCapacity ?? 2000;
+    this.hooks = options?.hooks ?? {};
+  }
+
+  ensureSession(init: InitSnapshotParams): SessionSnapshot {
+    const existing = this.sessions.get(init.sessionId);
+    if (existing) {
+      const prevOverview = toOverviewItem(existing.snapshot);
+      existing.snapshot = {
+        ...existing.snapshot,
+        workspaceId: init.workspaceId !== undefined ? init.workspaceId : existing.snapshot.workspaceId,
+        cwd: init.cwd || existing.snapshot.cwd,
+        additionalDirectories:
+          init.additionalDirectories !== undefined
+            ? [...init.additionalDirectories]
+            : existing.snapshot.additionalDirectories,
+        title: init.title || existing.snapshot.title,
+        isLoaded: true,
+      };
+      if (overviewChanged(prevOverview, toOverviewItem(existing.snapshot))) {
+        this.broadcastOverview();
+      }
+      return existing.snapshot;
+    }
+
+    const snapshot = createEmptySnapshot(init);
+    this.sessions.set(init.sessionId, {
+      snapshot,
+      buffer: new RingBuffer<SequencedEvent>(this.ringBufferCapacity),
+      hydrating: false,
+      subscribers: new Set<WsClientSink>(),
+    });
+    this.broadcastOverview();
+    return snapshot;
+  }
+
+  updateSessionMeta(
+    sessionId: string,
+    patch: Partial<
+      Pick<SessionSnapshot, 'workspaceId' | 'cwd' | 'additionalDirectories' | 'title' | 'isLoaded'>
+    >,
+  ): SessionSnapshot | undefined {
+    const state = this.sessions.get(sessionId);
+    if (!state) return undefined;
+    const prevOverview = toOverviewItem(state.snapshot);
+    state.snapshot = {
+      ...state.snapshot,
+      ...patch,
+      additionalDirectories:
+        patch.additionalDirectories !== undefined
+          ? [...patch.additionalDirectories]
+          : state.snapshot.additionalDirectories,
+    };
+    if (overviewChanged(prevOverview, toOverviewItem(state.snapshot))) {
+      this.broadcastOverview();
+    }
+    return state.snapshot;
+  }
+
+  beginHydration(sessionId: string): void {
+    const state = this.sessions.get(sessionId);
+    if (!state) return;
+    state.hydrating = true;
+    state.buffer.clear();
+    state.snapshot = {
+      ...state.snapshot,
+      messages: [],
+      latestSeq: 0,
+      pendingPermission: null,
+      error: null,
+      status: 'idle',
+    };
+  }
+
+  endHydration(sessionId: string): void {
+    const state = this.sessions.get(sessionId);
+    if (!state) return;
+    state.hydrating = false;
+    // Normalize any assistant message left open during historical replay
+    const messages = state.snapshot.messages.map((m, idx) =>
+      idx === state.snapshot.messages.length - 1 && m.role === 'assistant' && !m.stopReason
+        ? { ...m, stopReason: 'end_turn' }
+        : m,
+    );
+    state.snapshot = {
+      ...state.snapshot,
+      status: state.snapshot.pendingPermission ? 'awaiting_permission' : 'idle',
+      isLoaded: true,
+      messages,
+    };
+    this.broadcastOverview();
+  }
+
+  publish(sessionId: string, event: DomainEvent, timestamp?: string): SequencedEvent | undefined {
+    const state = this.sessions.get(sessionId);
+    if (!state) return undefined;
+
+    const ts = timestamp ?? new Date().toISOString();
+    const prevOverview = toOverviewItem(state.snapshot);
+    const prevStatus = state.snapshot.status;
+
+    const seq = state.snapshot.latestSeq + 1;
+    const sequenced: SequencedEvent = { seq, timestamp: ts, event };
+
+    if (!state.hydrating) {
+      state.buffer.push(sequenced);
+    }
+
+    let nextSnapshot = applyDomainEventToSnapshot(state.snapshot, event, ts);
+    nextSnapshot = { ...nextSnapshot, latestSeq: seq };
+
+    if (state.hydrating) {
+      // Historical replay must never leave the session looking actively running
+      if (nextSnapshot.status === 'running') {
+        nextSnapshot = { ...nextSnapshot, status: 'idle' };
+      }
+      state.snapshot = nextSnapshot;
+      return sequenced;
+    }
+
+    state.snapshot = nextSnapshot;
+
+    const msg: ServerWsMessage = {
+      type: 'session_event',
+      sessionId,
+      seq,
+      timestamp: ts,
+      event,
+    };
+    for (const sink of state.subscribers) {
+      try {
+        sink.send(msg);
+      } catch {
+        // Ignore closed socket send failures; disconnect cleanup removes sink
+      }
+    }
+
+    const nextOverview = toOverviewItem(state.snapshot);
+    if (overviewChanged(prevOverview, nextOverview)) {
+      this.broadcastOverview();
+    }
+
+    if (prevStatus !== 'awaiting_permission' && state.snapshot.status === 'awaiting_permission') {
+      try {
+        this.hooks.onAwaitingPermission?.({ sessionId, snapshot: state.snapshot });
+      } catch {
+        // Hooks must never crash event publishing
+      }
+    }
+    if (event.type === 'turn_completed') {
+      try {
+        this.hooks.onTurnCompleted?.({ sessionId, snapshot: state.snapshot });
+      } catch {
+        // Hooks must never crash event publishing
+      }
+    }
+
+    return sequenced;
+  }
+
+  subscribeSession(sessionId: string, sink: WsClientSink, lastSeq?: number): void {
+    const state = this.sessions.get(sessionId);
+    if (!state) {
+      sink.send({
+        type: 'error',
+        sessionId,
+        code: 'SESSION_NOT_LOADED',
+        message: `Session ${sessionId} is not currently loaded`,
+      });
+      return;
+    }
+
+    state.subscribers.add(sink);
+    const latestSeq = state.snapshot.latestSeq;
+    const oldestSeq = state.buffer.oldest()?.seq;
+
+    const canReplayDelta =
+      lastSeq !== undefined &&
+      Number.isInteger(lastSeq) &&
+      lastSeq >= 0 &&
+      latestSeq > 0 &&
+      oldestSeq !== undefined &&
+      lastSeq >= oldestSeq - 1 &&
+      lastSeq <= latestSeq;
+
+    if (canReplayDelta) {
+      const delta = state.buffer.toArray().filter((item) => item.seq > lastSeq);
+      for (const item of delta) {
+        sink.send({
+          type: 'session_event',
+          sessionId,
+          seq: item.seq,
+          timestamp: item.timestamp,
+          event: item.event,
+        });
+      }
+      sink.send({
+        type: 'subscribed',
+        sessionId,
+        lastSeq: latestSeq,
+        replayed: delta.length,
+      });
+      return;
+    }
+
+    sink.send({
+      type: 'session_snapshot',
+      snapshot: state.snapshot,
+    });
+    sink.send({
+      type: 'subscribed',
+      sessionId,
+      lastSeq: latestSeq,
+      replayed: 0,
+    });
+  }
+
+  unsubscribeSession(sessionId: string, sink: WsClientSink): void {
+    const state = this.sessions.get(sessionId);
+    state?.subscribers.delete(sink);
+  }
+
+  subscribeOverview(sink: WsClientSink): void {
+    this.overviewSubscribers.add(sink);
+    try {
+      sink.send({
+        type: 'overview_state',
+        sessions: this.getOverview(),
+      });
+    } catch {
+      // Ignore send error
+    }
+  }
+
+  unsubscribeSink(sink: WsClientSink): void {
+    this.overviewSubscribers.delete(sink);
+    for (const state of this.sessions.values()) {
+      state.subscribers.delete(sink);
+    }
+  }
+
+  getSnapshot(sessionId: string): SessionSnapshot | undefined {
+    return this.sessions.get(sessionId)?.snapshot;
+  }
+
+  hasSession(sessionId: string): boolean {
+    return this.sessions.has(sessionId);
+  }
+
+  getOverview(): SessionOverviewItem[] {
+    return Array.from(this.sessions.values(), (s) => toOverviewItem(s.snapshot));
+  }
+
+  removeSession(sessionId: string): void {
+    const state = this.sessions.get(sessionId);
+    if (!state) return;
+    state.subscribers.clear();
+    this.sessions.delete(sessionId);
+    this.broadcastOverview();
+  }
+
+  private broadcastOverview(): void {
+    if (this.overviewSubscribers.size === 0) return;
+    const msg: ServerWsMessage = {
+      type: 'overview_state',
+      sessions: this.getOverview(),
+    };
+    for (const sink of this.overviewSubscribers) {
+      try {
+        sink.send(msg);
+      } catch {
+        // Ignore closed socket send errors
+      }
+    }
+  }
+}

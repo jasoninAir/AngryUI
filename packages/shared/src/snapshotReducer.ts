@@ -77,6 +77,21 @@ export function applyDomainEventToSnapshot(
 ): SessionSnapshot {
   switch (event.type) {
     case 'user_message': {
+      const prevLast = snapshot.messages[snapshot.messages.length - 1];
+      if (prevLast && prevLast.role === 'user' && prevLast.id === event.messageId) {
+        const mergedMessages = snapshot.messages.slice();
+        mergedMessages[mergedMessages.length - 1] = {
+          ...prevLast,
+          text: `${prevLast.text ?? ''}${event.text}`,
+          files: event.files ?? prevLast.files,
+          images: event.images ?? prevLast.images,
+        };
+        return {
+          ...snapshot,
+          messages: mergedMessages,
+          updatedAt: event.timestamp || timestamp,
+        };
+      }
       const userMsg: ChatMessage = {
         id: event.messageId,
         role: 'user',
