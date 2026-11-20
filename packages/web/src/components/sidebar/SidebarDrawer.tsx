@@ -559,28 +559,33 @@ export function SidebarDrawer() {
             src="/icon.png"
             alt={t('sidebar.title')}
             title={t('sidebar.title')}
-            className="h-6 w-6 shrink-0"
+            className="h-8 w-8 shrink-0"
           />
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={() => setShowArchived(!showArchived)}
-            className={`inline-flex h-8 items-center gap-1 rounded-md px-2 text-[11px] transition-colors ${
+            className={`relative flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
               showArchived
                 ? 'bg-amber-500/15 text-amber-200'
                 : 'text-ink-3 hover:bg-veil hover:text-ink-2'
             }`}
-            title={showArchived ? t('sidebar.active') : t('sidebar.archived')}
+            aria-label={showArchived ? t('sidebar.active') : t('sidebar.archived')}
+            title={
+              showArchived
+                ? t('sidebar.active')
+                : totalArchivedCount > 0
+                  ? t('sidebar.archivedCount', { count: totalArchivedCount })
+                  : t('sidebar.archived')
+            }
           >
             <Archive className="h-3.5 w-3.5" />
-            <span>
-            {showArchived
-              ? t('sidebar.active')
-              : totalArchivedCount > 0
-                ? t('sidebar.archivedCount', { count: totalArchivedCount })
-                : t('sidebar.archived')}
-          </span>
+            {totalArchivedCount > 0 && !showArchived && (
+              <span className="absolute -top-0.5 -right-0.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-slate-950">
+                {totalArchivedCount}
+              </span>
+            )}
           </button>
           <button
             type="button"
