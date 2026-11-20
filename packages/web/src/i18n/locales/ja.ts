@@ -6,6 +6,7 @@ export const ja = {
   'common.refresh': '更新',
   'common.save': '保存',
   'common.copy': 'コピー',
+  'common.resize': '幅を調整',
   'common.copied': 'コピーしました',
 
   'app.remoteTitle': 'Antigravity リモート',

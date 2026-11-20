@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useMediaQuery } from '../../lib/useMediaQuery';
+import { useResizableWidth } from '../../lib/useResizableWidth';
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
 import { MarkdownRenderer } from '../markdown/MarkdownRenderer';
@@ -213,6 +214,13 @@ export function InspectorDrawer() {
   const inspectorPinned = useAppStore((s) => s.inspectorPinned);
   const setInspectorPinned = useAppStore((s) => s.setInspectorPinned);
   const isWide = useMediaQuery('(min-width: 1024px)');
+  const inspectorResize = useResizableWidth({
+    storageKey: 'agy_acp_inspector_width',
+    initial: 560,
+    min: 320,
+    max: 960,
+    direction: -1,
+  });
   const activeSessionId = useAppStore((s) => s.activeSessionId);
   const diffSummary = useAppStore((s) => s.diffSummary);
   const refreshDiffSummary = useAppStore((s) => s.refreshDiffSummary);
@@ -389,7 +397,7 @@ export function InspectorDrawer() {
   };
 
   const panel = (
-    <section className="safe-top safe-bottom relative z-10 flex h-full w-full max-w-2xl flex-col border-l border-line bg-canvas shadow-2xl">
+    <section className="safe-top safe-bottom relative z-10 flex h-full w-full flex-col border-l border-line bg-canvas shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-line px-3 py-2">
           <div className="flex items-center gap-1 rounded-xl bg-surface p-1">
@@ -750,7 +758,22 @@ export function InspectorDrawer() {
   );
 
   if (inspectorPinned && isWide) {
-    return <div className="hidden h-full w-full max-w-2xl shrink-0 lg:flex">{panel}</div>;
+    return (
+      <div
+        className="relative hidden h-full shrink-0 lg:flex"
+        style={{ width: inspectorResize.width }}
+      >
+        {panel}
+        <div
+          {...inspectorResize.handleProps}
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t('common.resize')}
+          title={t('common.resize')}
+          className="absolute top-0 left-0 z-20 h-full w-1.5 cursor-col-resize touch-none transition-colors hover:bg-accent/40"
+        />
+      </div>
+    );
   }
 
   return (
@@ -759,7 +782,7 @@ export function InspectorDrawer() {
         className="fixed inset-0 bg-black/60 backdrop-blur-xs"
         onClick={() => setInspectorOpen(false)}
       />
-      {panel}
+      <div className="relative h-full w-full max-w-2xl">{panel}</div>
     </div>
   );
 }

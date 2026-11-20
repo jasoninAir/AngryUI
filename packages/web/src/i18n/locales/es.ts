@@ -6,6 +6,7 @@ export const es = {
   'common.refresh': 'Actualizar',
   'common.save': 'Guardar',
   'common.copy': 'Copiar',
+  'common.resize': 'Redimensionar',
   'common.copied': 'Copiado',
 
   'app.remoteTitle': 'Antigravity Remote',

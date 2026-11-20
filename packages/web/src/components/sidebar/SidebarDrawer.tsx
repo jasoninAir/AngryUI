@@ -26,6 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import { useT, type Locale } from '../../i18n';
+import { useResizableWidth } from '../../lib/useResizableWidth';
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
 
@@ -456,6 +457,12 @@ export function SidebarDrawer() {
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const [editingSessionTitle, setEditingSessionTitle] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const sidebarResize = useResizableWidth({
+    storageKey: 'agy_acp_sidebar_width',
+    initial: 320,
+    min: 240,
+    max: 640,
+  });
 
   const totalArchivedCount = sessionGroups.reduce(
     (sum, g) => sum + g.sessions.filter((s) => s.archived).length,
@@ -768,10 +775,11 @@ export function SidebarDrawer() {
                       onClick={() => {
                         void createNewSession(group.id).catch(() => {});
                       }}
-                      className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-accent transition-colors hover:bg-accent-soft disabled:opacity-50"
+                      aria-label={t('sidebar.new')}
+                      title={t('sidebar.new')}
+                      className="flex h-7 w-7 items-center justify-center rounded-md text-accent transition-colors hover:bg-accent-soft disabled:opacity-50"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      {t('sidebar.new')}
                     </button>
                     <button
                       type="button"
@@ -1038,8 +1046,19 @@ export function SidebarDrawer() {
   return (
     <>
       {sidebarPinned && (
-        <aside className="hidden h-full w-80 shrink-0 flex-col border-r border-slate-800 bg-slate-950 lg:flex">
+        <aside
+          className="relative hidden h-full shrink-0 flex-col border-r border-slate-800 bg-slate-950 lg:flex"
+          style={{ width: sidebarResize.width }}
+        >
           {sidebarBody}
+          <div
+            {...sidebarResize.handleProps}
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={t('common.resize')}
+            title={t('common.resize')}
+            className="absolute top-0 right-0 z-20 h-full w-1.5 cursor-col-resize touch-none transition-colors hover:bg-accent/40"
+          />
         </aside>
       )}
 

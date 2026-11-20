@@ -6,6 +6,7 @@ export const zhCN = {
   'common.refresh': '刷新',
   'common.save': '保存',
   'common.copy': '复制',
+  'common.resize': '调整宽度',
   'common.copied': '已复制',
 
   'app.remoteTitle': 'Antigravity 移动端遥控台',
