@@ -490,8 +490,13 @@ export function SidebarDrawer() {
       return true;
     });
 
-  const toggleGroup = (id: string) =>
-    setCollapsedGroups((prev) => ({ ...prev, [id]: !prev[id] }));
+  // Workspace groups start collapsed (a tidy overview); sessions without a
+  // workspace stay expanded so they remain reachable.
+  const isGroupCollapsed = (id: string, isUnassigned: boolean) =>
+    collapsedGroups[id] ?? !isUnassigned;
+
+  const toggleGroup = (id: string, isUnassigned: boolean) =>
+    setCollapsedGroups((prev) => ({ ...prev, [id]: !isGroupCollapsed(id, isUnassigned) }));
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -651,7 +656,7 @@ export function SidebarDrawer() {
           </div>
         )}
         {visibleGroups.map((group) => {
-          const collapsed = collapsedGroups[group.id] ?? false;
+          const collapsed = isGroupCollapsed(group.id, group.isUnassigned);
           const runningCount = group.sessions.filter((s) => s.status === 'running').length;
           const permCount = group.sessions.filter(
             (s) => s.status === 'awaiting_permission' || s.pendingPermissionCount > 0,
@@ -699,7 +704,7 @@ export function SidebarDrawer() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => toggleGroup(group.id)}
+                    onClick={() => toggleGroup(group.id, group.isUnassigned)}
                     className="flex min-h-[36px] min-w-0 flex-1 items-center gap-1.5 text-left"
                   >
                     {collapsed ? (
