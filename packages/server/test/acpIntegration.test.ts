@@ -312,4 +312,28 @@ describe('ACP Adapter & SessionManager Integration (Mock ACP Server)', () => {
       await fs.rm(outsideDir, { recursive: true, force: true });
     }
   });
+
+  it('persists session config on setConfig and restores it on session reload', async () => {
+    const session = await manager.createSession({ workspaceId });
+    const sid = session.sessionId;
+
+    await manager.setConfig(sid, 'model', 'gemini-flash');
+    await manager.setConfig(sid, 'thought_level', 'high');
+
+    const savedConfig = await configStore.load();
+    expect(savedConfig.sessionConfigs?.[sid]).toMatchObject({
+      model: 'gemini-flash',
+      thought_level: 'high',
+    });
+
+    // Close session to terminate the worker
+    await manager.closeSession(sid);
+
+    // Re-load session: worker starts fresh, but session configs must be restored
+    const reloaded = await manager.loadSession(sid);
+    const modelOpt = reloaded.configOptions.find((o) => o.id === 'model');
+    const thoughtOpt = reloaded.configOptions.find((o) => o.id === 'thought_level');
+    expect(modelOpt?.currentValue).toBe('gemini-flash');
+    expect(thoughtOpt?.currentValue).toBe('high');
+  });
 });

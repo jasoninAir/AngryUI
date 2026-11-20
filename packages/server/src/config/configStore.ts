@@ -39,6 +39,12 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   sessionWorkspaceMap: {},
   sessionAdditionalDirs: {},
   archivedSessionIds: [],
+  sessionDefaults: {
+    model: 'gemini-4-hydrogen',
+    thought_level: 'medium',
+    mode: 'auto',
+  },
+  sessionConfigs: {},
   sessionTitleOverrides: {},
 };
 
@@ -57,7 +63,8 @@ function cloneDefaultConfig(): AppConfig {
     archivedSessionIds: [],
     starredSessionIds: [],
     skipPermissionsSessionIds: [],
-    sessionDefaults: {},
+    sessionDefaults: { ...DEFAULT_APP_CONFIG.sessionDefaults },
+    sessionConfigs: {},
     sessionTitleOverrides: {},
   };
 }
@@ -167,6 +174,22 @@ function mergeWithDefaults(raw: Partial<AppConfig> | null | undefined): AppConfi
             Object.entries(raw.sessionDefaults).filter(
               (entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].length > 0,
             ),
+          )
+        : { ...(defaults.sessionDefaults ?? {}) },
+    sessionConfigs:
+      raw.sessionConfigs && typeof raw.sessionConfigs === 'object'
+        ? Object.fromEntries(
+            Object.entries(raw.sessionConfigs)
+              .filter(([k, v]) => typeof k === 'string' && v && typeof v === 'object')
+              .map(([k, v]) => [
+                k,
+                Object.fromEntries(
+                  Object.entries(v as Record<string, unknown>).filter(
+                    (entry): entry is [string, string] =>
+                      typeof entry[1] === 'string' && entry[1].length > 0,
+                  ),
+                ),
+              ]),
           )
         : {},
     sessionTitleOverrides:

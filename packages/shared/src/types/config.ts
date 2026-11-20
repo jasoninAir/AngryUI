@@ -56,6 +56,11 @@ export interface AppConfig {
    * Missing ids follow whatever the agent chose by default.
    */
   sessionDefaults?: Record<string, string>;
+  /**
+   * Per-session config overrides, e.g. `{ [sessionId]: { model: 'gemini-4-hydrogen', thought_level: 'medium', mode: 'auto' } }`.
+   * Preserved across worker restarts and restored in `loadSession`.
+   */
+  sessionConfigs?: Record<string, Record<string, string>>;
   starredSessionIds?: string[];
   /** Sessions whose worker runs with --dangerously-skip-permissions. */
   skipPermissionsSessionIds?: string[];

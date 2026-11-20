@@ -542,7 +542,9 @@ export class SessionManager {
     setup: { sessionId: string; configOptions: ConfigOption[] },
   ): Promise<ConfigOption[]> {
     const config = await this.configStore.load();
-    const defaults = config.sessionDefaults ?? {};
+    const sessionOverrides = config.sessionConfigs?.[setup.sessionId] ?? {};
+    const globalDefaults = config.sessionDefaults ?? {};
+    const defaults = { ...globalDefaults, ...sessionOverrides };
     if (Object.keys(defaults).length === 0) return setup.configOptions;
 
     // Switching the model resets the thinking level to that model's own
@@ -573,7 +575,7 @@ export class SessionManager {
         if (configId === 'model') appliedModel = true;
       } catch (err) {
         console.warn(
-          `[SessionManager] Failed to apply session default ${configId}=${value}:`,
+          `[SessionManager] Failed to apply session config ${configId}=${value}:`,
           err instanceof Error ? err.message : err,
         );
       }
@@ -584,7 +586,11 @@ export class SessionManager {
     const wantedThought = defaults.thought_level;
     if (wantedThought) {
       const applied = current.find((opt) => opt.id === 'thought_level');
-      if (applied && applied.currentValue !== wantedThought) {
+      if (
+        applied &&
+        applied.currentValue !== wantedThought &&
+        applied.options.some((opt) => opt.value === wantedThought)
+      ) {
         await this.delay(800);
         try {
           current = await adapter.setConfigOption({
@@ -598,6 +604,39 @@ export class SessionManager {
       }
     }
     return current;
+  }
+
+  private async persistSessionConfigFromOptions(
+    sessionId: string,
+    options: ConfigOption[],
+  ): Promise<void> {
+    if (!sessionId || !options || options.length === 0) return;
+    const sessionOpts: Record<string, string> = {};
+    for (const opt of options) {
+      if (opt.id && opt.currentValue) {
+        sessionOpts[opt.id] = opt.currentValue;
+      }
+    }
+    if (Object.keys(sessionOpts).length === 0) return;
+
+    try {
+      await this.configStore.update((current) => {
+        const sessionConfigs = { ...current.sessionConfigs };
+        sessionConfigs[sessionId] = {
+          ...sessionConfigs[sessionId],
+          ...sessionOpts,
+        };
+        return {
+          ...current,
+          sessionConfigs,
+        };
+      });
+    } catch (err) {
+      console.warn(
+        `[SessionManager] Failed to persist session config for ${sessionId}:`,
+        err instanceof Error ? err.message : err,
+      );
+    }
   }
 
   private delay(ms: number): Promise<void> {
@@ -675,6 +714,7 @@ export class SessionManager {
           type: 'config_updated',
           configOptions,
         });
+        await this.persistSessionConfigFromOptions(setup.sessionId, configOptions);
       }
       this.drainEarlyEvents(setup.sessionId);
 
@@ -803,10 +843,15 @@ export class SessionManager {
       }
 
       if (setup.configOptions.length > 0) {
-        this.hub.publish(sessionId, {
-          type: 'config_updated',
+        const configOptions = await this.applySessionDefaults(adapter, {
+          sessionId,
           configOptions: setup.configOptions,
         });
+        this.hub.publish(sessionId, {
+          type: 'config_updated',
+          configOptions,
+        });
+        await this.persistSessionConfigFromOptions(sessionId, configOptions);
       }
       this.drainEarlyEvents(sessionId);
       this.healthState = {
@@ -1022,6 +1067,7 @@ export class SessionManager {
       type: 'config_updated',
       configOptions: updated,
     });
+    await this.persistSessionConfigFromOptions(sessionId, updated);
     return updated;
   }
 
