@@ -20,6 +20,57 @@
   --color-ink-3: #5d6673;
   --color-accent: #7c9cf5;
   --color-accent-soft: rgba(124, 156, 245, 0.14);
+  /* Translucent overlays that must flip with the theme. */
+  --color-veil: rgba(255, 255, 255, 0.05);
+  --color-veil-strong: rgba(255, 255, 255, 0.07);
+  --color-bubble: rgba(255, 255, 255, 0.055);
+  --color-track: rgba(255, 255, 255, 0.1);
+  --color-on-accent: #080a0e;
+  /* Code and diagram surfaces stay dark in both themes. */
+  --color-code-bg: #020617;
+  --color-code-line: rgba(255, 255, 255, 0.09);
+  --color-code-head: rgba(255, 255, 255, 0.045);
+  --color-code-ink: #cbd5e1;
+  --color-code-muted: #7c8794;
+  --color-inline-code-ink: #7dd3fc;
+}
+
+/*
+ * Light theme.
+ *
+ * Applied by toggling `.light` on <html>. The slate ramp is inverted so the
+ * hard-coded slate utilities (dark surfaces + light text) keep their meaning:
+ * in light mode a "950" surface becomes white and a "100" text becomes ink.
+ */
+html.light {
+  --color-canvas: #f4f6f8;
+  --color-surface: #ffffff;
+  --color-raised: #ffffff;
+  --color-line: rgba(15, 23, 42, 0.1);
+  --color-line-strong: rgba(15, 23, 42, 0.2);
+  --color-ink: #16202e;
+  --color-ink-2: #4b5565;
+  --color-ink-3: #6b7684;
+  --color-accent: #7c9cf5;
+  --color-accent-soft: rgba(124, 156, 245, 0.16);
+  --color-veil: rgba(15, 23, 42, 0.05);
+  --color-veil-strong: rgba(15, 23, 42, 0.07);
+  --color-bubble: rgba(15, 23, 42, 0.05);
+  --color-track: rgba(15, 23, 42, 0.1);
+  --color-on-accent: #0b0f16;
+  --color-inline-code-ink: #0369a1;
+
+  --color-slate-50: #f8fafc;
+  --color-slate-100: #1e293b;
+  --color-slate-200: #334155;
+  --color-slate-300: #475569;
+  --color-slate-400: #64748b;
+  --color-slate-500: #8b95a3;
+  --color-slate-600: #cbd2da;
+  --color-slate-700: #dde2e8;
+  --color-slate-800: #e8ebf0;
+  --color-slate-900: #f4f6f8;
+  --color-slate-950: #ffffff;
 }
 
 :root {
@@ -29,6 +80,10 @@
     'Microsoft YaHei', Roboto, Helvetica, Arial, sans-serif;
   --font-mono:
     ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+}
+
+html.light {
+  color-scheme: light;
 }
 
 html,
@@ -145,7 +200,7 @@ body {
 }
 
 .markdown-body :not(pre) > code {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--color-veil);
   border-radius: 4px;
   padding: 0.1em 0.35em;
 }
@@ -164,6 +219,6 @@ body {
 }
 
 .markdown-body th {
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--color-veil);
   font-weight: 600;
 }

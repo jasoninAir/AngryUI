@@ -646,7 +646,7 @@ export function Composer() {
             type="button"
             disabled={isAwaitingPermission}
             onClick={() => fileInputRef.current?.click()}
-            className="flex h-10 w-9 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-white/5 hover:text-ink disabled:opacity-40"
+            className="flex h-10 w-9 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink disabled:opacity-40"
             aria-label={t('composer.uploadImage')}
             title={t('composer.uploadImage')}
           >
@@ -714,7 +714,7 @@ export function Composer() {
             type="button"
             disabled={!canSend}
             onClick={handleSend}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-canvas transition-colors hover:brightness-110 disabled:bg-white/10 disabled:text-ink-3"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent transition-colors hover:brightness-110 disabled:bg-track disabled:text-ink-3"
             aria-label={t('composer.send')}
           >
             <Send className="h-4 w-4" />
@@ -753,8 +753,8 @@ export function Composer() {
                 title={`${shortLabel}: ${currentLabel}`}
                 className={`inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[11px] transition-colors sm:gap-1.5 sm:px-2 ${
                   editing?.option.id === opt.id
-                    ? 'bg-white/[0.07] text-ink'
-                    : 'text-ink-2 hover:bg-white/[0.04] hover:text-ink'
+                    ? 'bg-veil-strong text-ink'
+                    : 'text-ink-2 hover:bg-veil hover:text-ink'
                 }`}
               >
                 {Icon && <Icon className="h-3.5 w-3.5 shrink-0 sm:hidden" />}
@@ -771,7 +771,7 @@ export function Composer() {
         <div className="flex shrink-0 items-center gap-2">
           {snapshot.usage && (
             <div className="flex shrink-0 items-center gap-2 text-[11px] text-ink-3">
-              <div className="hidden h-1 w-10 overflow-hidden rounded-full bg-white/10 sm:block">
+              <div className="hidden h-1 w-10 overflow-hidden rounded-full bg-track sm:block">
                 <div
                   className={`h-full transition-all ${
                     snapshot.usage.size > 0 &&

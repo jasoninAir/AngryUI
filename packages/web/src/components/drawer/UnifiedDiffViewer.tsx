@@ -47,14 +47,14 @@ export function UnifiedDiffViewer({
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950 font-mono text-[11px] leading-5">
+      <div className="overflow-x-auto rounded-xl border border-code-line bg-code-bg font-mono text-[11px] leading-5">
         <div className="min-w-max">
           {rows.map((row, idx) => {
             if (row.type === 'meta') {
               return (
                 <div
                   key={idx}
-                  className="bg-slate-900/80 px-3 py-0.5 text-slate-500 select-text"
+                  className="bg-code-head px-3 py-0.5 text-code-muted select-text"
                 >
                   {row.content}
                 </div>
@@ -64,7 +64,7 @@ export function UnifiedDiffViewer({
               return (
                 <div
                   key={idx}
-                  className="border-y border-slate-800/70 bg-sky-950/30 px-3 py-1 text-sky-300"
+                  className="border-y border-code-line bg-sky-950/30 px-3 py-1 text-sky-300"
                 >
                   {row.content}
                 </div>
@@ -76,18 +76,18 @@ export function UnifiedDiffViewer({
                 ? 'bg-emerald-950/40 text-emerald-200'
                 : row.type === 'del'
                   ? 'bg-rose-950/40 text-rose-200'
-                  : 'text-slate-300';
+                  : 'text-code-ink';
             const prefix = row.type === 'add' ? '+' : row.type === 'del' ? '-' : ' ';
             const prefixColor =
               row.type === 'add'
                 ? 'text-emerald-400'
                 : row.type === 'del'
                   ? 'text-rose-400'
-                  : 'text-slate-600';
+                  : 'text-ink-3';
 
             return (
               <div key={idx} className={`flex ${rowClass}`}>
-                <span className="w-10 shrink-0 border-r border-slate-800/60 px-1.5 text-right text-slate-500 select-none">
+                <span className="w-10 shrink-0 border-r border-code-line px-1.5 text-right text-code-muted select-none">
                   {row.oldLine ?? ''}
                 </span>
                 <span className="w-10 shrink-0 border-r border-slate-800/60 px-1.5 text-right text-slate-500 select-none">

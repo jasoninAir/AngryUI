@@ -1,12 +1,32 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Languages, RefreshCw, Server, ShieldOff, X } from 'lucide-react';
-import { LOCALES, useT } from '../../i18n';
+import {
+  Languages,
+  Monitor,
+  Moon,
+  Palette,
+  RefreshCw,
+  Server,
+  ShieldOff,
+  Sun,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
+import { LOCALES, useT, type MessageKey } from '../../i18n';
 import { useAppStore } from '../../stores/appStore';
+import type { ThemeMode } from '../../theme';
+
+const THEME_OPTIONS: Array<{ value: ThemeMode; label: MessageKey; icon: LucideIcon }> = [
+  { value: 'light', label: 'settings.themeLight', icon: Sun },
+  { value: 'dark', label: 'settings.themeDark', icon: Moon },
+  { value: 'system', label: 'settings.themeSystem', icon: Monitor },
+];
 
 export function SettingsModal() {
   const t = useT();
   const locale = useAppStore((s) => s.locale);
   const setLocale = useAppStore((s) => s.setLocale);
+  const theme = useAppStore((s) => s.theme);
+  const setTheme = useAppStore((s) => s.setTheme);
   const settingsOpen = useAppStore((s) => s.settingsOpen);
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
   const health = useAppStore((s) => s.health);
@@ -91,7 +111,7 @@ export function SettingsModal() {
           <button
             type="button"
             onClick={() => setSettingsOpen(false)}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-white/5 hover:text-ink"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-veil hover:text-ink"
             aria-label={t('settings.close')}
           >
             <X className="h-4 w-4" />
@@ -99,6 +119,37 @@ export function SettingsModal() {
         </div>
 
         <div className="space-y-3 overflow-y-auto p-4 text-xs">
+          <div className="rounded-xl border border-line bg-canvas/40 p-3.5">
+            <div className="mb-2 flex items-center gap-1.5 text-ink">
+              <Palette className="h-3.5 w-3.5 text-accent" />
+              {t('settings.appearance')}
+            </div>
+            <div className="mb-2 text-[11px] leading-relaxed text-ink-3">
+              {t('settings.themeHint')}
+            </div>
+            <div className="grid grid-cols-3 gap-1 rounded-lg bg-veil p-1">
+              {THEME_OPTIONS.map((themeOption) => {
+                const selected = theme === themeOption.value;
+                return (
+                  <button
+                    key={themeOption.value}
+                    type="button"
+                    onClick={() => setTheme(themeOption.value)}
+                    aria-pressed={selected}
+                    className={`flex min-h-[34px] items-center justify-center gap-1 rounded-md px-2 text-[11px] transition-colors ${
+                      selected
+                        ? 'bg-surface text-ink shadow-sm'
+                        : 'text-ink-2 hover:bg-veil hover:text-ink'
+                    }`}
+                  >
+                    <themeOption.icon className="h-3.5 w-3.5 shrink-0" />
+                    <span>{t(themeOption.label)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="rounded-xl border border-line bg-canvas/40 p-3.5">
             <div className="mb-2 flex items-center gap-1.5 text-ink">
               <Languages className="h-3.5 w-3.5 text-accent" />
@@ -224,7 +275,7 @@ export function SettingsModal() {
                 type="button"
                 disabled={savingDefaults}
                 onClick={() => void saveDefaults()}
-                className="rounded-md border border-line px-2.5 py-1 text-[11px] text-ink-2 transition-colors hover:bg-white/5 hover:text-ink disabled:opacity-50"
+                className="rounded-md border border-line px-2.5 py-1 text-[11px] text-ink-2 transition-colors hover:bg-veil hover:text-ink disabled:opacity-50"
               >
                 {t('settings.saveDefaults')}
               </button>
@@ -254,7 +305,7 @@ export function SettingsModal() {
           <button
             type="button"
             onClick={() => void refreshHealth()}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-accent px-4 text-xs font-medium text-canvas hover:brightness-110"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-accent px-4 text-xs font-medium text-on-accent hover:brightness-110"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             {t('settings.redetect')}

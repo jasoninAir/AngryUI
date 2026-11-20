@@ -6,25 +6,27 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import { Check, Copy } from 'lucide-react';
 import { useT } from '../../i18n';
+import { useAppStore } from '../../stores/appStore';
+import { resolveTheme } from '../../theme';
 
-let mermaidInitPromise: Promise<typeof import('mermaid').default> | null = null;
+let mermaidTheme: 'dark' | 'light' | null = null;
 let mermaidRenderSeq = 0;
 
-function getMermaid(): Promise<typeof import('mermaid').default> {
-  if (!mermaidInitPromise) {
-    mermaidInitPromise = import('mermaid').then((mod) => {
-      const m = mod.default;
-      m.initialize({
-        startOnLoad: false,
-        theme: 'dark',
-        securityLevel: 'strict',
-        suppressErrorRendering: true,
-        fontFamily: 'ui-sans-serif, system-ui, -apple-system, sans-serif',
-      });
-      return m;
+/** Mermaid is re-initialised whenever the theme flips so diagrams match the UI. */
+async function getMermaid(theme: 'dark' | 'light'): Promise<typeof import('mermaid').default> {
+  const mod = await import('mermaid');
+  const m = mod.default;
+  if (mermaidTheme !== theme) {
+    m.initialize({
+      startOnLoad: false,
+      theme: theme === 'light' ? 'default' : 'dark',
+      securityLevel: 'strict',
+      suppressErrorRendering: true,
+      fontFamily: 'ui-sans-serif, system-ui, -apple-system, sans-serif',
     });
+    mermaidTheme = theme;
   }
-  return mermaidInitPromise;
+  return m;
 }
 
 class MermaidErrorBoundary extends React.Component<
@@ -45,6 +47,8 @@ class MermaidErrorBoundary extends React.Component<
 
 function MermaidDiagram({ chart }: { chart: string }) {
   const t = useT();
+  const themeMode = useAppStore((s) => s.theme);
+  const theme = resolveTheme(themeMode);
   const reactId = useId().replace(/:/g, '');
   const seqRef = useRef(0);
   const [svg, setSvg] = useState<string | null>(null);
@@ -55,7 +59,7 @@ function MermaidDiagram({ chart }: { chart: string }) {
     setFailed(false);
     setSvg(null);
     const renderId = `mmd-${reactId}-${++mermaidRenderSeq}-${++seqRef.current}`;
-    getMermaid()
+    getMermaid(theme)
       .then((m) => m.render(renderId, chart))
       .then(({ svg: rendered }) => {
         if (!cancelled) setSvg(rendered);
@@ -66,11 +70,11 @@ function MermaidDiagram({ chart }: { chart: string }) {
     return () => {
       cancelled = true;
     };
-  }, [chart, reactId]);
+  }, [chart, reactId, theme]);
 
   if (failed) {
     return (
-      <div className="my-2 rounded-lg border border-amber-500/30 bg-slate-900/90 p-3 text-xs">
+      <div className="my-2 rounded-lg border border-amber-500/30 bg-code-bg p-3 text-xs">
         <div className="mb-1 text-amber-400">{t('md.mermaidFailed')}</div>
         <pre className="overflow-x-auto font-mono text-slate-300">{chart}</pre>
       </div>
@@ -79,7 +83,7 @@ function MermaidDiagram({ chart }: { chart: string }) {
 
   if (!svg) {
     return (
-      <div className="my-2 rounded-lg border border-slate-800 bg-slate-900/70 p-3 text-xs text-slate-400">
+      <div className="my-2 rounded-lg border border-code-line bg-code-bg p-3 text-xs text-code-muted">
         {t('md.rendering')}
       </div>
     );
@@ -87,7 +91,7 @@ function MermaidDiagram({ chart }: { chart: string }) {
 
   return (
     <div
-      className="my-2 overflow-x-auto rounded-lg border border-slate-800 bg-slate-900/90 p-3 [&_svg]:mx-auto [&_svg]:max-w-full"
+      className="my-2 overflow-x-auto rounded-lg border border-code-line bg-code-bg p-3 [&_svg]:mx-auto [&_svg]:max-w-full"
       dangerouslySetInnerHTML={{ __html: svg }}
     />
   );
@@ -136,13 +140,13 @@ function CodeBlockWithCopy({
   };
 
   return (
-    <div className="my-2 overflow-hidden rounded-lg border border-slate-800 bg-slate-950">
-      <div className="flex items-center justify-between border-b border-slate-800/80 bg-slate-900/90 px-3 py-1.5 text-xs text-slate-400">
+    <div className="my-2 overflow-hidden rounded-lg border border-code-line bg-code-bg">
+      <div className="flex items-center justify-between border-b border-code-line bg-code-head px-3 py-1.5 text-xs text-code-muted">
         <span className="font-mono">{language || 'code'}</span>
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex min-h-[28px] items-center gap-1 rounded px-2 py-0.5 text-slate-300 hover:bg-slate-800 active:bg-slate-700"
+          className="inline-flex min-h-[28px] items-center gap-1 rounded px-2 py-0.5 text-code-ink hover:bg-code-head active:bg-code-head"
         >
           {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
           <span>{copied ? t('md.copied') : t('md.copy')}</span>
@@ -182,7 +186,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
             if (!isBlock) {
               return (
                 <code
-                  className="rounded bg-slate-800/90 px-1.5 py-0.5 font-mono text-[0.85em] text-sky-300"
+                  className="rounded bg-veil px-1.5 py-0.5 font-mono text-[0.85em] text-inline-code-ink"
                   {...rest}
                 >
                   {children}
@@ -195,7 +199,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
                 <MermaidErrorBoundary
                   key={rawText}
                   fallback={
-                    <pre className="my-2 overflow-x-auto rounded-lg border border-slate-800 bg-slate-950 p-3 text-xs text-slate-300">
+                    <pre className="my-2 overflow-x-auto rounded-lg border border-code-line bg-code-bg p-3 text-xs text-code-ink">
                       {rawText}
                     </pre>
                   }

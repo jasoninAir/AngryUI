@@ -1,0 +1,64 @@
+export type ThemeMode = 'light' | 'dark' | 'system';
+export type ResolvedTheme = 'light' | 'dark';
+
+export const THEME_STORAGE_KEY = 'agy_acp_theme';
+
+const META_THEME_COLOR: Record<ResolvedTheme, string> = {
+  dark: '#0b1120',
+  light: '#f4f6f8',
+};
+
+export function isThemeMode(value: unknown): value is ThemeMode {
+  return value === 'light' || value === 'dark' || value === 'system';
+}
+
+export function readStoredTheme(): ThemeMode {
+  if (typeof window === 'undefined') return 'system';
+  try {
+    const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
+    return isThemeMode(raw) ? raw : 'system';
+  } catch {
+    return 'system';
+  }
+}
+
+export function writeStoredTheme(mode: ThemeMode): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, mode);
+  } catch {
+    // Ignore storage error
+  }
+}
+
+export function prefersLight(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-color-scheme: light)').matches;
+}
+
+export function resolveTheme(mode: ThemeMode): ResolvedTheme {
+  if (mode === 'system') return prefersLight() ? 'light' : 'dark';
+  return mode;
+}
+
+/** Applies the resolved theme to <html> and keeps the browser chrome in sync. */
+export function applyTheme(mode: ThemeMode): ResolvedTheme {
+  const resolved = resolveTheme(mode);
+  if (typeof document !== 'undefined') {
+    const root = document.documentElement;
+    root.classList.toggle('light', resolved === 'light');
+    root.style.colorScheme = resolved;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', META_THEME_COLOR[resolved]);
+  }
+  return resolved;
+}
+
+/** Calls back whenever the OS colour scheme changes (used by the "system" mode). */
+export function watchSystemTheme(onChange: () => void): () => void {
+  if (typeof window === 'undefined' || !window.matchMedia) return () => {};
+  const media = window.matchMedia('(prefers-color-scheme: light)');
+  const handler = () => onChange();
+  media.addEventListener('change', handler);
+  return () => media.removeEventListener('change', handler);
+}

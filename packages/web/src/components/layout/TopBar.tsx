@@ -69,7 +69,7 @@ export function TopBar() {
         <button
           type="button"
           onClick={() => setSidebarOpen(true)}
-          className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-white/5 hover:text-ink ${
+          className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-veil hover:text-ink ${
             sidebarPinned ? 'lg:hidden' : ''
           }`}
           aria-label={t('topbar.menu')}
@@ -86,7 +86,7 @@ export function TopBar() {
         <button
           type="button"
           onClick={() => setSettingsOpen(true)}
-          className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-lg px-2 py-1 transition-colors hover:bg-white/[0.03]"
+          className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-lg px-2 py-1 transition-colors hover:bg-veil"
         >
           <div className="flex max-w-full items-center gap-2">
             <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${wsDotColor}`} />
@@ -111,7 +111,7 @@ export function TopBar() {
             <button
               type="button"
               onClick={() => setInspectorOpen(true)}
-              className="relative flex h-10 w-10 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-white/5 hover:text-ink"
+              className="relative flex h-10 w-10 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-veil hover:text-ink"
               aria-label={t('topbar.inspector')}
             >
               <FileDiff className="h-5 w-5" />
@@ -125,7 +125,7 @@ export function TopBar() {
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-white/5 hover:text-ink"
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-veil hover:text-ink"
             aria-label={t('topbar.settings')}
           >
             <Settings className="h-5 w-5" />

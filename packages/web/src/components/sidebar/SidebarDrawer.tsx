@@ -539,7 +539,7 @@ export function SidebarDrawer() {
             className={`inline-flex h-8 items-center gap-1 rounded-md px-2 text-[11px] transition-colors ${
               showArchived
                 ? 'bg-amber-500/15 text-amber-200'
-                : 'text-ink-3 hover:bg-white/5 hover:text-ink-2'
+                : 'text-ink-3 hover:bg-veil hover:text-ink-2'
             }`}
             title={showArchived ? t('sidebar.active') : t('sidebar.archived')}
           >
@@ -555,7 +555,7 @@ export function SidebarDrawer() {
           <button
             type="button"
             onClick={() => void handleRefresh()}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-white/5 hover:text-ink"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-veil hover:text-ink"
             aria-label={t('sidebar.refresh')}
           >
             <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
@@ -580,7 +580,7 @@ export function SidebarDrawer() {
             className={`hidden h-8 w-8 items-center justify-center rounded-md transition-colors lg:flex ${
               sidebarPinned
                 ? 'bg-accent-soft text-accent'
-                : 'text-ink-3 hover:bg-white/5 hover:text-ink'
+                : 'text-ink-3 hover:bg-veil hover:text-ink'
             }`}
             title={sidebarPinned ? t('sidebar.unpin') : t('sidebar.pin')}
             aria-label={sidebarPinned ? t('sidebar.unpin') : t('sidebar.pin')}
@@ -590,7 +590,7 @@ export function SidebarDrawer() {
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className={`flex h-8 w-8 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-white/5 hover:text-ink ${
+            className={`flex h-8 w-8 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-veil hover:text-ink ${
               sidebarPinned ? 'lg:hidden' : ''
             }`}
             aria-label={t('sidebar.close')}
@@ -617,7 +617,7 @@ export function SidebarDrawer() {
                 type="button"
                 onClick={() => setSessionFilter(item.id)}
                 className={`rounded-md px-2 py-1 text-[11px] transition-colors ${
-                  selected ? 'bg-white/[0.07] text-ink' : 'text-ink-3 hover:text-ink-2'
+                  selected ? 'bg-veil-strong text-ink' : 'text-ink-3 hover:text-ink-2'
                 }`}
                 aria-pressed={selected}
               >
@@ -756,7 +756,7 @@ export function SidebarDrawer() {
                         setEditingWorkspaceId(group.id);
                         setEditingWorkspaceName(group.name);
                       }}
-                      className="flex h-7 w-7 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-white/5 hover:text-ink"
+                      className="flex h-7 w-7 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-veil hover:text-ink"
                       title={t('sidebar.renameWorkspace')}
                       aria-label={t('sidebar.renameWorkspaceAria', { name: group.name })}
                     >
@@ -948,7 +948,7 @@ export function SidebarDrawer() {
                                   <button
                                     type="button"
                                     onClick={() => void closeActiveWorker(s.sessionId)}
-                                    className="flex h-7 w-7 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-white/5 hover:text-rose-400"
+                                    className="flex h-7 w-7 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-veil hover:text-rose-400"
                                     title={t('sidebar.closeWorker')}
                                     aria-label={t('sidebar.closeWorkerAria')}
                                   >

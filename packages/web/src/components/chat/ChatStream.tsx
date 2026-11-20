@@ -90,7 +90,7 @@ function ToolCallCard({ block }: { block: Extract<MessageBlock, { type: 'tool_ca
       <button
         type="button"
         onClick={() => setExpanded((e) => !e)}
-        className="flex min-h-[38px] w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-white/[0.03]"
+        className="flex min-h-[38px] w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-veil"
       >
         <div className="flex min-w-0 items-center gap-2">
           {statusBadge}
@@ -208,7 +208,7 @@ function ActivityGroupView({
         {running ? (
           <Loader2 className="h-3 w-3 animate-spin text-sky-400" />
         ) : (
-          <span className="h-1 w-1 rounded-full bg-slate-600" />
+          <span className="h-1 w-1 rounded-full bg-slate-500" />
         )}
         <span>{label}</span>
       </button>
@@ -249,7 +249,7 @@ function UserMessageActions({ text }: { text: string }) {
       <button
         type="button"
         onClick={() => void copyToClipboard(text).then(setCopied)}
-        className="inline-flex min-h-[26px] items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-ink-3 transition-colors hover:bg-white/5 hover:text-ink"
+        className="inline-flex min-h-[26px] items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-ink-3 transition-colors hover:bg-veil hover:text-ink"
         aria-label={t('chat.copySent')}
         title={t('chat.copySent')}
       >
@@ -295,7 +295,7 @@ function ReplyActions({ text, modelId }: { text: string; modelId?: string }) {
         <button
           type="button"
           onClick={() => copyAs('markdown')}
-          className="inline-flex min-h-[28px] items-center gap-1 rounded-l-md px-1.5 py-0.5 text-[11px] text-ink-3 transition-colors hover:bg-white/5 hover:text-ink"
+          className="inline-flex min-h-[28px] items-center gap-1 rounded-l-md px-1.5 py-0.5 text-[11px] text-ink-3 transition-colors hover:bg-veil hover:text-ink"
           aria-label={t('chat.copyReply')}
           title={t('chat.copyReply')}
         >
@@ -305,7 +305,7 @@ function ReplyActions({ text, modelId }: { text: string; modelId?: string }) {
         <button
           type="button"
           onClick={() => setMenuOpen((v) => !v)}
-          className="inline-flex min-h-[28px] items-center justify-center rounded-r-md px-1 py-0.5 text-ink-3 transition-colors hover:bg-white/5 hover:text-ink"
+          className="inline-flex min-h-[28px] items-center justify-center rounded-r-md px-1 py-0.5 text-ink-3 transition-colors hover:bg-veil hover:text-ink"
           aria-label={t('chat.copyReply')}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
@@ -321,7 +321,7 @@ function ReplyActions({ text, modelId }: { text: string; modelId?: string }) {
               type="button"
               role="menuitem"
               onClick={() => copyAs('markdown')}
-              className="flex min-h-[34px] w-full items-center px-3 text-left text-[11px] text-ink-2 hover:bg-white/5 hover:text-ink"
+              className="flex min-h-[34px] w-full items-center px-3 text-left text-[11px] text-ink-2 hover:bg-veil hover:text-ink"
             >
               {t('chat.copyMarkdown')}
             </button>
@@ -329,7 +329,7 @@ function ReplyActions({ text, modelId }: { text: string; modelId?: string }) {
               type="button"
               role="menuitem"
               onClick={() => copyAs('text')}
-              className="flex min-h-[34px] w-full items-center px-3 text-left text-[11px] text-ink-2 hover:bg-white/5 hover:text-ink"
+              className="flex min-h-[34px] w-full items-center px-3 text-left text-[11px] text-ink-2 hover:bg-veil hover:text-ink"
             >
               {t('chat.copyPlainText')}
             </button>
@@ -538,7 +538,7 @@ export function ChatStream() {
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="min-h-[44px] rounded-lg bg-accent px-5 text-xs font-medium text-canvas hover:brightness-110"
+              className="min-h-[44px] rounded-lg bg-accent px-5 text-xs font-medium text-on-accent hover:brightness-110"
             >
               {t('app.emptyAction')}
             </button>
@@ -567,7 +567,7 @@ export function ChatStream() {
           if (msg.role === 'user') {
             return (
               <div key={msg.id} className="flex justify-end">
-                <div className="max-w-[88%] space-y-2 rounded-xl bg-white/[0.055] px-3.5 py-2.5 text-[15px] leading-relaxed text-ink sm:max-w-[75%]">
+                <div className="max-w-[88%] space-y-2 rounded-xl bg-bubble px-3.5 py-2.5 text-[15px] leading-relaxed text-ink sm:max-w-[75%]">
                   {msg.files && msg.files.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {msg.files.map((f) => (

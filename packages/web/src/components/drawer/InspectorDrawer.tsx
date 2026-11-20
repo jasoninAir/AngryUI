@@ -63,7 +63,7 @@ function ArtifactTree({
                     [entry.relativePath]: !isClosed,
                   }))
                 }
-                className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-medium text-ink hover:bg-white/5/70"
+                className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-medium text-ink hover:bg-veil"
               >
                 {isClosed ? (
                   <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-3" />
@@ -89,7 +89,7 @@ function ArtifactTree({
             key={entry.relativePath}
             type="button"
             onClick={() => onSelect(entry)}
-            className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-ink hover:bg-white/5/70"
+            className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-ink hover:bg-veil"
           >
             <div className="flex min-w-0 items-center gap-2">
               {isImage ? (
@@ -141,7 +141,7 @@ function ProjectDirTree({
               <button
                 type="button"
                 onClick={() => onToggleDir(entry.relativePath)}
-                className="flex min-h-[38px] w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-xs font-medium text-ink hover:bg-white/5/70"
+                className="flex min-h-[38px] w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-xs font-medium text-ink hover:bg-veil"
               >
                 {isLoading ? (
                   <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-accent" />
@@ -180,7 +180,7 @@ function ProjectDirTree({
             key={entry.relativePath}
             type="button"
             onClick={() => onSelectFile(entry)}
-            className="flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-ink hover:bg-white/5/70"
+            className="flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-ink hover:bg-veil"
           >
             <div className="flex min-w-0 items-center gap-2">
               {isMd ? (
@@ -397,7 +397,7 @@ export function InspectorDrawer() {
               onClick={() => setInspectorOpen(true, 'changes')}
               className={`min-h-[36px] rounded-lg px-2.5 text-xs font-semibold transition-colors ${
                 inspectorTab === 'changes'
-                  ? 'bg-accent text-canvas'
+                  ? 'bg-accent text-on-accent'
                   : 'text-ink-2 hover:text-ink'
               }`}
             >
@@ -408,7 +408,7 @@ export function InspectorDrawer() {
               onClick={() => setInspectorOpen(true, 'artifacts')}
               className={`min-h-[36px] rounded-lg px-2.5 text-xs font-semibold transition-colors ${
                 inspectorTab === 'artifacts'
-                  ? 'bg-accent text-canvas'
+                  ? 'bg-accent text-on-accent'
                   : 'text-ink-2 hover:text-ink'
               }`}
             >
@@ -419,7 +419,7 @@ export function InspectorDrawer() {
               onClick={() => setInspectorOpen(true, 'files')}
               className={`min-h-[36px] rounded-lg px-2.5 text-xs font-semibold transition-colors ${
                 inspectorTab === 'files'
-                  ? 'bg-accent text-canvas'
+                  ? 'bg-accent text-on-accent'
                   : 'text-ink-2 hover:text-ink'
               }`}
             >
@@ -431,7 +431,7 @@ export function InspectorDrawer() {
             <button
               type="button"
               onClick={handleRefresh}
-              className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-2 hover:bg-white/5 hover:text-ink"
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-2 hover:bg-veil hover:text-ink"
               aria-label={t('inspector.refresh')}
             >
               <RefreshCw className="h-4 w-4" />
@@ -439,7 +439,7 @@ export function InspectorDrawer() {
             <button
               type="button"
               onClick={() => setInspectorOpen(false)}
-              className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-2 hover:bg-white/5 hover:text-ink"
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-2 hover:bg-veil hover:text-ink"
               aria-label={t('inspector.close')}
             >
               <X className="h-5 w-5" />
@@ -467,7 +467,7 @@ export function InspectorDrawer() {
                     setSelectedFile(null);
                     setFileDiff(null);
                   }}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs text-ink hover:bg-white/5"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs text-ink hover:bg-veil"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   {t('inspector.backToList')}
@@ -558,7 +558,7 @@ export function InspectorDrawer() {
                       setSelectedProjectFile(null);
                       setTreeError(null);
                     }}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs text-ink hover:bg-white/5"
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs text-ink hover:bg-veil"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
                     {t('inspector.backToTree')}
@@ -598,8 +598,8 @@ export function InspectorDrawer() {
                         }}
                         className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
                           treeRootIndex === root.index
-                            ? 'bg-accent text-canvas'
-                            : 'border border-line bg-surface text-ink-2 hover:bg-white/5'
+                            ? 'bg-accent text-on-accent'
+                            : 'border border-line bg-surface text-ink-2 hover:bg-veil'
                         }`}
                       >
                         {root.index === 0 ? t('inspector.mainDir', { label: root.label }) : t('inspector.extraDir', { label: root.label })}
@@ -647,7 +647,7 @@ export function InspectorDrawer() {
                 <button
                   type="button"
                   onClick={() => setSelectedArtifact(null)}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs text-ink hover:bg-white/5"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs text-ink hover:bg-veil"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   {t('inspector.backToDir')}

@@ -18,6 +18,13 @@ import {
 } from '../i18n/core';
 import { api } from '../services/api';
 import { wsClient, type WsConnectionStatus } from '../services/wsClient';
+import {
+  applyTheme,
+  readStoredTheme,
+  watchSystemTheme,
+  writeStoredTheme,
+  type ThemeMode,
+} from '../theme';
 
 const ACTIVE_SESSION_STORAGE_KEY = 'agy_acp_active_session';
 const SIDEBAR_PINNED_STORAGE_KEY = 'agy_acp_sidebar_pinned';
@@ -25,6 +32,9 @@ const LOCALE_STORAGE_KEY = 'agy_acp_locale';
 
 const initialLocale = getCurrentLocale();
 setCurrentLocale(initialLocale);
+
+const initialTheme = readStoredTheme();
+applyTheme(initialTheme);
 
 function writeStoredLocale(locale: Locale): void {
   try {
@@ -96,6 +106,7 @@ interface AppState {
   quotaLoading: boolean;
   globalError: string | null;
   locale: Locale;
+  theme: ThemeMode;
 
   init: () => Promise<void>;
   setSidebarOpen: (open: boolean) => void;
@@ -104,6 +115,7 @@ interface AppState {
   setInspectorOpen: (open: boolean, tab?: 'changes' | 'artifacts' | 'files') => void;
   setSettingsOpen: (open: boolean) => void;
   setLocale: (locale: Locale) => void;
+  setTheme: (theme: ThemeMode) => void;
   clearError: () => void;
 
   refreshHealth: () => Promise<void>;
@@ -173,6 +185,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   quotaLoading: false,
   globalError: null,
   locale: initialLocale,
+  theme: initialTheme,
 
   async init() {
     if (get().initialized) return;
@@ -224,6 +237,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     setCurrentLocale(locale);
     writeStoredLocale(locale);
     set({ locale });
+  },
+  setTheme: (theme) => {
+    writeStoredTheme(theme);
+    applyTheme(theme);
+    set({ theme });
   },
   clearError: () => set({ globalError: null }),
 
@@ -683,3 +701,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 }));
+
+// Follow the OS colour scheme while the user picked "system".
+watchSystemTheme(() => {
+  if (useAppStore.getState().theme === 'system') applyTheme('system');
+});

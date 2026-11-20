@@ -1,7 +1,23 @@
 <!doctype html>
-<html lang="zh-CN" class="dark">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // Apply the saved theme before first paint to avoid a flash of the wrong colours.
+      (function () {
+        try {
+          var mode = localStorage.getItem('agy_acp_theme') || 'system';
+          var light =
+            mode === 'light' ||
+            (mode !== 'dark' &&
+              window.matchMedia('(prefers-color-scheme: light)').matches);
+          document.documentElement.classList.toggle('light', light);
+          document.documentElement.style.colorScheme = light ? 'light' : 'dark';
+        } catch (e) {
+          /* ignore */
+        }
+      })();
+    </script>
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"

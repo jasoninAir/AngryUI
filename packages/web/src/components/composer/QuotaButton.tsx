@@ -40,7 +40,7 @@ function countdownLabel(t: Translate, resetAt: string | null | undefined): strin
 }
 
 function barColor(percent: number | null): string {
-  if (percent === null) return 'bg-white/10';
+  if (percent === null) return 'bg-track';
   if (percent <= 5) return 'bg-rose-500';
   if (percent <= 20) return 'bg-amber-500';
   if (percent <= 50) return 'bg-accent';
@@ -135,7 +135,7 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
               <button
                 type="button"
                 onClick={() => void refreshQuota(true)}
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-white/5 hover:text-ink disabled:opacity-40"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink disabled:opacity-40"
                 aria-label={t('quota.refresh')}
                 title={t('quota.refresh')}
                 disabled={quotaLoading}
@@ -149,7 +149,7 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-white/5 hover:text-ink"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink"
                 aria-label={t('quota.close')}
               >
                 <X className="h-3.5 w-3.5" />
@@ -211,7 +211,7 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
                                 {value === null ? '--' : `${value}%`}
                               </span>
                             </div>
-                            <div className="h-1 w-full overflow-hidden rounded-full bg-white/10">
+                            <div className="h-1 w-full overflow-hidden rounded-full bg-track">
                               <div
                                 className={`h-full transition-all ${barColor(value)}`}
                                 style={{ width: `${value ?? 0}%` }}
@@ -239,7 +239,7 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         className={`inline-flex min-h-[28px] items-center gap-1.5 rounded-md px-2 py-1 text-[11px] transition-colors ${
-          open ? 'bg-white/[0.07] text-ink' : 'text-ink-2 hover:bg-white/[0.04] hover:text-ink'
+          open ? 'bg-veil-strong text-ink' : 'text-ink-2 hover:bg-veil hover:text-ink'
         }`}
         aria-label={t('quota.panel')}
         aria-expanded={open}
