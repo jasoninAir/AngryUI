@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.svg" width="112" height="112" alt="AngryUI logo" />
+  <img src="assets/logo.png" width="112" height="112" alt="AngryUI logo" />
 </p>
 
 <p align="center">
@@ -25,6 +25,8 @@ AngryUI 直接讲 **ACP 协议**（JSON-RPC 2.0 over stdio），不是去猜 CLI
 一个进程同时提供 REST API、WebSocket（`/ws`）与移动端优先的 React PWA（默认 `0.0.0.0:8787`）。网络层完全解耦：Tailscale、Caddy Basic Auth、Cloudflare Tunnel、FRP 想怎么接就怎么接，手机侧不需要代理。
 
 > 本项目接替早期的 AngryUI（基于 Claude Code UI 的那套实现）。旧实现没有走 ACP 协议，只能靠解析文本猜状态，能力与准确度都很有限，因此被废弃。
+>
+> 仓库内的包名仍沿用 `agy_acp`（`@agy-acp/shared` / `@agy-acp/server` / `@agy-acp/web`），产品名是 AngryUI。
 
 ## 特性
 
