@@ -33,8 +33,8 @@ const STATUS_BADGE: Record<DiffFileSummary['status'], { label: string; cls: stri
   added: { label: 'A', cls: 'bg-emerald-500/20 text-emerald-300' },
   untracked: { label: 'U', cls: 'bg-emerald-500/20 text-emerald-300' },
   deleted: { label: 'D', cls: 'bg-rose-500/20 text-rose-300' },
-  renamed: { label: 'R', cls: 'bg-sky-500/20 text-sky-300' },
-  copied: { label: 'C', cls: 'bg-sky-500/20 text-sky-300' },
+  renamed: { label: 'R', cls: 'bg-sky-500/20 text-accent' },
+  copied: { label: 'C', cls: 'bg-sky-500/20 text-accent' },
 };
 
 function ArtifactTree({
@@ -61,18 +61,18 @@ function ArtifactTree({
                     [entry.relativePath]: !isClosed,
                   }))
                 }
-                className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-medium text-slate-200 hover:bg-slate-800/70"
+                className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-medium text-ink hover:bg-white/5/70"
               >
                 {isClosed ? (
-                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-3" />
                 ) : (
-                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-3" />
                 )}
                 <Folder className="h-4 w-4 shrink-0 text-amber-400/80" />
                 <span className="truncate">{entry.name}</span>
               </button>
               {!isClosed && entry.children && entry.children.length > 0 && (
-                <div className="ml-4 border-l border-slate-800 pl-2">
+                <div className="ml-4 border-l border-line pl-2">
                   <ArtifactTree entries={entry.children} onSelect={onSelect} />
                 </div>
               )}
@@ -87,20 +87,20 @@ function ArtifactTree({
             key={entry.relativePath}
             type="button"
             onClick={() => onSelect(entry)}
-            className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-slate-200 hover:bg-slate-800/70"
+            className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-ink hover:bg-white/5/70"
           >
             <div className="flex min-w-0 items-center gap-2">
               {isImage ? (
-                <ImageIcon className="h-4 w-4 shrink-0 text-sky-400" />
+                <ImageIcon className="h-4 w-4 shrink-0 text-accent" />
               ) : isMd ? (
                 <FileText className="h-4 w-4 shrink-0 text-emerald-400" />
               ) : (
-                <FileCode2 className="h-4 w-4 shrink-0 text-slate-400" />
+                <FileCode2 className="h-4 w-4 shrink-0 text-ink-2" />
               )}
               <span className="truncate font-mono">{entry.name}</span>
             </div>
             {entry.size !== undefined && (
-              <span className="shrink-0 text-[10px] text-slate-500">
+              <span className="shrink-0 text-[10px] text-ink-3">
                 {entry.size < 1024 ? `${entry.size}B` : `${Math.round(entry.size / 1024)}KB`}
               </span>
             )}
@@ -138,23 +138,23 @@ function ProjectDirTree({
               <button
                 type="button"
                 onClick={() => onToggleDir(entry.relativePath)}
-                className="flex min-h-[38px] w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-xs font-medium text-slate-200 hover:bg-slate-800/70"
+                className="flex min-h-[38px] w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-xs font-medium text-ink hover:bg-white/5/70"
               >
                 {isLoading ? (
-                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-sky-400" />
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-accent" />
                 ) : isOpen ? (
-                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-3" />
                 ) : (
-                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-3" />
                 )}
                 <Folder className="h-4 w-4 shrink-0 text-amber-400/80" />
                 <span className="truncate font-mono">{entry.name}</span>
               </button>
               {isOpen && (
-                <div className="ml-4 border-l border-slate-800 pl-2">
+                <div className="ml-4 border-l border-line pl-2">
                   {entriesByDir[entry.relativePath] &&
                   entriesByDir[entry.relativePath]!.length === 0 ? (
-                    <div className="px-2 py-1 text-[11px] text-slate-500">空目录</div>
+                    <div className="px-2 py-1 text-[11px] text-ink-3">空目录</div>
                   ) : (
                     <ProjectDirTree
                       entriesByDir={entriesByDir}
@@ -177,18 +177,18 @@ function ProjectDirTree({
             key={entry.relativePath}
             type="button"
             onClick={() => onSelectFile(entry)}
-            className="flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-200 hover:bg-slate-800/70"
+            className="flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-ink hover:bg-white/5/70"
           >
             <div className="flex min-w-0 items-center gap-2">
               {isMd ? (
                 <FileText className="h-4 w-4 shrink-0 text-emerald-400" />
               ) : (
-                <FileCode2 className="h-4 w-4 shrink-0 text-slate-400" />
+                <FileCode2 className="h-4 w-4 shrink-0 text-ink-2" />
               )}
               <span className="truncate font-mono">{entry.name}</span>
             </div>
             {entry.size !== undefined && (
-              <span className="shrink-0 text-[10px] text-slate-500">
+              <span className="shrink-0 text-[10px] text-ink-3">
                 {entry.size < 1024 ? `${entry.size}B` : `${Math.round(entry.size / 1024)}KB`}
               </span>
             )}
@@ -384,17 +384,17 @@ export function InspectorDrawer() {
         className="fixed inset-0 bg-black/60 backdrop-blur-xs"
         onClick={() => setInspectorOpen(false)}
       />
-      <section className="safe-top safe-bottom relative z-10 flex h-full w-full max-w-2xl flex-col border-l border-slate-800 bg-slate-950 shadow-2xl">
+      <section className="safe-top safe-bottom relative z-10 flex h-full w-full max-w-2xl flex-col border-l border-line bg-canvas shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 px-3 py-2">
-          <div className="flex items-center gap-1 rounded-xl bg-slate-900 p-1">
+        <div className="flex items-center justify-between border-b border-line px-3 py-2">
+          <div className="flex items-center gap-1 rounded-xl bg-surface p-1">
             <button
               type="button"
               onClick={() => setInspectorOpen(true, 'changes')}
               className={`min-h-[36px] rounded-lg px-2.5 text-xs font-semibold transition-colors ${
                 inspectorTab === 'changes'
-                  ? 'bg-sky-500 text-slate-950'
-                  : 'text-slate-300 hover:text-white'
+                  ? 'bg-accent text-canvas'
+                  : 'text-ink-2 hover:text-ink'
               }`}
             >
               Changes {diffSummary?.isGitRepo ? `(${diffSummary.files.length})` : ''}
@@ -404,8 +404,8 @@ export function InspectorDrawer() {
               onClick={() => setInspectorOpen(true, 'artifacts')}
               className={`min-h-[36px] rounded-lg px-2.5 text-xs font-semibold transition-colors ${
                 inspectorTab === 'artifacts'
-                  ? 'bg-sky-500 text-slate-950'
-                  : 'text-slate-300 hover:text-white'
+                  ? 'bg-accent text-canvas'
+                  : 'text-ink-2 hover:text-ink'
               }`}
             >
               Artifacts
@@ -415,8 +415,8 @@ export function InspectorDrawer() {
               onClick={() => setInspectorOpen(true, 'files')}
               className={`min-h-[36px] rounded-lg px-2.5 text-xs font-semibold transition-colors ${
                 inspectorTab === 'files'
-                  ? 'bg-sky-500 text-slate-950'
-                  : 'text-slate-300 hover:text-white'
+                  ? 'bg-accent text-canvas'
+                  : 'text-ink-2 hover:text-ink'
               }`}
             >
               目录树
@@ -427,7 +427,7 @@ export function InspectorDrawer() {
             <button
               type="button"
               onClick={handleRefresh}
-              className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white"
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-2 hover:bg-white/5 hover:text-ink"
               aria-label="刷新"
             >
               <RefreshCw className="h-4 w-4" />
@@ -435,7 +435,7 @@ export function InspectorDrawer() {
             <button
               type="button"
               onClick={() => setInspectorOpen(false)}
-              className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white"
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-2 hover:bg-white/5 hover:text-ink"
               aria-label="关闭检查抽屉"
             >
               <X className="h-5 w-5" />
@@ -447,12 +447,12 @@ export function InspectorDrawer() {
         <div className="flex-1 overflow-y-auto p-3">
           {inspectorTab === 'changes' ? (
             !diffSummary ? (
-              <div className="flex items-center justify-center py-12 text-xs text-slate-400">
+              <div className="flex items-center justify-center py-12 text-xs text-ink-2">
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 正在检测 Git 变更...
               </div>
             ) : !diffSummary.isGitRepo ? (
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 text-center text-xs text-slate-400">
+              <div className="rounded-xl border border-line bg-surface/50 p-6 text-center text-xs text-ink-2">
                 当前工作区不是 Git 仓库，无代码 Diff 可展示。
               </div>
             ) : selectedFile ? (
@@ -463,16 +463,16 @@ export function InspectorDrawer() {
                     setSelectedFile(null);
                     setFileDiff(null);
                   }}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-3 text-xs text-slate-200 hover:bg-slate-800"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs text-ink hover:bg-white/5"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   返回文件列表
                 </button>
-                <div className="truncate font-mono text-xs font-medium text-sky-300">
+                <div className="truncate font-mono text-xs font-medium text-accent">
                   {selectedFile}
                 </div>
                 {diffLoading ? (
-                  <div className="flex items-center gap-2 py-8 text-xs text-slate-400">
+                  <div className="flex items-center gap-2 py-8 text-xs text-ink-2">
                     <Loader2 className="h-4 w-4 animate-spin" />
                     加载 Diff 中...
                   </div>
@@ -493,15 +493,15 @@ export function InspectorDrawer() {
               </div>
             ) : (
               <div className="space-y-3">
-                <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/60 px-3 py-2 text-xs text-slate-300">
-                  <GitBranch className="h-4 w-4 text-sky-400" />
+                <div className="flex items-center gap-2 rounded-xl border border-line bg-surface/60 px-3 py-2 text-xs text-ink-2">
+                  <GitBranch className="h-4 w-4 text-accent" />
                   <span className="font-mono">{diffSummary.branch || 'HEAD'}</span>
-                  <span className="text-slate-500">·</span>
+                  <span className="text-ink-3">·</span>
                   <span>{diffSummary.files.length} 个变更文件</span>
                 </div>
 
                 {diffSummary.files.length === 0 ? (
-                  <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-6 text-center text-xs text-slate-500">
+                  <div className="rounded-xl border border-line bg-surface/40 p-6 text-center text-xs text-ink-3">
                     工作区干净，暂无未提交变更。
                   </div>
                 ) : (
@@ -513,7 +513,7 @@ export function InspectorDrawer() {
                           key={f.path}
                           type="button"
                           onClick={() => void openFileDiff(f.path)}
-                          className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border border-slate-800/80 bg-slate-900/50 px-3 py-2 text-left text-xs hover:border-sky-500/40 hover:bg-slate-900"
+                          className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border border-line bg-surface/50 px-3 py-2 text-left text-xs hover:border-accent/40 hover:bg-surface"
                         >
                           <div className="flex min-w-0 items-center gap-2">
                             <span
@@ -521,11 +521,11 @@ export function InspectorDrawer() {
                             >
                               {badge.label}
                             </span>
-                            <span className="truncate font-mono text-slate-200">{f.path}</span>
+                            <span className="truncate font-mono text-ink">{f.path}</span>
                           </div>
                           <div className="flex shrink-0 items-center gap-1.5 font-mono text-[11px]">
                             {f.isBinary ? (
-                              <span className="text-slate-500">binary</span>
+                              <span className="text-ink-3">binary</span>
                             ) : (
                               <>
                                 {f.additions > 0 && (
@@ -554,26 +554,26 @@ export function InspectorDrawer() {
                       setSelectedProjectFile(null);
                       setTreeError(null);
                     }}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-3 text-xs text-slate-200 hover:bg-slate-800"
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs text-ink hover:bg-white/5"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
                     返回目录树
                   </button>
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-[11px] text-ink-3">
                     {selectedProjectFile.size < 1024
                       ? `${selectedProjectFile.size} B`
                       : `${Math.round(selectedProjectFile.size / 1024)} KB`}
                   </span>
                 </div>
-                <div className="truncate font-mono text-xs font-medium text-sky-300">
+                <div className="truncate font-mono text-xs font-medium text-accent">
                   {selectedProjectFile.relativePath}
                 </div>
                 {/\.(md|mdx|markdown)$/i.test(selectedProjectFile.relativePath) ? (
-                  <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3">
+                  <div className="rounded-xl border border-line bg-surface/50 p-3">
                     <MarkdownRenderer content={selectedProjectFile.content} />
                   </div>
                 ) : (
-                  <pre className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950 p-3 font-mono text-xs text-slate-200">
+                  <pre className="overflow-x-auto rounded-xl border border-line bg-canvas p-3 font-mono text-xs text-ink">
                     {selectedProjectFile.content}
                   </pre>
                 )}
@@ -594,8 +594,8 @@ export function InspectorDrawer() {
                         }}
                         className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
                           treeRootIndex === root.index
-                            ? 'bg-sky-500 text-slate-950'
-                            : 'border border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800'
+                            ? 'bg-accent text-canvas'
+                            : 'border border-line bg-surface text-ink-2 hover:bg-white/5'
                         }`}
                       >
                         {root.index === 0 ? `主目录: ${root.label}` : `附加: ${root.label}`}
@@ -605,7 +605,7 @@ export function InspectorDrawer() {
                 )}
 
                 {treeRoots[treeRootIndex] && (
-                  <div className="truncate rounded-xl border border-slate-800/80 bg-slate-900/50 px-3 py-1.5 font-mono text-[11px] text-slate-400">
+                  <div className="truncate rounded-xl border border-line bg-surface/50 px-3 py-1.5 font-mono text-[11px] text-ink-2">
                     {treeRoots[treeRootIndex]!.path}
                   </div>
                 )}
@@ -617,12 +617,12 @@ export function InspectorDrawer() {
                 )}
 
                 {treeLoading && !treeEntriesByDir[''] ? (
-                  <div className="flex items-center justify-center py-12 text-xs text-slate-400">
+                  <div className="flex items-center justify-center py-12 text-xs text-ink-2">
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     加载项目目录树中...
                   </div>
                 ) : (treeEntriesByDir[''] ?? []).length === 0 ? (
-                  <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-6 text-center text-xs text-slate-500">
+                  <div className="rounded-xl border border-line bg-surface/40 p-6 text-center text-xs text-ink-3">
                     当前目录为空。
                   </div>
                 ) : (
@@ -643,7 +643,7 @@ export function InspectorDrawer() {
                 <button
                   type="button"
                   onClick={() => setSelectedArtifact(null)}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-3 text-xs text-slate-200 hover:bg-slate-800"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs text-ink hover:bg-white/5"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   返回目录
@@ -654,17 +654,17 @@ export function InspectorDrawer() {
                       <button
                         type="button"
                         onClick={() => setImageZoom((z) => Math.max(0.5, z - 0.25))}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-slate-200"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink"
                       >
                         <ZoomOut className="h-4 w-4" />
                       </button>
-                      <span className="w-12 text-center font-mono text-xs text-slate-400">
+                      <span className="w-12 text-center font-mono text-xs text-ink-2">
                         {Math.round(imageZoom * 100)}%
                       </span>
                       <button
                         type="button"
                         onClick={() => setImageZoom((z) => Math.min(3, z + 0.25))}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-slate-200"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink"
                       >
                         <ZoomIn className="h-4 w-4" />
                       </button>
@@ -672,16 +672,16 @@ export function InspectorDrawer() {
                   )}
               </div>
 
-              <div className="truncate font-mono text-xs font-medium text-sky-300">
+              <div className="truncate font-mono text-xs font-medium text-accent">
                 {selectedArtifact.relativePath}
               </div>
 
               {selectedArtifact.mimeType === 'text/markdown' ? (
-                <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3">
+                <div className="rounded-xl border border-line bg-surface/50 p-3">
                   <MarkdownRenderer content={selectedArtifact.content} />
                 </div>
               ) : selectedArtifact.mimeType.startsWith('image/') ? (
-                <div className="overflow-auto rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-center">
+                <div className="overflow-auto rounded-xl border border-line bg-surface/60 p-3 text-center">
                   {selectedArtifact.encoding === 'base64' ? (
                     <img
                       src={`data:${selectedArtifact.mimeType};base64,${selectedArtifact.content}`}
@@ -699,17 +699,17 @@ export function InspectorDrawer() {
                   )}
                 </div>
               ) : selectedArtifact.encoding === 'utf-8' ? (
-                <pre className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950 p-3 font-mono text-xs text-slate-200">
+                <pre className="overflow-x-auto rounded-xl border border-line bg-canvas p-3 font-mono text-xs text-ink">
                   {selectedArtifact.content}
                 </pre>
               ) : (
-                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-xs text-slate-400">
+                <div className="rounded-xl border border-line bg-surface/60 p-4 text-xs text-ink-2">
                   二进制产物 ({selectedArtifact.mimeType}, {selectedArtifact.size} bytes)
                 </div>
               )}
             </div>
           ) : artifactsLoading ? (
-            <div className="flex items-center justify-center py-12 text-xs text-slate-400">
+            <div className="flex items-center justify-center py-12 text-xs text-ink-2">
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               读取 Artifacts 中...
             </div>
@@ -718,7 +718,7 @@ export function InspectorDrawer() {
               {artifactError}
             </div>
           ) : !artifactsExists || artifactEntries.length === 0 ? (
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-6 text-center text-xs text-slate-500">
+            <div className="rounded-xl border border-line bg-surface/40 p-6 text-center text-xs text-ink-3">
               当前会话目录（brain/{activeSessionId.slice(0, 8)}...）暂无产物文件。
             </div>
           ) : (

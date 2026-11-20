@@ -1,0 +1,72 @@
+import type { MessageBlock } from '@agy-acp/shared';
+
+export type ActivityBlock = Extract<MessageBlock, { type: 'thought' | 'tool_call' }>;
+
+export interface ActivityGroupItem {
+  kind: 'activity';
+  blocks: ActivityBlock[];
+}
+
+export interface TextItem {
+  kind: 'text';
+  block: Extract<MessageBlock, { type: 'text' }>;
+}
+
+export interface UnknownItem {
+  kind: 'unknown';
+  block: Extract<MessageBlock, { type: 'unknown_event' }>;
+}
+
+export type RenderItem = ActivityGroupItem | TextItem | UnknownItem;
+
+/**
+ * Groups consecutive thinking / tool-call blocks into a single activity group so
+ * a turn renders as one collapsible row instead of a stack of pills.
+ */
+export function groupMessageBlocks(blocks: MessageBlock[]): RenderItem[] {
+  const items: RenderItem[] = [];
+  let current: ActivityBlock[] = [];
+
+  const flush = () => {
+    if (current.length > 0) {
+      items.push({ kind: 'activity', blocks: current });
+      current = [];
+    }
+  };
+
+  for (const block of blocks) {
+    if (block.type === 'thought' || block.type === 'tool_call') {
+      current.push(block);
+      continue;
+    }
+    flush();
+    if (block.type === 'text') {
+      items.push({ kind: 'text', block });
+    } else {
+      items.push({ kind: 'unknown', block });
+    }
+  }
+  flush();
+  return items;
+}
+
+/** True while any tool call in the group is still running. */
+export function isActivityRunning(blocks: ActivityBlock[]): boolean {
+  return blocks.some(
+    (block) =>
+      block.type === 'tool_call' &&
+      (block.status === 'pending' ||
+        block.status === 'in_progress' ||
+        block.status === 'running'),
+  );
+}
+
+/** Short label for the collapsed activity row, e.g. `思考 · 3 个工具调用`. */
+export function describeActivity(blocks: ActivityBlock[]): string {
+  const thoughts = blocks.filter((block) => block.type === 'thought').length;
+  const tools = blocks.length - thoughts;
+  const parts: string[] = [];
+  if (thoughts > 0) parts.push('思考');
+  if (tools > 0) parts.push(`${tools} 个工具调用`);
+  return parts.join(' · ') || '过程';
+}

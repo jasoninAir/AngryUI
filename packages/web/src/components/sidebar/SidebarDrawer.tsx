@@ -19,6 +19,7 @@ import {
   Power,
   RefreshCw,
   ShieldAlert,
+  Star,
   Trash2,
   X,
 } from 'lucide-react';
@@ -404,132 +405,16 @@ function AddWorkspaceModal({
   );
 }
 
-function AdditionalDirsModal({
-  sessionId,
-  initialDirs,
-  homeDir,
-  onSave,
-  onClose,
-}: {
-  sessionId: string;
-  initialDirs: string[];
-  homeDir: string;
-  onSave: (dirs: string[]) => Promise<void>;
-  onClose: () => void;
-}) {
-  const [dirs, setDirs] = useState<string[]>(initialDirs);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleSave = async () => {
-    setSaving(true);
-    setError(null);
-    try {
-      await onSave(dirs);
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '更新附加目录失败');
-      setSaving(false);
-    }
-  };
-
-  return (
-    <>
-      <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-xs sm:items-center">
-        <div className="safe-bottom flex max-h-[80dvh] w-full max-w-md flex-col rounded-t-2xl border border-slate-800 bg-slate-900 p-4 shadow-2xl sm:rounded-2xl">
-          <div className="flex items-center justify-between pb-3">
-            <div>
-              <h3 className="text-sm font-semibold text-white">会话附加工作目录</h3>
-              <p className="text-[11px] text-slate-400">
-                扩展当前会话的 @ 文件检索与访问作用域（{sessionId.slice(0, 8)}）
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex h-10 w-10 items-center justify-center rounded-full text-slate-400 hover:bg-slate-800"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-
-          <div className="flex-1 space-y-2 overflow-y-auto py-2">
-            {dirs.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-700 p-4 text-center text-xs text-slate-400">
-                暂未配置附加目录
-              </div>
-            ) : (
-              dirs.map((d) => (
-                <div
-                  key={d}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-200"
-                >
-                  <span className="truncate font-mono">{d}</span>
-                  <button
-                    type="button"
-                    onClick={() => setDirs((prev) => prev.filter((x) => x !== d))}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-rose-400"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-
-          {error && <div className="pt-2 text-xs text-rose-400">{error}</div>}
-
-          <div className="flex items-center justify-between gap-2 pt-3">
-            <button
-              type="button"
-              onClick={() => setPickerOpen(true)}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 text-xs text-slate-200 hover:bg-slate-700"
-            >
-              <FolderPlus className="h-4 w-4" />
-              追加目录
-            </button>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="min-h-[44px] rounded-xl px-3 text-xs text-slate-300 hover:bg-slate-800"
-              >
-                取消
-              </button>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => void handleSave()}
-                className="min-h-[44px] rounded-xl bg-sky-500 px-4 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-50"
-              >
-                {saving ? '保存中...' : '保存并应用'}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {pickerOpen && (
-        <DirBrowserModal
-          title="选择附加目录"
-          initialPath={homeDir}
-          onPick={(p) => setDirs((prev) => (prev.includes(p) ? prev : [...prev, p]))}
-          onClose={() => setPickerOpen(false)}
-        />
-      )}
-    </>
-  );
-}
-
 export function SidebarDrawer() {
   const sidebarOpen = useAppStore((s) => s.sidebarOpen);
   const sidebarPinned = useAppStore((s) => s.sidebarPinned);
   const showArchived = useAppStore((s) => s.showArchived);
+  const sessionFilter = useAppStore((s) => s.sessionFilter);
   const unreadCompletedIds = useAppStore((s) => s.unreadCompletedIds);
   const setSidebarOpen = useAppStore((s) => s.setSidebarOpen);
   const setSidebarPinned = useAppStore((s) => s.setSidebarPinned);
   const setShowArchived = useAppStore((s) => s.setShowArchived);
+  const setSessionFilter = useAppStore((s) => s.setSessionFilter);
   const workspaces = useAppStore((s) => s.workspaces);
   const homeDir = useAppStore((s) => s.homeDir);
   const sessionGroups = useAppStore((s) => s.sessionGroups);
@@ -545,9 +430,9 @@ export function SidebarDrawer() {
   const selectSession = useAppStore((s) => s.selectSession);
   const renameSession = useAppStore((s) => s.renameSession);
   const archiveSession = useAppStore((s) => s.archiveSession);
+  const toggleSessionStar = useAppStore((s) => s.toggleSessionStar);
   const closeActiveWorker = useAppStore((s) => s.closeActiveWorker);
   const bindSessionWorkspace = useAppStore((s) => s.bindSessionWorkspace);
-  const updateAdditionalDirs = useAppStore((s) => s.updateAdditionalDirs);
 
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [addWsOpen, setAddWsOpen] = useState(false);
@@ -556,10 +441,6 @@ export function SidebarDrawer() {
   const [editingWorkspaceName, setEditingWorkspaceName] = useState('');
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const [editingSessionTitle, setEditingSessionTitle] = useState('');
-  const [dirsModalSession, setDirsModalSession] = useState<{
-    sessionId: string;
-    dirs: string[];
-  } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const totalArchivedCount = sessionGroups.reduce(
@@ -569,9 +450,18 @@ export function SidebarDrawer() {
 
   const visibleGroups = sessionGroups
     .map((group) => {
-      const filteredSessions = group.sessions.filter((s) =>
-        showArchived ? Boolean(s.archived) : !s.archived,
-      );
+      const filteredSessions = group.sessions.filter((s) => {
+        if (showArchived ? !s.archived : s.archived) return false;
+        if (sessionFilter === 'starred') return Boolean(s.starred);
+        if (sessionFilter === 'active') {
+          return (
+            s.status === 'running' ||
+            s.status === 'awaiting_permission' ||
+            s.pendingPermissionCount > 0
+          );
+        }
+        return true;
+      });
       return {
         ...group,
         sessions: filteredSessions,
@@ -583,6 +473,9 @@ export function SidebarDrawer() {
         return group.sessions.length > 0;
       }
       if (group.isUnassigned) {
+        return group.sessions.length > 0;
+      }
+      if (sessionFilter !== 'all') {
         return group.sessions.length > 0;
       }
       return true;
@@ -626,18 +519,18 @@ export function SidebarDrawer() {
   const sidebarBody = (
     <>
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-slate-800 px-3 py-2.5">
+      <div className="flex items-center justify-between border-b border-line px-3.5 py-3">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-sm font-semibold text-white">工作区与会话</span>
+          <span className="truncate text-[13px] font-medium tracking-tight text-ink">工作区与会话</span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={() => setShowArchived(!showArchived)}
-            className={`inline-flex h-9 items-center gap-1 rounded-xl px-2 text-[11px] font-medium transition-colors ${
+            className={`inline-flex h-8 items-center gap-1 rounded-md px-2 text-[11px] transition-colors ${
               showArchived
-                ? 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-500/40'
-                : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                ? 'bg-amber-500/15 text-amber-200'
+                : 'text-ink-3 hover:bg-white/5 hover:text-ink-2'
             }`}
             title={showArchived ? '返回活跃会话' : '查看已归档会话'}
           >
@@ -647,7 +540,7 @@ export function SidebarDrawer() {
           <button
             type="button"
             onClick={() => void handleRefresh()}
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-white/5 hover:text-ink"
             aria-label="刷新会话列表"
           >
             <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
@@ -655,9 +548,9 @@ export function SidebarDrawer() {
           <button
             type="button"
             onClick={() => setAddWsOpen(true)}
-            className="inline-flex h-9 items-center gap-1 rounded-xl bg-sky-500/15 px-2 text-xs font-medium text-sky-300 hover:bg-sky-500/25"
+            className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-accent transition-colors hover:bg-accent-soft"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-3.5 w-3.5" />
             工作区
           </button>
           <button
@@ -669,10 +562,10 @@ export function SidebarDrawer() {
                 setSidebarOpen(false);
               }
             }}
-            className={`hidden h-9 w-9 items-center justify-center rounded-xl lg:flex ${
+            className={`hidden h-8 w-8 items-center justify-center rounded-md transition-colors lg:flex ${
               sidebarPinned
-                ? 'bg-sky-500/15 text-sky-300 hover:bg-sky-500/25'
-                : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                ? 'bg-accent-soft text-accent'
+                : 'text-ink-3 hover:bg-white/5 hover:text-ink'
             }`}
             title={sidebarPinned ? '取消固定左侧栏' : '固定左侧栏'}
             aria-label={sidebarPinned ? '取消固定左侧栏' : '固定左侧栏'}
@@ -682,7 +575,7 @@ export function SidebarDrawer() {
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className={`flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-800 ${
+            className={`flex h-8 w-8 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-white/5 hover:text-ink ${
               sidebarPinned ? 'lg:hidden' : ''
             }`}
             aria-label="关闭侧边栏"
@@ -692,8 +585,41 @@ export function SidebarDrawer() {
         </div>
       </div>
 
+      {/* Filter row */}
+      {!showArchived && (
+        <div className="flex items-center gap-1 border-b border-line px-3.5 py-2">
+          {(
+            [
+              { id: 'all', label: '全部' },
+              { id: 'starred', label: '加星' },
+              { id: 'active', label: '活动' },
+            ] as const
+          ).map((item) => {
+            const selected = sessionFilter === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSessionFilter(item.id)}
+                className={`rounded-md px-2 py-1 text-[11px] transition-colors ${
+                  selected ? 'bg-white/[0.07] text-ink' : 'text-ink-3 hover:text-ink-2'
+                }`}
+                aria-pressed={selected}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+          {sessionFilter !== 'all' && (
+            <span className="ml-auto text-[10px] text-ink-3">
+              {sessionFilter === 'starred' ? '仅显示加星会话' : '仅显示正在运行的会话'}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Workspace -> Sessions tree */}
-      <div className="flex-1 space-y-3 overflow-y-auto p-3">
+      <div className="flex-1 space-y-5 overflow-y-auto px-3.5 py-4">
         {!showArchived && workspaces.length === 0 && (
           <button
             type="button"
@@ -718,11 +644,8 @@ export function SidebarDrawer() {
           const unreadCount = group.sessions.filter((s) => unreadCompletedIds[s.sessionId]).length;
 
           return (
-            <div
-              key={group.id}
-              className="overflow-hidden rounded-xl border border-slate-800/90 bg-slate-900/50"
-            >
-              <div className="flex items-center justify-between gap-1 px-2.5 py-2">
+            <div key={group.id} className="overflow-hidden">
+              <div className="flex items-center justify-between gap-1 px-0.5 pb-1.5">
                 {editingWorkspaceId === group.id ? (
                   <form
                     className="flex min-w-0 flex-1 items-center gap-1"
@@ -771,27 +694,27 @@ export function SidebarDrawer() {
                     )}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <span className="truncate text-xs font-semibold text-slate-100">
+                        <span className="truncate text-[13px] font-medium tracking-tight text-ink">
                           {group.name}
                         </span>
                         {permCount > 0 && (
-                          <span className="shrink-0 rounded-full bg-rose-500/20 px-1.5 py-0.2 text-[9px] font-semibold text-rose-300">
+                          <span className="shrink-0 rounded bg-rose-500/15 px-1.5 py-0.2 text-[9px] font-medium text-rose-300">
                             {permCount} 待审批
                           </span>
                         )}
                         {runningCount > 0 && (
-                          <span className="shrink-0 rounded-full bg-sky-500/20 px-1.5 py-0.2 text-[9px] font-semibold text-sky-300">
+                          <span className="shrink-0 rounded bg-accent-soft px-1.5 py-0.2 text-[9px] font-medium text-accent">
                             {runningCount} 工作中
                           </span>
                         )}
                         {unreadCount > 0 && (
-                          <span className="shrink-0 rounded-full bg-emerald-500/20 px-1.5 py-0.2 text-[9px] font-semibold text-emerald-300">
+                          <span className="shrink-0 rounded bg-emerald-500/15 px-1.5 py-0.2 text-[9px] font-medium text-emerald-300">
                             {unreadCount} 新成果
                           </span>
                         )}
                       </div>
                       {group.path && (
-                        <div className="truncate font-mono text-[10px] text-slate-500">
+                        <div className="truncate font-mono text-[10px] text-ink-3">
                           {group.path}
                         </div>
                       )}
@@ -807,7 +730,7 @@ export function SidebarDrawer() {
                       onClick={() => {
                         void createNewSession(group.id).catch(() => {});
                       }}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-sky-500 px-2 text-[11px] font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-50"
+                      className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-accent transition-colors hover:bg-accent-soft disabled:opacity-50"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       新建
@@ -818,7 +741,7 @@ export function SidebarDrawer() {
                         setEditingWorkspaceId(group.id);
                         setEditingWorkspaceName(group.name);
                       }}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                      className="flex h-7 w-7 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-white/5 hover:text-ink"
                       title="重命名工作区"
                       aria-label={`重命名工作区 ${group.name}`}
                     >
@@ -917,17 +840,20 @@ export function SidebarDrawer() {
                                   ) : (
                                     <SessionStatusIcon session={s} unread={isUnread} />
                                   )}
-                                  <span className="truncate text-xs font-medium text-slate-100">
+                                  <span className="truncate text-[13px] font-medium text-ink">
                                     {s.title}
                                   </span>
                                 </div>
                                 <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-5">
                                   <StatusBadge session={s} unread={isUnread} />
-                                  <span className="text-[10px] text-slate-500">
+                                  <span className="text-[10px] text-ink-3">
                                     {formatSessionTime(s.updatedAt)}
                                   </span>
+                                  {s.skipPermissions && (
+                                    <span className="text-[10px] text-amber-300/90">免审批</span>
+                                  )}
                                   {extraDirs.length > 0 && (
-                                    <span className="text-[10px] text-slate-400">
+                                    <span className="text-[10px] text-ink-3">
                                       +{extraDirs.length} 目录
                                     </span>
                                   )}
@@ -960,22 +886,23 @@ export function SidebarDrawer() {
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
                                 </button>
-                                {!s.archived && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setDirsModalSession({
-                                        sessionId: s.sessionId,
-                                        dirs: extraDirs,
-                                      })
-                                    }
-                                    className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100"
-                                    title="附加目录"
-                                    aria-label="管理附加目录"
-                                  >
-                                    <FolderPlus className="h-3.5 w-3.5" />
-                                  </button>
-                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    void toggleSessionStar(s.sessionId, !s.starred);
+                                  }}
+                                  className={`flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
+                                    s.starred
+                                      ? 'text-amber-300 hover:bg-amber-500/10'
+                                      : 'text-slate-500 hover:bg-slate-800 hover:text-amber-200'
+                                  }`}
+                                  title={s.starred ? '取消加星' : '加星（重点会话）'}
+                                  aria-label={s.starred ? `取消加星 ${s.title}` : `加星 ${s.title}`}
+                                >
+                                  <Star
+                                    className={`h-3.5 w-3.5 ${s.starred ? 'fill-current' : ''}`}
+                                  />
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -995,7 +922,7 @@ export function SidebarDrawer() {
                                   <button
                                     type="button"
                                     onClick={() => void closeActiveWorker(s.sessionId)}
-                                    className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-rose-400"
+                                    className="flex h-7 w-7 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-white/5 hover:text-rose-400"
                                     title="关闭活跃 Worker（保留历史）"
                                     aria-label="关闭活跃会话进程"
                                   >
@@ -1064,15 +991,6 @@ export function SidebarDrawer() {
         />
       )}
 
-      {dirsModalSession && (
-        <AdditionalDirsModal
-          sessionId={dirsModalSession.sessionId}
-          initialDirs={dirsModalSession.dirs}
-          homeDir={homeDir}
-          onSave={(dirs) => updateAdditionalDirs(dirsModalSession.sessionId, dirs)}
-          onClose={() => setDirsModalSession(null)}
-        />
-      )}
     </>
   );
 }

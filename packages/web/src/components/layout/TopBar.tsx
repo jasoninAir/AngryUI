@@ -61,13 +61,13 @@ export function TopBar() {
         : 'bg-rose-500';
 
   return (
-    <header className="safe-top flex-none border-b border-slate-800/90 bg-slate-950/95 backdrop-blur-md">
-      <div className="flex h-12 items-center justify-between gap-2 px-2 sm:px-3">
+    <header className="safe-top flex-none border-b border-line bg-canvas/85 backdrop-blur-xl">
+      <div className="flex h-14 items-center justify-between gap-3 px-3 sm:px-5">
         {/* Left: Sidebar trigger */}
         <button
           type="button"
           onClick={() => setSidebarOpen(true)}
-          className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-200 hover:bg-slate-800/80 active:bg-slate-800 ${
+          className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-white/5 hover:text-ink ${
             sidebarPinned ? 'lg:hidden' : ''
           }`}
           aria-label="打开工作区与会话菜单"
@@ -84,15 +84,15 @@ export function TopBar() {
         <button
           type="button"
           onClick={() => setSettingsOpen(true)}
-          className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-lg px-2 py-1 hover:bg-slate-900/70"
+          className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-lg px-2 py-1 transition-colors hover:bg-white/[0.03]"
         >
-          <div className="flex max-w-full items-center gap-1.5">
-            <span className={`h-2 w-2 shrink-0 rounded-full ${wsDotColor}`} />
-            <span className="truncate text-sm font-semibold text-white">
+          <div className="flex max-w-full items-center gap-2">
+            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${wsDotColor}`} />
+            <span className="truncate text-[13px] font-medium tracking-tight text-ink">
               {activeSnapshot?.title || 'Antigravity Remote'}
             </span>
           </div>
-          <span className="max-w-full truncate text-[11px] text-slate-400">
+          <span className="max-w-full truncate text-[11px] leading-tight text-ink-3">
             {activeWorkspace
               ? activeWorkspace.name
               : activeSnapshot
@@ -109,7 +109,7 @@ export function TopBar() {
             <button
               type="button"
               onClick={() => setInspectorOpen(true)}
-              className="relative flex h-11 w-11 items-center justify-center rounded-xl text-slate-200 hover:bg-slate-800/80 active:bg-slate-800"
+              className="relative flex h-10 w-10 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-white/5 hover:text-ink"
               aria-label="查看代码变更、产物与项目目录"
             >
               <FileDiff className="h-5 w-5" />
@@ -123,7 +123,7 @@ export function TopBar() {
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-800/80 hover:text-slate-100"
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-white/5 hover:text-ink"
             aria-label="服务状态与设置"
           >
             <Settings className="h-5 w-5" />
@@ -138,7 +138,7 @@ export function TopBar() {
           onClick={() => {
             void selectSession(otherPendingSession.sessionId).catch(() => {});
           }}
-          className="flex w-full items-center justify-between gap-2 border-t border-rose-500/30 bg-rose-500/15 px-3 py-2 text-left text-xs text-rose-200 hover:bg-rose-500/20"
+          className="flex w-full items-center justify-between gap-2 border-t border-rose-500/20 bg-rose-500/10 px-4 py-2 text-left text-xs text-rose-200 hover:bg-rose-500/15"
         >
           <span className="flex min-w-0 items-center gap-1.5 truncate font-medium">
             <ShieldAlert className="h-4 w-4 shrink-0 animate-pulse text-rose-400" />
@@ -146,7 +146,7 @@ export function TopBar() {
               后台会话「{otherPendingSession.title}」正在等待工具权限审批
             </span>
           </span>
-          <span className="shrink-0 rounded bg-rose-500 px-2 py-0.5 font-semibold text-white">
+          <span className="shrink-0 rounded-md bg-rose-500/90 px-2 py-0.5 font-medium text-white">
             立即查看
           </span>
         </button>
@@ -154,7 +154,7 @@ export function TopBar() {
 
       {/* Auth error banner */}
       {showAuthBanner && (
-        <div className="flex items-center justify-between gap-2 border-t border-amber-500/30 bg-amber-500/15 px-3 py-2 text-xs text-amber-200">
+        <div className="flex items-center justify-between gap-2 border-t border-amber-500/20 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
           <div className="flex items-center gap-1.5 min-w-0">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
             <span className="truncate">
@@ -176,7 +176,7 @@ export function TopBar() {
 
       {/* Global non-fatal toast */}
       {globalError && (
-        <div className="flex items-center justify-between gap-2 border-t border-rose-500/30 bg-rose-950/80 px-3 py-1.5 text-xs text-rose-200">
+        <div className="flex items-center justify-between gap-2 border-t border-rose-500/20 bg-rose-950/60 px-4 py-2 text-xs text-rose-200">
           <span className="truncate">{globalError}</span>
           <button
             type="button"

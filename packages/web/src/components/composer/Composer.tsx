@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
+import { QuotaButton } from './QuotaButton';
+import { SkipPermissionsToggle } from './SkipPermissionsToggle';
 import {
   type DetectedTrigger,
   detectTrigger,
@@ -21,6 +23,12 @@ import {
   isImeComposingEvent,
   replaceTriggerToken,
 } from './composerUtils';
+
+const CONFIG_LABELS: Record<string, string> = {
+  model: '模型',
+  thought_level: '思考',
+  mode: '模式',
+};
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_IMAGES_PER_PROMPT = 5;
@@ -230,6 +238,8 @@ export function Composer() {
   const setConfigOption = useAppStore((s) => s.setConfigOption);
 
   const snapshot = activeSessionId ? snapshots[activeSessionId] : undefined;
+  const currentModelId =
+    snapshot?.configOptions.find((opt) => opt.id === 'model')?.currentValue ?? undefined;
 
   const [editing, setEditing] = useState<{
     option: ConfigOption;
@@ -497,7 +507,7 @@ export function Composer() {
 
   return (
     <div
-      className="safe-bottom relative flex-none border-t border-slate-800/90 bg-slate-950/95 px-2.5 pt-2 pb-2 backdrop-blur-md sm:px-3"
+      className="safe-bottom relative flex-none border-t border-line bg-canvas/85 px-3 pt-3 pb-3 backdrop-blur-xl sm:px-5"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -619,7 +629,7 @@ export function Composer() {
       )}
 
       {/* Main Input Row */}
-      <div className="flex items-end gap-1.5 rounded-2xl border border-slate-800 bg-slate-900/90 p-1.5 focus-within:border-sky-500/60">
+      <div className="flex items-end gap-1 rounded-xl border border-line bg-surface/70 px-1.5 py-1 transition-colors focus-within:border-line-strong">
         <div className="flex shrink-0 items-center">
           <input
             ref={fileInputRef}
@@ -636,7 +646,7 @@ export function Composer() {
             type="button"
             disabled={isAwaitingPermission}
             onClick={() => fileInputRef.current?.click()}
-            className="flex h-10 w-9 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-800 hover:text-slate-100 disabled:opacity-40"
+            className="flex h-10 w-9 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-white/5 hover:text-ink disabled:opacity-40"
             aria-label="上传图片"
             title="上传图片"
           >
@@ -646,7 +656,7 @@ export function Composer() {
             type="button"
             disabled={isAwaitingPermission}
             onClick={() => insertHelperTrigger('/')}
-            className="flex h-10 w-8 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-800 hover:text-slate-100 disabled:opacity-40"
+            className="flex h-10 w-8 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-white/5 hover:text-ink disabled:opacity-40"
             aria-label="插入命令"
             title="/ 命令与技能"
           >
@@ -656,7 +666,7 @@ export function Composer() {
             type="button"
             disabled={isAwaitingPermission}
             onClick={() => insertHelperTrigger('@')}
-            className="flex h-10 w-8 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-800 hover:text-slate-100 disabled:opacity-40"
+            className="flex h-10 w-8 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-white/5 hover:text-ink disabled:opacity-40"
             aria-label="引用文件"
             title="@ 引用文件"
           >
@@ -672,7 +682,7 @@ export function Composer() {
           placeholder={
             isAwaitingPermission
               ? '请先处理上方的权限审批...'
-              : '输入指令（/ 技能 · @ 文件 · 可粘贴图片）'
+              : '输入指令（/ 技能 · @ 文件）'
           }
           onChange={(e) => {
             setText(e.target.value);
@@ -708,14 +718,14 @@ export function Composer() {
             }
           }}
           onKeyDown={handleKeyDown}
-          className="max-h-36 min-h-[40px] min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-base text-slate-100 placeholder-slate-500 outline-none disabled:opacity-50 sm:text-sm"
+          className="max-h-40 min-h-[44px] min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-[15px] leading-relaxed text-ink placeholder:text-ink-3 outline-none disabled:opacity-50"
         />
 
         {isRunning ? (
           <button
             type="button"
             onClick={() => cancelActiveTurn(snapshot.sessionId)}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-500 text-white hover:bg-rose-400 active:scale-95"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-500 text-white transition-colors hover:bg-rose-400 active:scale-95"
             aria-label="停止生成"
             title="停止生成"
           >
@@ -726,7 +736,7 @@ export function Composer() {
             type="button"
             disabled={!canSend}
             onClick={handleSend}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500 text-slate-950 transition-colors hover:bg-sky-400 disabled:bg-slate-800 disabled:text-slate-600"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-canvas transition-colors hover:brightness-110 disabled:bg-white/10 disabled:text-ink-3"
             aria-label="发送"
           >
             <Send className="h-4 w-4" />
@@ -734,50 +744,49 @@ export function Composer() {
         )}
       </div>
 
-      {/* Bottom Session Controls: Model, Thought Level, Execution Mode + Context Usage */}
-      {(snapshot.configOptions.length > 0 || snapshot.usage) && (
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5">
-            {snapshot.configOptions.map((opt) => {
-              const currentLabel =
-                opt.options.find((o) => o.value === opt.currentValue)?.name ?? opt.currentValue;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={(e) => {
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    setEditing((prev) =>
-                      prev?.option.id === opt.id
-                        ? null
-                        : { option: opt, rect: { top: rect.top, left: rect.left } },
-                    );
-                  }}
-                  className={`inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] text-slate-200 transition-colors ${
-                    editing?.option.id === opt.id
-                      ? 'border-sky-500/70 bg-slate-800'
-                      : 'border-slate-700/80 bg-slate-900 hover:border-sky-500/50 hover:bg-slate-800 active:bg-slate-700'
-                  }`}
-                >
-                  <span className="text-slate-400">{opt.name}:</span>
-                  <span className="max-w-[120px] truncate font-medium text-sky-300">
-                    {currentLabel}
-                  </span>
-                  <ChevronUp className="h-3 w-3 text-slate-500" />
-                </button>
-              );
-            })}
-          </div>
+      {/* Bottom Session Controls: Model, Thought Level, Execution Mode + Context Usage + Quota */}
+      <div className="mt-2.5 flex items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto py-0.5 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]">
+          {snapshot.configOptions.map((opt) => {
+            const currentLabel =
+              opt.options.find((o) => o.value === opt.currentValue)?.name ?? opt.currentValue;
+            const shortLabel = CONFIG_LABELS[opt.id] ?? opt.name;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setEditing((prev) =>
+                    prev?.option.id === opt.id
+                      ? null
+                      : { option: opt, rect: { top: rect.top, left: rect.left } },
+                  );
+                }}
+                className={`inline-flex min-h-[28px] shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-[11px] transition-colors ${
+                  editing?.option.id === opt.id
+                    ? 'bg-white/[0.07] text-ink'
+                    : 'text-ink-2 hover:bg-white/[0.04] hover:text-ink'
+                }`}
+              >
+                <span className="text-ink-3">{shortLabel}</span>
+                <span className="max-w-[120px] truncate font-medium text-ink">{currentLabel}</span>
+                <ChevronUp className="h-3 w-3 text-ink-3" />
+              </button>
+            );
+          })}
+        </div>
 
+        <div className="flex shrink-0 items-center gap-2">
           {snapshot.usage && (
-            <div className="flex shrink-0 items-center gap-1.5 text-[11px] text-slate-400">
-              <div className="h-1.5 w-12 overflow-hidden rounded-full bg-slate-800">
+            <div className="flex shrink-0 items-center gap-2 text-[11px] text-ink-3">
+              <div className="h-1 w-10 overflow-hidden rounded-full bg-white/10">
                 <div
                   className={`h-full transition-all ${
                     snapshot.usage.size > 0 &&
                     snapshot.usage.used / snapshot.usage.size > 0.85
                       ? 'bg-rose-500'
-                      : 'bg-sky-500'
+                      : 'bg-accent'
                   }`}
                   style={{
                     width: `${
@@ -792,13 +801,14 @@ export function Composer() {
                 />
               </div>
               <span className="tabular-nums">
-                {formatTokenCount(snapshot.usage.used)} /{' '}
-                {formatTokenCount(snapshot.usage.size)}
+                {formatTokenCount(snapshot.usage.used)}/{formatTokenCount(snapshot.usage.size)}
               </span>
             </div>
           )}
+          <SkipPermissionsToggle sessionId={snapshot.sessionId} />
+          <QuotaButton modelId={currentModelId} />
         </div>
-      )}
+      </div>
 
       {editing && (
         <ConfigPickerPopover

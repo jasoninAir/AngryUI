@@ -2,6 +2,7 @@ import {
   applyDomainEventToSnapshot,
   type DiffSummaryResponse,
   type HealthResponse,
+  type QuotaSnapshot,
   type ServerWsMessage,
   type SessionOverviewItem,
   type SessionSnapshot,
@@ -66,11 +67,15 @@ interface AppState {
   sidebarOpen: boolean;
   sidebarPinned: boolean;
   showArchived: boolean;
+  /** Sidebar filter: all sessions, starred only, or currently active only. */
+  sessionFilter: 'all' | 'starred' | 'active';
   unreadCompletedIds: Record<string, boolean>;
   inspectorOpen: boolean;
   inspectorTab: 'changes' | 'artifacts' | 'files';
   settingsOpen: boolean;
   diffSummary: DiffSummaryResponse | null;
+  quota: QuotaSnapshot | null;
+  quotaLoading: boolean;
   globalError: string | null;
 
   init: () => Promise<void>;
@@ -82,6 +87,7 @@ interface AppState {
   clearError: () => void;
 
   refreshHealth: () => Promise<void>;
+  refreshQuota: (force?: boolean) => Promise<void>;
   refreshWorkspaces: () => Promise<void>;
   refreshSessions: () => Promise<void>;
   refreshDiffSummary: (sessionId?: string) => Promise<void>;
@@ -98,6 +104,11 @@ interface AppState {
   ) => Promise<void>;
   renameSession: (sessionId: string, title: string) => Promise<void>;
   archiveSession: (sessionId: string, archived: boolean) => Promise<void>;
+  toggleSessionStar: (sessionId: string, starred: boolean) => Promise<void>;
+  setSessionSkipPermissions: (sessionId: string, enabled: boolean) => Promise<void>;
+  setSessionFilter: (filter: 'all' | 'starred' | 'active') => void;
+  setDangerouslySkipPermissions: (enabled: boolean) => Promise<void>;
+  setSessionDefaults: (defaults: Record<string, string>) => Promise<void>;
   closeActiveWorker: (sessionId: string) => Promise<void>;
   recoverErroredSession: (sessionId: string) => Promise<void>;
   bindSessionWorkspace: (sessionId: string, workspaceId: string) => Promise<void>;
@@ -132,11 +143,14 @@ export const useAppStore = create<AppState>((set, get) => ({
   sidebarOpen: false,
   sidebarPinned: readStoredSidebarPinned(),
   showArchived: false,
+  sessionFilter: 'all',
   unreadCompletedIds: {},
   inspectorOpen: false,
   inspectorTab: 'changes',
   settingsOpen: false,
   diffSummary: null,
+  quota: null,
+  quotaLoading: false,
   globalError: null,
 
   async init() {
@@ -178,6 +192,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ sidebarPinned });
   },
   setShowArchived: (showArchived) => set({ showArchived }),
+  setSessionFilter: (sessionFilter) => set({ sessionFilter }),
   setInspectorOpen: (inspectorOpen, tab) =>
     set((state) => ({
       inspectorOpen,
@@ -192,6 +207,26 @@ export const useAppStore = create<AppState>((set, get) => ({
       set({ health });
     } catch (err) {
       set({ globalError: err instanceof Error ? err.message : '无法连接服务健康接口' });
+    }
+  },
+
+  async refreshQuota(force = false) {
+    set({ quotaLoading: true });
+    try {
+      const quota = await api.fetchQuota(force);
+      set({ quota });
+    } catch (err) {
+      set({
+        quota: {
+          available: false,
+          reason: 'network_error',
+          message: err instanceof Error ? err.message : '额度查询失败',
+          groups: [],
+          updatedAt: null,
+        },
+      });
+    } finally {
+      set({ quotaLoading: false });
     }
   },
 
@@ -292,6 +327,25 @@ export const useAppStore = create<AppState>((set, get) => ({
       };
     });
     await get().refreshSessions();
+  },
+
+  async toggleSessionStar(sessionId: string, starred: boolean) {
+    await api.setSessionStar(sessionId, starred);
+    await get().refreshSessions();
+  },
+
+  async setSessionSkipPermissions(sessionId: string, enabled: boolean) {
+    await api.setSessionSkipPermissions(sessionId, enabled);
+    await Promise.all([get().refreshSessions(), get().selectSession(sessionId).catch(() => {})]);
+  },
+
+  async setDangerouslySkipPermissions(enabled: boolean) {
+    await api.updateSettings({ dangerouslySkipPermissions: enabled });
+  },
+
+  async setSessionDefaults(defaults: Record<string, string>) {
+    await api.updateSettings({ sessionDefaults: defaults });
+    await get().refreshHealth();
   },
 
   async archiveSession(sessionId: string, archived: boolean) {

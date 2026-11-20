@@ -14,6 +14,12 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAppStore } from '../../stores/appStore';
+import {
+  describeActivity,
+  groupMessageBlocks,
+  isActivityRunning,
+  type ActivityBlock,
+} from './activityGroups';
 import { MarkdownRenderer } from '../markdown/MarkdownRenderer';
 
 function ThinkingBlock({
@@ -27,11 +33,11 @@ function ThinkingBlock({
   const expanded = userExpanded !== null ? userExpanded : !autoCollapse;
 
   return (
-    <div className="my-1.5 rounded-xl border border-slate-800/90 bg-slate-900/60">
+    <div className="my-1.5 rounded-lg border border-line bg-surface/50">
       <button
         type="button"
         onClick={() => setUserExpanded(!expanded)}
-        className="flex min-h-[36px] w-full items-center justify-between px-3 py-1.5 text-left text-xs text-slate-400 hover:text-slate-200"
+        className="flex min-h-[34px] w-full items-center justify-between px-2.5 py-1.5 text-left text-xs text-ink-2 transition-colors hover:text-ink"
       >
         <span className="flex items-center gap-1.5 font-medium">
           <Brain className="h-3.5 w-3.5 text-indigo-400" />
@@ -40,7 +46,7 @@ function ThinkingBlock({
         {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
       </button>
       {expanded && (
-        <div className="border-t border-slate-800/70 px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap text-slate-400">
+        <div className="border-t border-line px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap text-ink-2">
           {text}
         </div>
       )}
@@ -74,18 +80,18 @@ function ToolCallCard({ block }: { block: Extract<MessageBlock, { type: 'tool_ca
   }, [block.locations, block.rawInput]);
 
   return (
-    <div className="my-1.5 overflow-hidden rounded-xl border border-slate-800 bg-slate-900/70">
+    <div className="my-1.5 overflow-hidden rounded-lg border border-line bg-surface/50">
       <button
         type="button"
         onClick={() => setExpanded((e) => !e)}
-        className="flex min-h-[40px] w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs hover:bg-slate-800/50"
+        className="flex min-h-[38px] w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-white/[0.03]"
       >
         <div className="flex min-w-0 items-center gap-2">
           {statusBadge}
-          <Wrench className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-          <span className="truncate font-medium text-slate-200">{block.title}</span>
+          <Wrench className="h-3.5 w-3.5 shrink-0 text-ink-3" />
+          <span className="truncate font-medium text-ink">{block.title}</span>
           {summaryHint && (
-            <span className="hidden truncate font-mono text-[11px] text-slate-400 sm:inline">
+            <span className="hidden truncate font-mono text-[11px] text-ink-3 sm:inline">
               {summaryHint}
             </span>
           )}
@@ -98,14 +104,14 @@ function ToolCallCard({ block }: { block: Extract<MessageBlock, { type: 'tool_ca
       </button>
 
       {expanded && (
-        <div className="space-y-2 border-t border-slate-800/80 bg-slate-950/70 p-3 text-[11px]">
+        <div className="space-y-2 border-t border-line bg-canvas/60 p-3 text-[11px]">
           {summaryHint && (
-            <div className="truncate font-mono text-slate-300">目标: {summaryHint}</div>
+            <div className="truncate font-mono text-ink-2">目标: {summaryHint}</div>
           )}
           {block.rawInput !== undefined && (
             <div>
-              <div className="mb-1 text-slate-500">输入参数</div>
-              <pre className="max-h-40 overflow-auto rounded bg-slate-900 p-2 font-mono text-slate-300">
+              <div className="mb-1 text-ink-3">输入参数</div>
+              <pre className="max-h-40 overflow-auto rounded-lg bg-canvas/60 p-2 font-mono text-ink-2">
                 {typeof block.rawInput === 'string'
                   ? block.rawInput
                   : JSON.stringify(block.rawInput, null, 2)}
@@ -114,8 +120,8 @@ function ToolCallCard({ block }: { block: Extract<MessageBlock, { type: 'tool_ca
           )}
           {block.rawOutput !== undefined && (
             <div>
-              <div className="mb-1 text-slate-500">输出日志</div>
-              <pre className="max-h-48 overflow-auto rounded bg-slate-900 p-2 font-mono text-slate-300">
+              <div className="mb-1 text-ink-3">输出日志</div>
+              <pre className="max-h-48 overflow-auto rounded-lg bg-canvas/60 p-2 font-mono text-ink-2">
                 {typeof block.rawOutput === 'string'
                   ? block.rawOutput
                   : JSON.stringify(block.rawOutput, null, 2)}
@@ -124,8 +130,8 @@ function ToolCallCard({ block }: { block: Extract<MessageBlock, { type: 'tool_ca
           )}
           {block.content !== undefined && (
             <div>
-              <div className="mb-1 text-slate-500">工具内容</div>
-              <pre className="max-h-48 overflow-auto rounded bg-slate-900 p-2 font-mono text-slate-300">
+              <div className="mb-1 text-ink-3">工具内容</div>
+              <pre className="max-h-48 overflow-auto rounded-lg bg-canvas/60 p-2 font-mono text-ink-2">
                 {typeof block.content === 'string'
                   ? block.content
                   : JSON.stringify(block.content, null, 2)}
@@ -163,6 +169,52 @@ function UnknownEventBlock({
   );
 }
 
+function ActivityGroupView({
+  blocks,
+  isActiveTurn,
+}: {
+  blocks: ActivityBlock[];
+  isActiveTurn: boolean;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const running = isActivityRunning(blocks);
+  const label = describeActivity(blocks);
+
+  return (
+    <div className="my-1.5">
+      <button
+        type="button"
+        onClick={() => setExpanded((v) => !v)}
+        className="group flex min-h-[28px] items-center gap-1.5 text-[11px] text-slate-500 transition-colors hover:text-slate-300"
+        aria-expanded={expanded}
+      >
+        {expanded ? (
+          <ChevronDown className="h-3 w-3" />
+        ) : (
+          <ChevronRight className="h-3 w-3" />
+        )}
+        {running ? (
+          <Loader2 className="h-3 w-3 animate-spin text-sky-400" />
+        ) : (
+          <span className="h-1 w-1 rounded-full bg-slate-600" />
+        )}
+        <span>{label}</span>
+      </button>
+      {expanded && (
+        <div className="mt-1 space-y-1 border-l border-slate-800 pl-3">
+          {blocks.map((block) =>
+            block.type === 'thought' ? (
+              <ThinkingBlock key={block.id} text={block.text} autoCollapse={!isActiveTurn} />
+            ) : (
+              <ToolCallCard key={block.id} block={block} />
+            ),
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AssistantMessageView({
   msg,
   isActiveTurn,
@@ -171,28 +223,18 @@ function AssistantMessageView({
   isActiveTurn: boolean;
 }) {
   const blocks = msg.blocks ?? [];
-  const hasTextAfter = (idx: number) =>
-    blocks.slice(idx + 1).some((b) => b.type === 'text' && b.text.length > 0);
+  const items = useMemo(() => groupMessageBlocks(blocks), [blocks]);
 
   return (
     <div className="min-w-0 space-y-1">
-      {blocks.map((block, idx) => {
-        if (block.type === 'thought') {
-          return (
-            <ThinkingBlock
-              key={block.id}
-              text={block.text}
-              autoCollapse={!isActiveTurn || hasTextAfter(idx)}
-            />
-          );
+      {items.map((item) => {
+        if (item.kind === 'activity') {
+          return <ActivityGroupView key={item.blocks[0]!.id} blocks={item.blocks} isActiveTurn={isActiveTurn} />;
         }
-        if (block.type === 'tool_call') {
-          return <ToolCallCard key={block.id} block={block} />;
+        if (item.kind === 'unknown') {
+          return <UnknownEventBlock key={item.block.id} block={item.block} />;
         }
-        if (block.type === 'unknown_event') {
-          return <UnknownEventBlock key={block.id} block={block} />;
-        }
-        return <MarkdownRenderer key={block.id} content={block.text} />;
+        return <MarkdownRenderer key={item.block.id} content={item.block.text} />;
       })}
       {isActiveTurn && blocks.length === 0 && (
         <div className="flex items-center gap-2 py-2 text-xs text-slate-400">
@@ -233,7 +275,7 @@ function StickyPermissionCard({ permission }: { permission: PendingPermission })
   }, [permission]);
 
   return (
-    <div className="mx-3 mb-2 rounded-2xl border border-rose-500/50 bg-slate-900/95 p-3 shadow-lg shadow-rose-950/30 backdrop-blur-md">
+    <div className="mx-3 mb-2 rounded-xl border border-rose-500/40 bg-raised/95 p-3 shadow-lg shadow-rose-950/20 backdrop-blur-md">
       <div className="flex items-start gap-2">
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 animate-pulse text-rose-400" />
         <div className="min-w-0 flex-1">
@@ -269,7 +311,7 @@ function StickyPermissionCard({ permission }: { permission: PendingPermission })
                       setSubmittedRequestId(permission.requestId);
                     }
                   }}
-                  className={`min-h-[40px] rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                  className={`min-h-[40px] rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
                     isReject
                       ? 'border border-rose-500/40 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25'
                       : isAllow
@@ -316,25 +358,25 @@ export function ChatStream() {
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
         {loadingSessionId ? (
-          <div className="flex items-center gap-2 text-sm text-slate-300">
-            <Loader2 className="h-5 w-5 animate-spin text-sky-400" />
+          <div className="flex items-center gap-2 text-sm text-ink-2">
+            <Loader2 className="h-5 w-5 animate-spin text-accent" />
             <span>正在恢复会话...</span>
           </div>
         ) : (
           <div className="max-w-sm space-y-4">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-800 bg-slate-900 text-sky-400 shadow-lg">
-              <FileCode2 className="h-7 w-7" />
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-surface text-accent">
+              <FileCode2 className="h-6 w-6" />
             </div>
-            <div className="space-y-1">
-              <h2 className="text-base font-semibold text-white">Antigravity 移动端遥控台</h2>
-              <p className="text-xs leading-relaxed text-slate-400">
+            <div className="space-y-1.5">
+              <h2 className="text-[15px] font-medium tracking-tight text-ink">Antigravity 移动端遥控台</h2>
+              <p className="text-xs leading-relaxed text-ink-3">
                 点击下方按钮打开工作区抽屉，添加本地项目目录并新建或恢复任意历史会话。
               </p>
             </div>
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="min-h-[44px] rounded-xl bg-sky-500 px-5 text-xs font-semibold text-slate-950 hover:bg-sky-400"
+              className="min-h-[44px] rounded-lg bg-accent px-5 text-xs font-medium text-canvas hover:brightness-110"
             >
               选择工作区与会话
             </button>
@@ -349,12 +391,12 @@ export function ChatStream() {
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="flex-1 space-y-4 overflow-y-auto px-3 py-4 sm:px-4"
+        className="flex-1 space-y-6 overflow-y-auto px-4 py-6 sm:px-6"
       >
         {snapshot.messages.length === 0 && (
-          <div className="mx-auto max-w-md rounded-2xl border border-slate-800/80 bg-slate-900/40 p-4 text-center text-xs text-slate-400">
-            会话已就绪（{snapshot.cwd}）。输入指令，或键入 <code className="text-sky-300">/</code>{' '}
-            调用技能、<code className="text-sky-300">@</code> 引用工作区文件。
+          <div className="mx-auto max-w-md rounded-xl border border-line bg-surface/40 p-5 text-center text-xs leading-relaxed text-ink-3">
+            会话已就绪（{snapshot.cwd}）。输入指令，或键入 <code className="text-accent">/</code>{' '}
+            调用技能、<code className="text-accent">@</code> 引用工作区文件。
           </div>
         )}
 
@@ -363,7 +405,7 @@ export function ChatStream() {
           if (msg.role === 'user') {
             return (
               <div key={msg.id} className="flex justify-end">
-                <div className="max-w-[88%] space-y-2 rounded-2xl rounded-br-sm border border-sky-500/30 bg-sky-500/15 px-3.5 py-2.5 text-sm text-slate-100 sm:max-w-[75%]">
+                <div className="max-w-[88%] space-y-2 rounded-xl bg-white/[0.055] px-3.5 py-2.5 text-[15px] leading-relaxed text-ink sm:max-w-[75%]">
                   {msg.files && msg.files.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {msg.files.map((f) => (
@@ -412,7 +454,7 @@ export function ChatStream() {
         })}
 
         {snapshot.status === 'error' && snapshot.error && (
-          <div className="rounded-2xl border border-rose-500/40 bg-rose-950/30 p-3 text-xs text-rose-200">
+          <div className="rounded-xl border border-rose-500/30 bg-rose-950/20 p-3 text-xs text-rose-200">
             <div className="flex items-start gap-2">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
               <div className="min-w-0 flex-1 space-y-2">
@@ -421,7 +463,7 @@ export function ChatStream() {
                 <button
                   type="button"
                   onClick={() => void recoverErroredSession(snapshot.sessionId)}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-1.5 font-semibold text-white hover:bg-rose-400"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-rose-500 px-3 py-1.5 font-medium text-white hover:bg-rose-400"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   一键恢复会话

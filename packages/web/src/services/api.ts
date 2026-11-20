@@ -5,6 +5,7 @@ import type {
   FileDiffResponse,
   HealthResponse,
   ListDirsResponse,
+  QuotaSnapshot,
   SearchFilesResponse,
   SessionActionResponse,
   SessionSnapshot,
@@ -55,6 +56,10 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
 export const api = {
   fetchHealth(): Promise<HealthResponse> {
     return requestJson<HealthResponse>('/api/health');
+  },
+
+  fetchQuota(force = false): Promise<QuotaSnapshot> {
+    return requestJson<QuotaSnapshot>(force ? '/api/quota?refresh=1' : '/api/quota');
   },
 
   fetchWorkspaces(): Promise<WorkspacesResponse> {
@@ -203,6 +208,46 @@ export const api = {
         body: JSON.stringify({ title }),
       },
     );
+  },
+
+  setSessionSkipPermissions(
+    sessionId: string,
+    enabled: boolean,
+  ): Promise<{ ok: boolean; skipPermissions: boolean }> {
+    return requestJson<{ ok: boolean; skipPermissions: boolean }>(
+      `/api/sessions/${encodeURIComponent(sessionId)}/skip-permissions`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ enabled }),
+      },
+    );
+  },
+
+  setSessionStar(
+    sessionId: string,
+    starred: boolean,
+  ): Promise<{ ok: boolean; starred: boolean }> {
+    return requestJson<{ ok: boolean; starred: boolean }>(
+      `/api/sessions/${encodeURIComponent(sessionId)}/star`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ starred }),
+      },
+    );
+  },
+
+  updateSettings(options: {
+    dangerouslySkipPermissions?: boolean;
+    sessionDefaults?: Record<string, string>;
+  }): Promise<{
+    ok: boolean;
+    dangerouslySkipPermissions: boolean;
+    sessionDefaults: Record<string, string>;
+  }> {
+    return requestJson('/api/settings', {
+      method: 'PATCH',
+      body: JSON.stringify(options),
+    });
   },
 
   archiveSession(sessionId: string, archived: boolean): Promise<{ ok: boolean; archived: boolean }> {
