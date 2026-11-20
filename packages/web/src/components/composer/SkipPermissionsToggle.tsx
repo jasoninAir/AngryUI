@@ -37,14 +37,14 @@ export function SkipPermissionsToggle({ sessionId }: { sessionId: string }) {
       disabled={busy}
       onClick={() => void toggle()}
       title={enabled ? t('skip.enabledHint') : t('skip.disabledHint')}
-      className={`inline-flex min-h-[28px] items-center gap-1.5 rounded-md px-2 py-1 text-[11px] transition-colors disabled:opacity-50 ${
+      className={`inline-flex min-h-[30px] items-center gap-1.5 rounded-md px-1.5 py-1 text-[11px] transition-colors disabled:opacity-50 sm:px-2 ${
         enabled
           ? 'bg-amber-500/15 text-amber-300 hover:bg-amber-500/20'
           : 'text-ink-3 hover:bg-white/[0.04] hover:text-ink-2'
       }`}
     >
       <ShieldOff className="h-3.5 w-3.5 shrink-0" />
-      <span className="font-medium">{t('skip.label')}</span>
+      <span className="hidden font-medium sm:inline">{t('skip.label')}</span>
     </button>
   );
 }

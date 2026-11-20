@@ -1,6 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ConfigOption, FileMatch } from '@agy-acp/shared';
-import { Check, ChevronUp, FileText, ImagePlus, Loader2, Send, Square, X } from 'lucide-react';
+import {
+  Bot,
+  Brain,
+  Check,
+  ChevronUp,
+  FileText,
+  ImagePlus,
+  Loader2,
+  Send,
+  Square,
+  X,
+  Zap,
+  type LucideIcon,
+} from 'lucide-react';
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
 import { useT } from '../../i18n';
@@ -33,6 +46,13 @@ interface AttachedFile {
 }
 
 type Translate = ReturnType<typeof useT>;
+
+/** Icons shown for the session config options on narrow (mobile) screens. */
+const CONFIG_ICONS: Record<string, LucideIcon> = {
+  model: Bot,
+  thought_level: Brain,
+  mode: Zap,
+};
 
 async function blobToBase64(blob: Blob, t: Translate): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -716,6 +736,7 @@ export function Composer() {
                   : opt.id === 'mode'
                     ? t('composer.configMode')
                     : opt.name;
+            const Icon = CONFIG_ICONS[opt.id];
             return (
               <button
                 key={opt.id}
@@ -728,15 +749,20 @@ export function Composer() {
                       : { option: opt, rect: { top: rect.top, left: rect.left } },
                   );
                 }}
-                className={`inline-flex min-h-[28px] shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-[11px] transition-colors ${
+                aria-label={`${shortLabel}: ${currentLabel}`}
+                title={`${shortLabel}: ${currentLabel}`}
+                className={`inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[11px] transition-colors sm:gap-1.5 sm:px-2 ${
                   editing?.option.id === opt.id
                     ? 'bg-white/[0.07] text-ink'
                     : 'text-ink-2 hover:bg-white/[0.04] hover:text-ink'
                 }`}
               >
-                <span className="text-ink-3">{shortLabel}</span>
-                <span className="max-w-[120px] truncate font-medium text-ink">{currentLabel}</span>
-                <ChevronUp className="h-3 w-3 text-ink-3" />
+                {Icon && <Icon className="h-3.5 w-3.5 shrink-0 sm:hidden" />}
+                <span className="hidden text-ink-3 sm:inline">{shortLabel}</span>
+                <span className="hidden max-w-[120px] truncate font-medium text-ink sm:inline">
+                  {currentLabel}
+                </span>
+                <ChevronUp className="h-3 w-3 shrink-0 text-ink-3" />
               </button>
             );
           })}
@@ -745,7 +771,7 @@ export function Composer() {
         <div className="flex shrink-0 items-center gap-2">
           {snapshot.usage && (
             <div className="flex shrink-0 items-center gap-2 text-[11px] text-ink-3">
-              <div className="h-1 w-10 overflow-hidden rounded-full bg-white/10">
+              <div className="hidden h-1 w-10 overflow-hidden rounded-full bg-white/10 sm:block">
                 <div
                   className={`h-full transition-all ${
                     snapshot.usage.size > 0 &&
