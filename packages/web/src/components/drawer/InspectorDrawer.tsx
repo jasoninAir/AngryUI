@@ -18,12 +18,15 @@ import {
   GitBranch,
   Image as ImageIcon,
   Loader2,
+  Pin,
+  PinOff,
   RefreshCw,
   X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import { useT } from '../../i18n';
+import { useMediaQuery } from '../../lib/useMediaQuery';
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
 import { MarkdownRenderer } from '../markdown/MarkdownRenderer';
@@ -207,6 +210,9 @@ export function InspectorDrawer() {
   const inspectorOpen = useAppStore((s) => s.inspectorOpen);
   const inspectorTab = useAppStore((s) => s.inspectorTab);
   const setInspectorOpen = useAppStore((s) => s.setInspectorOpen);
+  const inspectorPinned = useAppStore((s) => s.inspectorPinned);
+  const setInspectorPinned = useAppStore((s) => s.setInspectorPinned);
+  const isWide = useMediaQuery('(min-width: 1024px)');
   const activeSessionId = useAppStore((s) => s.activeSessionId);
   const diffSummary = useAppStore((s) => s.diffSummary);
   const refreshDiffSummary = useAppStore((s) => s.refreshDiffSummary);
@@ -382,13 +388,8 @@ export function InspectorDrawer() {
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-40 flex justify-end">
-      <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-xs"
-        onClick={() => setInspectorOpen(false)}
-      />
-      <section className="safe-top safe-bottom relative z-10 flex h-full w-full max-w-2xl flex-col border-l border-line bg-canvas shadow-2xl">
+  const panel = (
+    <section className="safe-top safe-bottom relative z-10 flex h-full w-full max-w-2xl flex-col border-l border-line bg-canvas shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-line px-3 py-2">
           <div className="flex items-center gap-1 rounded-xl bg-surface p-1">
@@ -428,6 +429,19 @@ export function InspectorDrawer() {
           </div>
 
           <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setInspectorPinned(!inspectorPinned)}
+              className={`hidden h-10 w-10 items-center justify-center rounded-xl transition-colors lg:flex ${
+                inspectorPinned
+                  ? 'bg-accent-soft text-accent'
+                  : 'text-ink-2 hover:bg-veil hover:text-ink'
+              }`}
+              aria-label={inspectorPinned ? t('inspector.unpin') : t('inspector.pin')}
+              title={inspectorPinned ? t('inspector.unpin') : t('inspector.pin')}
+            >
+              {inspectorPinned ? <Pin className="h-4 w-4" /> : <PinOff className="h-4 w-4" />}
+            </button>
             <button
               type="button"
               onClick={handleRefresh}
@@ -732,7 +746,20 @@ export function InspectorDrawer() {
             <ArtifactTree entries={artifactEntries} onSelect={(e) => void openArtifact(e)} />
           )}
         </div>
-      </section>
+    </section>
+  );
+
+  if (inspectorPinned && isWide) {
+    return <div className="hidden h-full w-full max-w-2xl shrink-0 lg:flex">{panel}</div>;
+  }
+
+  return (
+    <div className="fixed inset-0 z-40 flex justify-end">
+      <div
+        className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+        onClick={() => setInspectorOpen(false)}
+      />
+      {panel}
     </div>
   );
 }

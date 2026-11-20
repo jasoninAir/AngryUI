@@ -28,6 +28,7 @@ import {
 
 const ACTIVE_SESSION_STORAGE_KEY = 'agy_acp_active_session';
 const SIDEBAR_PINNED_STORAGE_KEY = 'agy_acp_sidebar_pinned';
+const INSPECTOR_PINNED_STORAGE_KEY = 'agy_acp_inspector_pinned';
 const LOCALE_STORAGE_KEY = 'agy_acp_locale';
 
 const initialLocale = getCurrentLocale();
@@ -56,6 +57,23 @@ function readStoredSidebarPinned(): boolean {
 function writeStoredSidebarPinned(pinned: boolean): void {
   try {
     window.localStorage.setItem(SIDEBAR_PINNED_STORAGE_KEY, pinned ? '1' : '0');
+  } catch {
+    // Ignore storage error
+  }
+}
+
+function readStoredInspectorPinned(): boolean {
+  try {
+    const raw = window.localStorage.getItem(INSPECTOR_PINNED_STORAGE_KEY);
+    return raw === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeStoredInspectorPinned(pinned: boolean): void {
+  try {
+    window.localStorage.setItem(INSPECTOR_PINNED_STORAGE_KEY, pinned ? '1' : '0');
   } catch {
     // Ignore storage error
   }
@@ -94,6 +112,8 @@ interface AppState {
   loadingSessionId: string | null;
   sidebarOpen: boolean;
   sidebarPinned: boolean;
+  /** Keep the inspector drawer docked beside the chat on wide screens. */
+  inspectorPinned: boolean;
   showArchived: boolean;
   /** Sidebar filter: all sessions, starred only, or currently active only. */
   sessionFilter: 'all' | 'starred' | 'active';
@@ -111,6 +131,7 @@ interface AppState {
   init: () => Promise<void>;
   setSidebarOpen: (open: boolean) => void;
   setSidebarPinned: (pinned: boolean) => void;
+  setInspectorPinned: (pinned: boolean) => void;
   setShowArchived: (show: boolean) => void;
   setInspectorOpen: (open: boolean, tab?: 'changes' | 'artifacts' | 'files') => void;
   setSettingsOpen: (open: boolean) => void;
@@ -174,6 +195,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   loadingSessionId: null,
   sidebarOpen: false,
   sidebarPinned: readStoredSidebarPinned(),
+  inspectorPinned: readStoredInspectorPinned(),
   showArchived: false,
   sessionFilter: 'all',
   unreadCompletedIds: {},
@@ -224,6 +246,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   setSidebarPinned: (sidebarPinned) => {
     writeStoredSidebarPinned(sidebarPinned);
     set({ sidebarPinned });
+  },
+  setInspectorPinned: (inspectorPinned) => {
+    writeStoredInspectorPinned(inspectorPinned);
+    set({ inspectorPinned });
   },
   setShowArchived: (showArchived) => set({ showArchived }),
   setSessionFilter: (sessionFilter) => set({ sessionFilter }),

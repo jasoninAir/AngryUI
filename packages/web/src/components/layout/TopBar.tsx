@@ -1,12 +1,5 @@
 import { useMemo } from 'react';
-import {
-  AlertTriangle,
-  FileDiff,
-  Menu,
-  Settings,
-  ShieldAlert,
-  X,
-} from 'lucide-react';
+import { AlertTriangle, FileDiff, Menu, ShieldAlert, X } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useAppStore } from '../../stores/appStore';
 
@@ -122,14 +115,6 @@ export function TopBar() {
               )}
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-veil hover:text-ink"
-            aria-label={t('topbar.settings')}
-          >
-            <Settings className="h-5 w-5" />
-          </button>
         </div>
       </div>
 

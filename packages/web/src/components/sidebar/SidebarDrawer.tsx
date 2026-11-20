@@ -11,6 +11,7 @@ import {
   Folder,
   FolderOpen,
   FolderPlus,
+  Github,
   Loader2,
   Pencil,
   Pin,
@@ -18,6 +19,7 @@ import {
   Plus,
   Power,
   RefreshCw,
+  Settings,
   ShieldAlert,
   Star,
   Trash2,
@@ -28,6 +30,8 @@ import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
 
 type Translate = ReturnType<typeof useT>;
+
+const GITHUB_REPO_URL = 'https://github.com/jasoninAir/AngryUI';
 
 function formatSessionTime(t: Translate, locale: Locale, updatedAt: string | null): string {
   if (!updatedAt) return t('time.unknown');
@@ -421,6 +425,7 @@ export function SidebarDrawer() {
   const sessionFilter = useAppStore((s) => s.sessionFilter);
   const unreadCompletedIds = useAppStore((s) => s.unreadCompletedIds);
   const setSidebarOpen = useAppStore((s) => s.setSidebarOpen);
+  const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
   const setSidebarPinned = useAppStore((s) => s.setSidebarPinned);
   const setShowArchived = useAppStore((s) => s.setShowArchived);
   const setSessionFilter = useAppStore((s) => s.setSessionFilter);
@@ -495,6 +500,14 @@ export function SidebarDrawer() {
   const isGroupCollapsed = (id: string, isUnassigned: boolean) =>
     collapsedGroups[id] ?? !isUnassigned;
 
+  /** Drops the repetitive home prefix so the deepest folder stays visible. */
+  const displayPath = (path: string): string => {
+    const stripped = homeDir && path.startsWith(homeDir)
+      ? path.slice(homeDir.length)
+      : path.replace(/^\/(?:Users|home)\/[^/]+/, '');
+    return stripped.replace(/^\//, '') || path;
+  };
+
   const toggleGroup = (id: string, isUnassigned: boolean) =>
     setCollapsedGroups((prev) => ({ ...prev, [id]: !isGroupCollapsed(id, isUnassigned) }));
 
@@ -535,7 +548,12 @@ export function SidebarDrawer() {
       {/* Header */}
       <div className="flex items-center justify-between border-b border-line px-3.5 py-3">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-[13px] font-medium tracking-tight text-ink">{t('sidebar.title')}</span>
+          <img
+            src="/icon.png"
+            alt={t('sidebar.title')}
+            title={t('sidebar.title')}
+            className="h-6 w-6 shrink-0"
+          />
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <button
@@ -734,8 +752,8 @@ export function SidebarDrawer() {
                         )}
                       </div>
                       {group.path && (
-                        <div className="truncate font-mono text-[10px] text-ink-3">
-                          {group.path}
+                        <div className="truncate text-right font-mono text-[10px] text-ink-3">
+                          {displayPath(group.path)}
                         </div>
                       )}
                     </div>
@@ -990,6 +1008,29 @@ export function SidebarDrawer() {
             </div>
           );
         })}
+      </div>
+
+      {/* Footer: settings on the left, project link on the right */}
+      <div className="flex items-center justify-between gap-2 border-t border-line px-2.5 py-2">
+        <button
+          type="button"
+          onClick={() => setSettingsOpen(true)}
+          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md px-2 text-[11px] text-ink-2 transition-colors hover:bg-veil hover:text-ink"
+          title={t('sidebar.settings')}
+        >
+          <Settings className="h-3.5 w-3.5" />
+          {t('sidebar.settings')}
+        </button>
+        <a
+          href={GITHUB_REPO_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md px-2 text-[11px] text-ink-3 transition-colors hover:bg-veil hover:text-ink"
+          title={GITHUB_REPO_URL}
+        >
+          <Github className="h-3.5 w-3.5" />
+          GitHub
+        </a>
       </div>
     </>
   );
