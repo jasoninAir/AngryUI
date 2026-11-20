@@ -2,8 +2,14 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
-import type { AppConfig, ProxyEnvConfig } from '@agy-acp/shared';
+import type { AppConfig, ProxyEnvConfig, QuotaConfig } from '@agy-acp/shared';
 import { ValidationError } from '../errors.js';
+import {
+  DEFAULT_KEYCHAIN_ACCOUNT,
+  DEFAULT_KEYCHAIN_SERVICE,
+  DEFAULT_QUOTA_ENDPOINT,
+  defaultQuotaTokenPath,
+} from '../quota/quotaService.js';
 
 export const DEFAULT_APP_CONFIG: AppConfig = {
   server: {
@@ -19,6 +25,15 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
       ALL_PROXY: '',
       NO_PROXY: 'localhost,127.0.0.1',
     },
+    dangerouslySkipPermissions: false,
+  },
+  quota: {
+    enabled: true,
+    tokenPath: defaultQuotaTokenPath(),
+    keychainService: DEFAULT_KEYCHAIN_SERVICE,
+    keychainAccount: DEFAULT_KEYCHAIN_ACCOUNT,
+    endpoint: DEFAULT_QUOTA_ENDPOINT,
+    cacheTtlSeconds: 60,
   },
   workspaces: [],
   sessionWorkspaceMap: {},
@@ -33,17 +48,52 @@ function cloneDefaultConfig(): AppConfig {
     agy: {
       binPath: DEFAULT_APP_CONFIG.agy.binPath,
       proxyEnv: { ...DEFAULT_APP_CONFIG.agy.proxyEnv },
+      dangerouslySkipPermissions: DEFAULT_APP_CONFIG.agy.dangerouslySkipPermissions,
     },
+    quota: { ...DEFAULT_APP_CONFIG.quota! },
     workspaces: [],
     sessionWorkspaceMap: {},
     sessionAdditionalDirs: {},
     archivedSessionIds: [],
+    starredSessionIds: [],
+    skipPermissionsSessionIds: [],
+    sessionDefaults: {},
     sessionTitleOverrides: {},
   };
 }
 
-function mergeWithDefaults(raw: Partial<AppConfig> | null | undefined): AppConfig {
-  const defaults = cloneDefaultConfig();
+function mergeQuotaConfig(
+  raw: Partial<QuotaConfig> | null | undefined,
+  defaults: QuotaConfig,
+): QuotaConfig {
+  return {
+    enabled: typeof raw?.enabled === 'boolean' ? raw.enabled : defaults.enabled,
+    tokenPath:
+      typeof raw?.tokenPath === 'string' && raw.tokenPath.trim()
+        ? raw.tokenPath.trim()
+        : defaults.tokenPath,
+    keychainService:
+      typeof raw?.keychainService === 'string' && raw.keychainService.trim()
+        ? raw.keychainService.trim()
+        : defaults.keychainService,
+    keychainAccount:
+      typeof raw?.keychainAccount === 'string' && raw.keychainAccount.trim()
+        ? raw.keychainAccount.trim()
+        : defaults.keychainAccount,
+    endpoint:
+      typeof raw?.endpoint === 'string' && raw.endpoint.trim()
+        ? raw.endpoint.trim()
+        : defaults.endpoint,
+    cacheTtlSeconds:
+      typeof raw?.cacheTtlSeconds === 'number' &&
+      Number.isFinite(raw.cacheTtlSeconds) &&
+      raw.cacheTtlSeconds >= 0
+        ? raw.cacheTtlSeconds
+        : defaults.cacheTtlSeconds,
+  };
+}
+
+function mergeWithDefaults(raw: Partial<AppConfig> | null | undefined): AppConfig {  const defaults = cloneDefaultConfig();
   if (!raw || typeof raw !== 'object') {
     return defaults;
   }
@@ -68,7 +118,12 @@ function mergeWithDefaults(raw: Partial<AppConfig> | null | undefined): AppConfi
     agy: {
       binPath: raw.agy?.binPath ?? defaults.agy.binPath,
       proxyEnv,
+      dangerouslySkipPermissions:
+        typeof raw.agy?.dangerouslySkipPermissions === 'boolean'
+          ? raw.agy.dangerouslySkipPermissions
+          : defaults.agy.dangerouslySkipPermissions,
     },
+    quota: mergeQuotaConfig(raw.quota, defaults.quota!),
     workspaces: Array.isArray(raw.workspaces) ? raw.workspaces.map((w) => ({ ...w })) : [],
     sessionWorkspaceMap:
       raw.sessionWorkspaceMap && typeof raw.sessionWorkspaceMap === 'object'
@@ -90,6 +145,30 @@ function mergeWithDefaults(raw: Partial<AppConfig> | null | undefined): AppConfi
           ),
         )
       : [],
+    starredSessionIds: Array.isArray(raw.starredSessionIds)
+      ? Array.from(
+          new Set(
+            raw.starredSessionIds.filter((x): x is string => typeof x === 'string' && x.length > 0),
+          ),
+        )
+      : [],
+    skipPermissionsSessionIds: Array.isArray(raw.skipPermissionsSessionIds)
+      ? Array.from(
+          new Set(
+            raw.skipPermissionsSessionIds.filter(
+              (x): x is string => typeof x === 'string' && x.length > 0,
+            ),
+          ),
+        )
+      : [],
+    sessionDefaults:
+      raw.sessionDefaults && typeof raw.sessionDefaults === 'object'
+        ? Object.fromEntries(
+            Object.entries(raw.sessionDefaults).filter(
+              (entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].length > 0,
+            ),
+          )
+        : {},
     sessionTitleOverrides:
       raw.sessionTitleOverrides && typeof raw.sessionTitleOverrides === 'object'
         ? Object.fromEntries(
@@ -223,6 +302,7 @@ export function resolveRuntimeConfig(
   const host = cliArgs.host?.trim() || env.AGY_ACP_HOST?.trim() || fileConfig.server.host;
   const port = cliArgs.port ?? envPort ?? fileConfig.server.port;
   const binPath = env.AGY_ACP_BIN?.trim() || fileConfig.agy.binPath;
+  const quotaTokenPath = env.AGY_ACP_QUOTA_TOKEN_PATH?.trim() || fileConfig.quota?.tokenPath;
 
   return {
     ...fileConfig,
@@ -235,6 +315,10 @@ export function resolveRuntimeConfig(
       ...fileConfig.agy,
       binPath,
       proxyEnv: { ...fileConfig.agy.proxyEnv },
+    },
+    quota: {
+      ...(fileConfig.quota ?? DEFAULT_APP_CONFIG.quota!),
+      ...(quotaTokenPath ? { tokenPath: quotaTokenPath } : {}),
     },
   };
 }

@@ -82,6 +82,9 @@ export interface SessionListItem {
   pendingPermissionCount: number;
   additionalDirectories: string[];
   archived?: boolean;
+  starred?: boolean;
+  /** Whether this session's worker runs with --dangerously-skip-permissions. */
+  skipPermissions?: boolean;
   hasCompletedWork?: boolean;
   lastCompletedAt?: string | null;
 }

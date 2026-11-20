@@ -79,6 +79,10 @@ export class SessionManager {
   private readonly hub: SessionEventHub;
   private readonly runtimeConfig: AppConfig;
   private readonly spawnArgs?: string[];
+  /** Last catalog of selectable config options, exposed so the console can offer valid values. */
+  private configOptionCatalog: ConfigOption[] = [];
+  /** Sessions whose worker is allowed to run without per-command approval. */
+  private skipPermissionsSessions = new Set<string>();
   private readonly now: () => number;
   private readonly onIdleReap?: (sessionId: string) => void;
 
@@ -125,6 +129,7 @@ export class SessionManager {
 
   private async getEffectiveAgyConfig(): Promise<AgyConfig> {
     const fileCfg = await this.configStore.load();
+    this.skipPermissionsSessions = new Set(fileCfg.skipPermissionsSessionIds ?? []);
     return {
       binPath: this.runtimeConfig.agy.binPath || fileCfg.agy.binPath,
       proxyEnv: {
@@ -133,7 +138,23 @@ export class SessionManager {
           Object.entries(this.runtimeConfig.agy.proxyEnv).filter(([, v]) => v && v.trim() !== ''),
         ),
       },
+      dangerouslySkipPermissions: fileCfg.agy.dangerouslySkipPermissions ?? true,
     };
+  }
+
+  /**
+   * Builds the `agy acp` argument list. `--dangerously-skip-permissions` is
+   * added unless it is explicitly disabled, so the agent stops asking for
+   * approval on every command or file edit.
+   */
+  private buildSpawnArgs(agyCfg: AgyConfig, sessionId?: string): string[] {
+    const base = this.spawnArgs ?? ['acp', '--stdio'];
+    if (base.includes('--dangerously-skip-permissions')) return base;
+    const exempt =
+      agyCfg.dangerouslySkipPermissions === true ||
+      (sessionId ? this.skipPermissionsSessions.has(sessionId) : false);
+    if (!exempt) return base;
+    return [...base, '--dangerously-skip-permissions'];
   }
 
   private async getIdleTimeoutMs(): Promise<number> {
@@ -216,7 +237,7 @@ export class SessionManager {
       const agyCfg = await this.getEffectiveAgyConfig();
       const adapter = new AcpAdapter({
         binPath: agyCfg.binPath,
-        args: this.spawnArgs,
+        args: this.buildSpawnArgs(agyCfg),
         proxyEnv: agyCfg.proxyEnv,
         onExit: () => {
           if (this.catalogAdapter === adapter) {
@@ -271,6 +292,10 @@ export class SessionManager {
       agentCapabilities: this.healthState.agentCapabilities,
       authHealthy: this.healthState.authHealthy,
       authErrorMessage: this.healthState.authErrorMessage,
+      dangerouslySkipPermissions:
+        (await this.getEffectiveAgyConfig()).dangerouslySkipPermissions ?? true,
+      sessionDefaults: (await this.configStore.load()).sessionDefaults ?? {},
+      configOptionCatalog: this.configOptionCatalog,
       activeSessionCount: this.workers.size,
       configSummary: {
         host: this.runtimeConfig.server.host,
@@ -317,6 +342,8 @@ export class SessionManager {
     const config = await this.configStore.load();
     const workspaceIds = new Set(config.workspaces.map((w) => w.id));
     const archivedSet = new Set(config.archivedSessionIds ?? []);
+    const starredSet = new Set(config.starredSessionIds ?? []);
+    const skipPermissionsSet = new Set(config.skipPermissionsSessionIds ?? []);
     const titleOverrides = config.sessionTitleOverrides ?? {};
 
     this.titleOverridesCache.clear();
@@ -352,6 +379,8 @@ export class SessionManager {
         pendingPermissionCount: snap?.pendingPermissions.length ?? 0,
         additionalDirectories: snap?.additionalDirectories ?? storedExtra ?? entry.additionalDirectories,
         archived: archivedSet.has(entry.sessionId),
+        starred: starredSet.has(entry.sessionId),
+        skipPermissions: skipPermissionsSet.has(entry.sessionId),
         hasCompletedWork: workMeta.hasCompletedWork,
         lastCompletedAt: workMeta.lastCompletedAt,
       });
@@ -377,6 +406,8 @@ export class SessionManager {
         pendingPermissionCount: snap.pendingPermissions.length,
         additionalDirectories: snap.additionalDirectories,
         archived: archivedSet.has(worker.sessionId),
+        starred: starredSet.has(worker.sessionId),
+        skipPermissions: skipPermissionsSet.has(worker.sessionId),
         hasCompletedWork: workMeta.hasCompletedWork,
         lastCompletedAt: workMeta.lastCompletedAt,
       });
@@ -414,11 +445,11 @@ export class SessionManager {
     return { groups, sessions };
   }
 
-  private spawnSessionAdapter(agyCfg: AgyConfig, cwd: string): AcpAdapter {
+  private spawnSessionAdapter(agyCfg: AgyConfig, cwd: string, sessionId?: string): AcpAdapter {
     let workerRef: ManagedWorker | undefined;
     const adapter = new AcpAdapter({
       binPath: agyCfg.binPath,
-      args: this.spawnArgs,
+      args: this.buildSpawnArgs(agyCfg, sessionId),
       cwd,
       proxyEnv: agyCfg.proxyEnv,
       onEvent: (sid, event) => {
@@ -501,6 +532,81 @@ export class SessionManager {
     }
   }
 
+  /**
+   * Applies the configured session defaults (model / thought level / mode) right
+   * after `session/new`. The ACP protocol has no "initial config" parameter, so
+   * this is the only way a new session can start on a non-default value.
+   */
+  private async applySessionDefaults(
+    adapter: AcpAdapter,
+    setup: { sessionId: string; configOptions: ConfigOption[] },
+  ): Promise<ConfigOption[]> {
+    const config = await this.configStore.load();
+    const defaults = config.sessionDefaults ?? {};
+    if (Object.keys(defaults).length === 0) return setup.configOptions;
+
+    // Switching the model resets the thinking level to that model's own
+    // default, so the model must be applied first and the thinking level
+    // afterwards (once the server has reconciled the model change).
+    const order = ['model', 'thought_level', 'mode'];
+    const entries = Object.entries(defaults).sort(
+      (a, b) => order.indexOf(a[0]) - order.indexOf(b[0]),
+    );
+
+    let current = setup.configOptions;
+    let appliedModel = false;
+    for (const [configId, value] of entries) {
+      const known = current.find((opt) => opt.id === configId);
+      if (!known) continue;
+      if (known.currentValue === value) continue;
+      const allowed = known.options.some((opt) => opt.value === value);
+      if (!allowed) continue;
+      if (appliedModel && configId === 'thought_level') {
+        await this.delay(400);
+      }
+      try {
+        current = await adapter.setConfigOption({
+          sessionId: setup.sessionId,
+          configId,
+          value,
+        });
+        if (configId === 'model') appliedModel = true;
+      } catch (err) {
+        console.warn(
+          `[SessionManager] Failed to apply session default ${configId}=${value}:`,
+          err instanceof Error ? err.message : err,
+        );
+      }
+    }
+
+    // Some model families reset the thinking level asynchronously after the
+    // model switch. Re-apply it once so the requested level wins.
+    const wantedThought = defaults.thought_level;
+    if (wantedThought) {
+      const applied = current.find((opt) => opt.id === 'thought_level');
+      if (applied && applied.currentValue !== wantedThought) {
+        await this.delay(800);
+        try {
+          current = await adapter.setConfigOption({
+            sessionId: setup.sessionId,
+            configId: 'thought_level',
+            value: wantedThought,
+          });
+        } catch {
+          /* keep the previous value */
+        }
+      }
+    }
+    return current;
+  }
+
+  private delay(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, ms);
+      timer.unref?.();
+    });
+  }
+
   async createSession(params: {
     workspaceId: string;
     additionalDirectories?: string[];
@@ -535,6 +641,10 @@ export class SessionManager {
         authErrorMessage: undefined,
       };
 
+      if (setup.configOptions.length > 0) {
+        this.configOptionCatalog = setup.configOptions;
+      }
+
       if (resolvedExtras.length > 0) {
         await this.workspaceRegistry.setSessionAdditionalDirs(setup.sessionId, resolvedExtras);
       }
@@ -559,10 +669,11 @@ export class SessionManager {
       this.workers.set(setup.sessionId, worker);
       this.inFlightAdapters.delete(adapter);
 
-      if (setup.configOptions.length > 0) {
+      const configOptions = await this.applySessionDefaults(adapter, setup);
+      if (configOptions.length > 0) {
         this.hub.publish(setup.sessionId, {
           type: 'config_updated',
-          configOptions: setup.configOptions,
+          configOptions,
         });
       }
       this.drainEarlyEvents(setup.sessionId);
@@ -641,7 +752,7 @@ export class SessionManager {
     }
 
     const agyCfg = await this.getEffectiveAgyConfig();
-    const adapter = this.spawnSessionAdapter(agyCfg, cwd);
+    const adapter = this.spawnSessionAdapter(agyCfg, cwd, sessionId);
     this.inFlightAdapters.add(adapter);
 
     try {
@@ -1018,6 +1129,31 @@ export class SessionManager {
       await this.closeSession(sessionId);
     }
     await this.workspaceRegistry.setSessionsArchived([sessionId], archived);
+  }
+
+  /** Marks a session as starred (重点会话) so the sidebar filter can isolate it. */
+  async setSessionStarred(sessionId: string, starred: boolean): Promise<void> {
+    validateSessionId(sessionId);
+    await this.workspaceRegistry.setSessionsStarred([sessionId], starred);
+  }
+
+  /**
+   * Grants or revokes the per-session approval exemption.
+   *
+   * The flag lives on the worker process, so a loaded session is restarted to
+   * pick up the new value; the CLI restores the conversation on `session/load`.
+   */
+  async setSessionSkipPermissions(sessionId: string, enabled: boolean): Promise<void> {
+    validateSessionId(sessionId);
+    await this.workspaceRegistry.setSessionsSkipPermissions([sessionId], enabled);
+    this.skipPermissionsSessions = enabled
+      ? new Set([...this.skipPermissionsSessions, sessionId])
+      : new Set([...this.skipPermissionsSessions].filter((id) => id !== sessionId));
+
+    const worker = this.workers.get(sessionId);
+    if (!worker) return;
+    await this.closeSessionLocked(sessionId);
+    await this.loadSessionLocked(sessionId);
   }
 
   async deleteWorkspaceAndArchiveSessions(

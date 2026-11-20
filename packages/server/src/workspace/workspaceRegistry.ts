@@ -241,6 +241,55 @@ export class WorkspaceRegistry {
     return nextArchived;
   }
 
+  /** Marks sessions as starred (重点会话); the flag is persisted in the config store. */
+  async setSessionsStarred(sessionIds: string[], starred: boolean): Promise<string[]> {
+    const validIds = Array.from(new Set(sessionIds.map((id) => validateSessionId(id))));
+    if (validIds.length === 0) {
+      const cfg = await this.configStore.load();
+      return cfg.starredSessionIds ?? [];
+    }
+    let nextStarred: string[] = [];
+    await this.configStore.update((cfg) => {
+      const current = new Set(cfg.starredSessionIds ?? []);
+      for (const sid of validIds) {
+        if (starred) {
+          current.add(sid);
+        } else {
+          current.delete(sid);
+        }
+      }
+      nextStarred = Array.from(current);
+      return {
+        ...cfg,
+        starredSessionIds: nextStarred,
+      };
+    });
+    return nextStarred;
+  }
+
+  /** Marks sessions as exempt from per-command approval. */
+  async setSessionsSkipPermissions(sessionIds: string[], enabled: boolean): Promise<string[]> {
+    const validIds = Array.from(new Set(sessionIds.map((id) => validateSessionId(id))));
+    if (validIds.length === 0) {
+      const cfg = await this.configStore.load();
+      return cfg.skipPermissionsSessionIds ?? [];
+    }
+    let next: string[] = [];
+    await this.configStore.update((cfg) => {
+      const current = new Set(cfg.skipPermissionsSessionIds ?? []);
+      for (const sid of validIds) {
+        if (enabled) {
+          current.add(sid);
+        } else {
+          current.delete(sid);
+        }
+      }
+      next = Array.from(current);
+      return { ...cfg, skipPermissionsSessionIds: next };
+    });
+    return next;
+  }
+
   /**
    * Auto-discovers workspaces from real session CWDs inside allowedRoots and binds
    * unbound non-archived sessions to matching workspaces automatically.

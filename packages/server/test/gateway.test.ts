@@ -111,6 +111,7 @@ describe('HttpWsGateway end-to-end (Mock ACP Server)', () => {
 
     gateway = createHttpWsGateway({
       runtimeConfig,
+      configStore,
       workspaceRegistry,
       diffArtifactService,
       sessionManager,
@@ -187,6 +188,75 @@ describe('HttpWsGateway end-to-end (Mock ACP Server)', () => {
     expect(rawArt.status).toBe(200);
     expect(rawArt.headers.get('X-Content-Type-Options')).toBe('nosniff');
     expect(await rawArt.text()).toBe('# Report');
+  });
+
+  it('persists session stars, per-session approval exemptions and session defaults', async () => {
+    const wsRes = await fetch(`${baseUrl}/api/workspaces`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: workspaceDir }),
+    });
+    const { workspace } = (await wsRes.json()) as { workspace: { id: string } };
+    const sessRes = await fetch(`${baseUrl}/api/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ workspaceId: workspace.id }),
+    });
+    const { snapshot } = (await sessRes.json()) as { snapshot: { sessionId: string } };
+    const sid = snapshot.sessionId;
+
+    const starRes = await fetch(`${baseUrl}/api/sessions/${sid}/star`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ starred: true }),
+    });
+    expect(starRes.status).toBe(200);
+    expect(await starRes.json()).toMatchObject({ ok: true, starred: true });
+
+    const skipRes = await fetch(`${baseUrl}/api/sessions/${sid}/skip-permissions`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: true }),
+    });
+    expect(skipRes.status).toBe(200);
+    expect(await skipRes.json()).toMatchObject({ ok: true, skipPermissions: true });
+
+    const badRes = await fetch(`${baseUrl}/api/sessions/${sid}/star`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ starred: 'yes' }),
+    });
+    expect(badRes.status).toBe(400);
+
+    const settingsRes = await fetch(`${baseUrl}/api/settings`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sessionDefaults: { model: 'gemini-4-hydrogen', thought_level: 'high' },
+      }),
+    });
+    expect(settingsRes.status).toBe(200);
+    expect(await settingsRes.json()).toMatchObject({
+      ok: true,
+      sessionDefaults: { model: 'gemini-4-hydrogen', thought_level: 'high' },
+    });
+
+    const saved = JSON.parse(await fs.readFile(path.join(tmpRoot, 'config.json'), 'utf8')) as {
+      starredSessionIds?: string[];
+      skipPermissionsSessionIds?: string[];
+      sessionDefaults?: Record<string, string>;
+    };
+    expect(saved.starredSessionIds).toContain(sid);
+    expect(saved.skipPermissionsSessionIds).toContain(sid);
+    expect(saved.sessionDefaults).toMatchObject({ model: 'gemini-4-hydrogen' });
+
+    const listRes = await fetch(`${baseUrl}/api/sessions`);
+    const listed = (await listRes.json()) as {
+      sessions: Array<{ sessionId: string; starred?: boolean; skipPermissions?: boolean }>;
+    };
+    const item = listed.sessions.find((s) => s.sessionId === sid);
+    expect(item?.starred).toBe(true);
+    expect(item?.skipPermissions).toBe(true);
   });
 
   it('streams prompts, handles HITL permissions, and replays delta events over WebSocket reconnect', async () => {

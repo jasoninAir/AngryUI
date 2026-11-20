@@ -1,5 +1,9 @@
 import type { AgyConfig, ServerConfig, Workspace } from './config.js';
-import type { SessionListItem, WorkspaceSessionGroup } from './session.js';
+import type {
+  ConfigOption,
+  SessionListItem,
+  WorkspaceSessionGroup,
+} from './session.js';
 import type { SessionSnapshot } from './snapshot.js';
 
 export interface HealthResponse {
@@ -15,6 +19,12 @@ export interface HealthResponse {
   agentCapabilities: Record<string, unknown> | null;
   authHealthy: boolean;
   authErrorMessage?: string;
+  /** Whether new `agy acp` workers run with --dangerously-skip-permissions. */
+  dangerouslySkipPermissions: boolean;
+  /** Config-option ids applied right after session/new (empty = follow the agent default). */
+  sessionDefaults: Record<string, string>;
+  /** Last known catalog of selectable config options (model / thought level / mode). */
+  configOptionCatalog: ConfigOption[];
   activeSessionCount: number;
   configSummary: {
     host: string;
@@ -124,6 +134,58 @@ export interface ArtifactContentResponse {
 
 export interface RenameWorkspaceRequest {
   name: string;
+}
+
+/** Single quota window (e.g. 5h rolling window, weekly window) of an account quota group. */
+export interface QuotaBucket {
+  /** Stable bucket identifier reported by the account API, e.g. `gemini-5h`. */
+  id: string;
+  /** Human readable window label, e.g. `Five Hour Limit Remaining`. */
+  label: string;
+  /** Window kind reported by the account API: `5h`, `weekly`, ... */
+  window: string;
+  /** Remaining share of the window in [0, 1]; null when the account did not report it. */
+  remaining: number | null;
+  /** ISO timestamp when the window resets; null when unknown. */
+  resetAt: string | null;
+  disabled: boolean;
+}
+
+/** Models sharing one quota pool, e.g. `Gemini Models`. */
+export interface QuotaGroup {
+  id: string;
+  name: string;
+  description: string | null;
+  buckets: QuotaBucket[];
+}
+
+export type QuotaUnavailableReason =
+  | 'not_configured'
+  | 'not_signed_in'
+  | 'token_expired'
+  | 'upstream_error'
+  | 'network_error'
+  | 'invalid_response';
+
+export interface QuotaSnapshot {
+  /** True when usable quota data was returned. */
+  available: boolean;
+  /**
+   * Where the numbers came from:
+   * - `app`: the running Antigravity desktop hub (authoritative, real balance)
+   * - `cli`: the CLI account endpoint (Code Assist view; may always read 100%)
+   */
+  source?: 'app' | 'cli';
+  /**
+   * True when the numbers come from the last snapshot taken while the
+   * Antigravity desktop hub was reachable (it is not running right now).
+   */
+  stale?: boolean;
+  reason?: QuotaUnavailableReason;
+  message?: string;
+  groups: QuotaGroup[];
+  /** ISO timestamp of the last successful account query. */
+  updatedAt: string | null;
 }
 
 export interface RenameSessionRequest {

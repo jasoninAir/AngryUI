@@ -1,13 +1,16 @@
 import * as os from 'node:os';
 import { SessionManager } from './acp/sessionManager.js';
+import { CredentialKeeper } from './auth/credential.js';
 import {
   ConfigStore,
   parseCliArgs,
   resolveRuntimeConfig,
 } from './config/configStore.js';
+import { detectPortConflict, formatPortConflict } from './config/portGuard.js';
 import { DiffArtifactService } from './diff/diffArtifactService.js';
 import { createHttpWsGateway } from './gateway/httpWsGateway.js';
 import { SessionEventHub } from './hub/sessionEventHub.js';
+import { QuotaService } from './quota/quotaService.js';
 import { WorkspaceRegistry } from './workspace/workspaceRegistry.js';
 
 function collectAccessibleUrls(host: string, port: number): string[] {
@@ -41,19 +44,45 @@ async function main(): Promise<void> {
     runtimeConfig,
   });
 
+  const quotaService = new QuotaService({
+    enabled: runtimeConfig.quota?.enabled ?? true,
+    tokenPath: runtimeConfig.quota?.tokenPath,
+    keychainService: runtimeConfig.quota?.keychainService,
+    keychainAccount: runtimeConfig.quota?.keychainAccount,
+    endpoint: runtimeConfig.quota?.endpoint,
+    cacheTtlMs: (runtimeConfig.quota?.cacheTtlSeconds ?? 60) * 1000,
+    clientVersion: async () => {
+      const health = await sessionManager.probeHealth();
+      return health.agentInfo?.version ?? null;
+    },
+  });
+
   const gateway = createHttpWsGateway({
     runtimeConfig,
+    configStore,
     workspaceRegistry,
     diffArtifactService,
     sessionManager,
     hub,
+    quotaService,
   });
+
+  // The Antigravity CLI refreshes its credential into the macOS keychain and
+  // removes the legacy token file, which silently unauthenticates headless
+  // workers. Mirror the keychain credential back so sessions keep working.
+  const credentialKeeper = new CredentialKeeper({
+    tokenPath: runtimeConfig.quota?.tokenPath,
+    keychainService: runtimeConfig.quota?.keychainService,
+    keychainAccount: runtimeConfig.quota?.keychainAccount,
+  });
+  credentialKeeper.start();
 
   let closing = false;
   const shutdown = async (signal: string) => {
     if (closing) return;
     closing = true;
     console.log(`\n[agy_acp] Received ${signal}, shutting down cleanly...`);
+    credentialKeeper.stop();
     await Promise.allSettled([gateway.close(), sessionManager.shutdownAll()]);
     process.exit(0);
   };
@@ -62,6 +91,16 @@ async function main(): Promise<void> {
   process.once('SIGTERM', () => void shutdown('SIGTERM'));
 
   const health = await sessionManager.probeHealth();
+
+  const conflict = await detectPortConflict(
+    runtimeConfig.server.port,
+    runtimeConfig.server.host === '0.0.0.0' ? '0.0.0.0' : runtimeConfig.server.host,
+  );
+  if (conflict) {
+    console.error(formatPortConflict(conflict));
+    process.exit(1);
+  }
+
   const bound = await gateway.listen(runtimeConfig.server.host, runtimeConfig.server.port);
   const urls = collectAccessibleUrls(runtimeConfig.server.host, bound.port);
 

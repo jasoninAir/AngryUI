@@ -13,18 +13,22 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { type WebSocket, WebSocketServer } from 'ws';
 import type { SessionManager } from '../acp/sessionManager.js';
+import type { ConfigStore } from '../config/configStore.js';
 import type { DiffArtifactService } from '../diff/diffArtifactService.js';
 import { AppError, NotFoundError, SecurityError, ValidationError } from '../errors.js';
 import type { SessionEventHub, WsClientSink } from '../hub/sessionEventHub.js';
+import type { QuotaService } from '../quota/quotaService.js';
 import { assertPathWithinRoots, validateSessionId } from '../security/pathGuard.js';
 import type { WorkspaceRegistry } from '../workspace/workspaceRegistry.js';
 
 export interface HttpWsGatewayDeps {
   runtimeConfig: AppConfig;
+  configStore: ConfigStore;
   workspaceRegistry: WorkspaceRegistry;
   diffArtifactService: DiffArtifactService;
   sessionManager: SessionManager;
   hub: SessionEventHub;
+  quotaService?: QuotaService;
   staticDir?: string;
 }
 
@@ -297,6 +301,21 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
     return c.json(health);
   });
 
+  // 1b. Account quota (Antigravity account API, cached server-side)
+  app.get('/api/quota', async (c) => {
+    if (!deps.quotaService) {
+      return c.json({
+        available: false,
+        reason: 'not_configured',
+        message: '额度查询未启用',
+        groups: [],
+        updatedAt: null,
+      });
+    }
+    const force = c.req.query('refresh') === '1';
+    return c.json(await deps.quotaService.getSnapshot({ force }));
+  });
+
   // 2. Workspaces CRUD
   app.get('/api/workspaces', async (c) => {
     const workspaces = await deps.workspaceRegistry.listWorkspaces();
@@ -437,6 +456,66 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
     }
     await deps.sessionManager.setSessionArchived(c.req.param('id'), body.archived);
     return c.json({ ok: true, archived: body.archived });
+  });
+
+  app.patch('/api/sessions/:id/skip-permissions', async (c) => {
+    const body = await readJsonBody<{ enabled?: unknown }>(c.req);
+    if (typeof body.enabled !== 'boolean') {
+      throw new ValidationError('enabled must be a boolean');
+    }
+    await deps.sessionManager.setSessionSkipPermissions(c.req.param('id'), body.enabled);
+    return c.json({ ok: true, skipPermissions: body.enabled });
+  });
+
+  app.patch('/api/sessions/:id/star', async (c) => {
+    const body = await readJsonBody<{ starred?: unknown }>(c.req);
+    if (typeof body.starred !== 'boolean') {
+      throw new ValidationError('starred must be a boolean');
+    }
+    await deps.sessionManager.setSessionStarred(c.req.param('id'), body.starred);
+    return c.json({ ok: true, starred: body.starred });
+  });
+
+  // Runtime settings the web console can toggle without restarting the server.
+  app.patch('/api/settings', async (c) => {
+    const body = await readJsonBody<{
+      dangerouslySkipPermissions?: unknown;
+      sessionDefaults?: unknown;
+    }>(c.req);
+    if (body.dangerouslySkipPermissions === undefined && body.sessionDefaults === undefined) {
+      throw new ValidationError('nothing to update');
+    }
+    if (
+      body.dangerouslySkipPermissions !== undefined &&
+      typeof body.dangerouslySkipPermissions !== 'boolean'
+    ) {
+      throw new ValidationError('dangerouslySkipPermissions must be a boolean');
+    }
+    let sessionDefaults: Record<string, string> | undefined;
+    if (body.sessionDefaults !== undefined) {
+      if (!isObject(body.sessionDefaults)) {
+        throw new ValidationError('sessionDefaults must be an object');
+      }
+      sessionDefaults = Object.fromEntries(
+        Object.entries(body.sessionDefaults).filter(
+          (entry): entry is [string, string] =>
+            typeof entry[1] === 'string' && entry[1].length > 0,
+        ),
+      );
+    }
+    const skipPermissions = body.dangerouslySkipPermissions as boolean | undefined;
+    const config = await deps.configStore.update((cfg) => ({
+      ...cfg,
+      ...(skipPermissions === undefined
+        ? {}
+        : { agy: { ...cfg.agy, dangerouslySkipPermissions: skipPermissions } }),
+      ...(sessionDefaults === undefined ? {} : { sessionDefaults }),
+    }));
+    return c.json({
+      ok: true,
+      dangerouslySkipPermissions: config.agy.dangerouslySkipPermissions ?? true,
+      sessionDefaults: config.sessionDefaults ?? {},
+    });
   });
 
   app.get('/api/sessions/:id/tree', async (c) => {
