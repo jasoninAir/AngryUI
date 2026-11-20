@@ -113,6 +113,9 @@ describe('ACP Adapter & SessionManager Integration (Mock ACP Server)', () => {
     expect(replyBlock?.type === 'text' ? replyBlock.text : '').toContain(
       'HTTPS_PROXY=http://127.0.0.1:7890',
     );
+    // The model in effect when the turn started is recorded on the reply
+    const modelId = afterEnv.configOptions.find((c) => c.id === 'model')?.currentValue;
+    expect(afterEnv.messages.at(-1)?.modelId).toBe(modelId);
   });
 
   it('handles embeddedContext files, images, config switching, and security limits', async () => {

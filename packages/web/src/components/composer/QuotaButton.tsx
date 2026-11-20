@@ -1,18 +1,42 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  formatQuotaCountdown,
   quotaGroupMatchesModel,
   quotaRemainingPercent,
   type QuotaBucket,
   type QuotaGroup,
 } from '@agy-acp/shared';
 import { Gauge, Loader2, RefreshCw, X } from 'lucide-react';
+import { useT } from '../../i18n';
 import { useAppStore } from '../../stores/appStore';
 
-function windowLabel(bucket: QuotaBucket): string {
-  if (bucket.window === '5h') return '5 小时窗口';
-  if (bucket.window === 'weekly') return '每周窗口';
+type Translate = ReturnType<typeof useT>;
+
+function windowLabel(t: Translate, bucket: QuotaBucket): string {
+  if (bucket.window === '5h') return t('quota.window5h');
+  if (bucket.window === 'weekly') return t('quota.windowWeekly');
   return bucket.label;
+}
+
+/** Localized reset countdown; mirrors formatQuotaCountdown from @agy-acp/shared. */
+function countdownLabel(t: Translate, resetAt: string | null | undefined): string {
+  if (!resetAt) return '';
+  const target = Date.parse(resetAt);
+  if (!Number.isFinite(target)) return '';
+  const minutes = Math.round((target - Date.now()) / 60000);
+  if (minutes <= 0) return t('quota.countdownReset');
+  if (minutes < 60) return t('quota.countdownMin', { count: minutes });
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    const rest = minutes % 60;
+    return rest > 0
+      ? t('quota.countdownHours', { h: hours, m: rest })
+      : t('quota.countdownHoursOnly', { h: hours });
+  }
+  const days = Math.floor(hours / 24);
+  const restHours = hours % 24;
+  return restHours > 0
+    ? t('quota.countdownDays', { d: days, h: restHours })
+    : t('quota.countdownDaysOnly', { d: days });
 }
 
 function barColor(percent: number | null): string {
@@ -41,15 +65,18 @@ function lowestPercent(groups: QuotaGroup[]): number | null {
   return Math.min(...percents);
 }
 
-function sourceLabel(quota: { source?: string; stale?: boolean } | null | undefined): string {
-  if (!quota?.source) return '账号接口';
+function sourceLabel(
+  t: Translate,
+  quota: { source?: string; stale?: boolean } | null | undefined,
+): string {
+  if (!quota?.source) return t('quota.sourceApi');
   const base =
     quota.source === 'app'
-      ? 'Antigravity 桌面端'
+      ? t('quota.sourceApp')
       : quota.source === 'cli_statusline'
-        ? 'Antigravity CLI (statusLine)'
-        : '账号接口';
-  return quota.stale ? `${base}（快照）` : base;
+        ? t('quota.sourceCli')
+        : t('quota.sourceApi');
+  return quota.stale ? `${base}${t('quota.staleSuffix')}` : base;
 }
 
 /**
@@ -57,6 +84,8 @@ function sourceLabel(quota: { source?: string; stale?: boolean } | null | undefi
  * account quota group (5h / weekly windows) with remaining share and reset time.
  */
 export function QuotaButton({ modelId }: { modelId?: string }) {
+  const t = useT();
+  const locale = useAppStore((s) => s.locale);
   const quota = useAppStore((s) => s.quota);
   const quotaLoading = useAppStore((s) => s.quotaLoading);
   const refreshQuota = useAppStore((s) => s.refreshQuota);
@@ -93,13 +122,13 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
         <div className="absolute right-0 bottom-full z-40 mb-2 w-[19rem] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-line bg-raised shadow-2xl shadow-black/50">
           <div className="flex items-center justify-between gap-2 border-b border-line px-3.5 py-2.5">
             <div className="min-w-0">
-              <div className="text-xs font-medium text-ink">账号额度</div>
+              <div className="text-xs font-medium text-ink">{t('quota.panel')}</div>
               <div className="truncate text-[10px] text-ink-3">
                 {quota?.updatedAt
-                  ? `${sourceLabel(quota)} · ${new Date(quota.updatedAt).toLocaleString('zh-CN', { hour12: false })}`
+                  ? `${sourceLabel(t, quota)} · ${new Date(quota.updatedAt).toLocaleString(locale, { hour12: false })}`
                   : quotaLoading
-                    ? '正在通过 CLI statusLine 获取实时额度...'
-                    : '尚未获取到额度数据'}
+                    ? t('quota.loadingLive')
+                    : t('quota.noData')}
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1">
@@ -107,8 +136,8 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
                 type="button"
                 onClick={() => void refreshQuota(true)}
                 className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-white/5 hover:text-ink disabled:opacity-40"
-                aria-label="刷新额度"
-                title="刷新额度"
+                aria-label={t('quota.refresh')}
+                title={t('quota.refresh')}
                 disabled={quotaLoading}
               >
                 {quotaLoading ? (
@@ -121,7 +150,7 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
                 type="button"
                 onClick={() => setOpen(false)}
                 className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-white/5 hover:text-ink"
-                aria-label="关闭额度面板"
+                aria-label={t('quota.close')}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -131,24 +160,22 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
           <div className="max-h-72 overflow-y-auto px-3.5 py-3">
             {available && quota?.stale ? (
               <div className="mb-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-200/90">
-                实时额度暂不可达（桌面端未运行且 CLI statusLine 刷新未完成），当前显示的是最近一次快照
-                {quota.updatedAt ? `（${new Date(quota.updatedAt).toLocaleString('zh-CN', { hour12: false })}）` : ''}
-                。可点击右上角刷新重试。
+                {t('quota.staleNotice', {
+                  time: quota.updatedAt
+                    ? new Date(quota.updatedAt).toLocaleString(locale, { hour12: false })
+                    : '-',
+                })}
               </div>
             ) : null}
             {available && quota?.source === 'cli' ? (
               <div className="mb-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-200/90">
-                未检测到运行中的桌面端，CLI statusLine 也未获取到额度数据。当前回退为账号接口参考值（可能恒为
-                100%，不是真实余额）。
+                {t('quota.cliFallback')}
               </div>
             ) : null}
             {!available ? (
               <div className="space-y-1.5">
-                <div className="text-xs text-ink-2">{quota?.message ?? '额度数据不可用'}</div>
-                <div className="text-[11px] leading-relaxed text-ink-3">
-                  额度来自本机 Antigravity CLI 的账号登录状态。请确认已执行 <code>agy acp --login</code>{' '}
-                  且 agy_acp 与 CLI 使用同一账号。
-                </div>
+                <div className="text-xs text-ink-2">{quota?.message ?? t('quota.unavailable')}</div>
+                <div className="text-[11px] leading-relaxed text-ink-3">{t('quota.loginHint')}</div>
               </div>
             ) : (
               <div className="space-y-3">
@@ -162,7 +189,7 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
                         </span>
                         {active && (
                           <span className="rounded bg-accent-soft px-1 py-px text-[9px] font-medium text-accent">
-                            当前模型
+                            {t('quota.currentModel')}
                           </span>
                         )}
                       </div>
@@ -173,12 +200,12 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
                       )}
                       {group.buckets.map((bucket) => {
                         const value = quotaRemainingPercent(bucket.remaining);
-                        const countdown = formatQuotaCountdown(bucket.resetAt);
+                        const countdown = countdownLabel(t, bucket.resetAt);
                         return (
                           <div key={bucket.id} className="space-y-1">
                             <div className="flex items-baseline justify-between gap-2">
                               <span className="truncate text-[11px] text-ink-2">
-                                {windowLabel(bucket)}
+                                {windowLabel(t, bucket)}
                               </span>
                               <span className={`shrink-0 text-[11px] font-medium tabular-nums ${textColor(value)}`}>
                                 {value === null ? '--' : `${value}%`}
@@ -193,7 +220,7 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
                             <div className="flex items-baseline justify-between gap-2">
                               <span className="truncate text-[10px] text-ink-3">{bucket.label}</span>
                               <span className="shrink-0 text-[10px] text-ink-3">
-                                {bucket.disabled ? '已停用' : (countdown ?? '')}
+                                {bucket.disabled ? t('quota.disabled') : countdown}
                               </span>
                             </div>
                           </div>
@@ -214,9 +241,9 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
         className={`inline-flex min-h-[28px] items-center gap-1.5 rounded-md px-2 py-1 text-[11px] transition-colors ${
           open ? 'bg-white/[0.07] text-ink' : 'text-ink-2 hover:bg-white/[0.04] hover:text-ink'
         }`}
-        aria-label="账号额度"
+        aria-label={t('quota.panel')}
         aria-expanded={open}
-        title="账号额度"
+        title={t('quota.panel')}
       >
         {quotaLoading && !available ? (
           <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-ink-3" />
@@ -224,7 +251,7 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
           <Gauge className="h-3.5 w-3.5 shrink-0" />
         )}
         <span className={`font-medium tabular-nums ${available ? textColor(percent) : 'text-ink-3'}`}>
-          {available ? (percent === null ? '--' : `${percent}%`) : quotaLoading ? '查询中' : '额度'}
+          {available ? (percent === null ? '--' : `${percent}%`) : quotaLoading ? t('quota.querying') : t('quota.label')}
         </span>
       </button>
     </div>

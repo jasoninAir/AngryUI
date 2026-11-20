@@ -1,19 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ConfigOption, FileMatch } from '@agy-acp/shared';
-import {
-  AtSign,
-  Check,
-  ChevronUp,
-  FileText,
-  ImagePlus,
-  Loader2,
-  Send,
-  Slash,
-  Square,
-  X,
-} from 'lucide-react';
+import { Check, ChevronUp, FileText, ImagePlus, Loader2, Send, Square, X } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
+import { useT } from '../../i18n';
 import { QuotaButton } from './QuotaButton';
 import { SkipPermissionsToggle } from './SkipPermissionsToggle';
 import {
@@ -23,12 +13,6 @@ import {
   isImeComposingEvent,
   replaceTriggerToken,
 } from './composerUtils';
-
-const CONFIG_LABELS: Record<string, string> = {
-  model: '模型',
-  thought_level: '思考',
-  mode: '模式',
-};
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_IMAGES_PER_PROMPT = 5;
@@ -48,7 +32,9 @@ interface AttachedFile {
   relativePath: string;
 }
 
-async function blobToBase64(blob: Blob): Promise<string> {
+type Translate = ReturnType<typeof useT>;
+
+async function blobToBase64(blob: Blob, t: Translate): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -56,20 +42,23 @@ async function blobToBase64(blob: Blob): Promise<string> {
       const idx = res.indexOf(',');
       resolve(idx >= 0 ? res.slice(idx + 1) : res);
     };
-    reader.onerror = () => reject(new Error('读取图片失败'));
+    reader.onerror = () => reject(new Error(t('composer.imageReadFailed')));
     reader.readAsDataURL(blob);
   });
 }
 
-async function compressImageIfNeeded(file: File): Promise<{ mimeType: string; data: string }> {
+async function compressImageIfNeeded(
+  file: File,
+  t: Translate,
+): Promise<{ mimeType: string; data: string }> {
   if (!ALLOWED_IMAGE_MIMES.has(file.type)) {
-    throw new Error('仅支持 PNG、JPEG、WebP 格式图片');
+    throw new Error(t('composer.imageUnsupported'));
   }
 
   if (file.size <= MAX_IMAGE_BYTES) {
     return {
       mimeType: file.type,
-      data: await blobToBase64(file),
+      data: await blobToBase64(file, t),
     };
   }
 
@@ -84,7 +73,7 @@ async function compressImageIfNeeded(file: File): Promise<{ mimeType: string; da
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('无法初始化图片压缩上下文');
+    if (!ctx) throw new Error(t('composer.imageContextFailed'));
     ctx.drawImage(bitmap, 0, 0, width, height);
 
     const targetMime = file.type === 'image/png' ? 'image/jpeg' : file.type;
@@ -95,11 +84,11 @@ async function compressImageIfNeeded(file: File): Promise<{ mimeType: string; da
       if (blob && blob.size <= MAX_IMAGE_BYTES) {
         return {
           mimeType: targetMime,
-          data: await blobToBase64(blob),
+          data: await blobToBase64(blob, t),
         };
       }
     }
-    throw new Error('图片体积超过 5 MB 限制，请换用更小图片');
+    throw new Error(t('composer.imageTooLarge'));
   } finally {
     bitmap.close();
   }
@@ -127,6 +116,7 @@ function ConfigPickerPopover({
   onSelect: (value: string) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const grouped = useMemo(() => {
     const groups = new Map<string, typeof option.options>();
     for (const item of option.options) {
@@ -180,7 +170,7 @@ function ConfigPickerPopover({
             type="button"
             onClick={onClose}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-slate-800 hover:text-white"
-            aria-label="关闭"
+            aria-label={t('common.close')}
           >
             <X className="h-4 w-4" />
           </button>
@@ -231,6 +221,7 @@ function ConfigPickerPopover({
 }
 
 export function Composer() {
+  const t = useT();
   const activeSessionId = useAppStore((s) => s.activeSessionId);
   const snapshots = useAppStore((s) => s.snapshots);
   const sendPrompt = useAppStore((s) => s.sendPrompt);
@@ -388,13 +379,13 @@ export function Composer() {
 
     const remainingSlots = Math.max(0, MAX_IMAGES_PER_PROMPT - images.length);
     if (remainingSlots === 0) {
-      setLocalError(`单条消息最多附加 ${MAX_IMAGES_PER_PROMPT} 张图片`);
+      setLocalError(t('composer.maxImages', { count: MAX_IMAGES_PER_PROMPT }));
       return;
     }
 
     for (const item of items.slice(0, remainingSlots)) {
       try {
-        const compressed = await compressImageIfNeeded(item);
+        const compressed = await compressImageIfNeeded(item, t);
         const previewUrl = `data:${compressed.mimeType};base64,${compressed.data}`;
         setImages((prev) =>
           prev.length >= MAX_IMAGES_PER_PROMPT
@@ -411,11 +402,13 @@ export function Composer() {
               ],
         );
       } catch (err) {
-        setLocalError(err instanceof Error ? err.message : '图片处理失败');
+        setLocalError(err instanceof Error ? err.message : t('composer.imageFailed'));
       }
     }
     if (items.length > remainingSlots) {
-      setLocalError(`单条消息最多附加 ${MAX_IMAGES_PER_PROMPT} 张图片，已截取前 ${remainingSlots} 张`);
+      setLocalError(
+        t('composer.maxImagesCut', { count: MAX_IMAGES_PER_PROMPT, kept: remainingSlots }),
+      );
     }
   };
 
@@ -492,19 +485,6 @@ export function Composer() {
     }
   };
 
-  const insertHelperTrigger = (char: '/' | '@') => {
-    const el = textareaRef.current;
-    const prefix = text.length > 0 && !/\s$/.test(text) ? ' ' : '';
-    const nextText = `${text}${prefix}${char}`;
-    const nextPos = nextText.length;
-    setText(nextText);
-    setCursorPos(nextPos);
-    requestAnimationFrame(() => {
-      el?.focus();
-      el?.setSelectionRange(nextPos, nextPos);
-    });
-  };
-
   return (
     <div
       className="safe-bottom relative flex-none border-t border-line bg-canvas/85 px-3 pt-3 pb-3 backdrop-blur-xl sm:px-5"
@@ -521,7 +501,7 @@ export function Composer() {
         <div className="absolute right-2.5 bottom-full left-2.5 z-30 mb-1.5 max-h-60 overflow-y-auto rounded-2xl border border-slate-700/80 bg-slate-900 shadow-2xl sm:right-3 sm:left-3">
           {trigger?.trigger === '/' ? (
             commandResults.length === 0 ? (
-              <div className="px-3 py-3 text-xs text-slate-400">未找到匹配的命令或技能</div>
+              <div className="px-3 py-3 text-xs text-slate-400">{t('composer.noCommands')}</div>
             ) : (
               commandResults.map((cmd, idx) => (
                 <button
@@ -547,10 +527,10 @@ export function Composer() {
           ) : fileLoading ? (
             <div className="flex items-center gap-2 px-3 py-3 text-xs text-slate-400">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              检索工作区文件...
+              {t('composer.searchingFiles')}
             </div>
           ) : fileResults.length === 0 ? (
-            <div className="px-3 py-3 text-xs text-slate-400">未找到匹配的工作区文件</div>
+            <div className="px-3 py-3 text-xs text-slate-400">{t('composer.noFiles')}</div>
           ) : (
             fileResults.map((f, idx) => (
               <button
@@ -571,7 +551,7 @@ export function Composer() {
                 </div>
                 {f.rootIndex > 0 && (
                   <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">
-                    附加目录
+                    {t('composer.extraDir')}
                   </span>
                 )}
               </button>
@@ -597,7 +577,7 @@ export function Composer() {
                     type="button"
                     onClick={() => setFiles((prev) => prev.filter((x) => x.path !== f.path))}
                     className="ml-0.5 rounded p-0.5 hover:bg-sky-500/20"
-                    aria-label={`移除文件 ${f.name}`}
+                    aria-label={t('composer.removeFile', { name: f.name })}
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -617,7 +597,7 @@ export function Composer() {
                     type="button"
                     onClick={() => setImages((prev) => prev.filter((x) => x.id !== img.id))}
                     className="absolute top-0.5 right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/75 text-white hover:bg-rose-600"
-                    aria-label="移除图片"
+                    aria-label={t('composer.removeImage')}
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -647,30 +627,10 @@ export function Composer() {
             disabled={isAwaitingPermission}
             onClick={() => fileInputRef.current?.click()}
             className="flex h-10 w-9 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-white/5 hover:text-ink disabled:opacity-40"
-            aria-label="上传图片"
-            title="上传图片"
+            aria-label={t('composer.uploadImage')}
+            title={t('composer.uploadImage')}
           >
             <ImagePlus className="h-4.5 w-4.5" />
-          </button>
-          <button
-            type="button"
-            disabled={isAwaitingPermission}
-            onClick={() => insertHelperTrigger('/')}
-            className="flex h-10 w-8 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-white/5 hover:text-ink disabled:opacity-40"
-            aria-label="插入命令"
-            title="/ 命令与技能"
-          >
-            <Slash className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            disabled={isAwaitingPermission}
-            onClick={() => insertHelperTrigger('@')}
-            className="flex h-10 w-8 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-white/5 hover:text-ink disabled:opacity-40"
-            aria-label="引用文件"
-            title="@ 引用文件"
-          >
-            <AtSign className="h-4 w-4" />
           </button>
         </div>
 
@@ -680,9 +640,7 @@ export function Composer() {
           value={text}
           disabled={isAwaitingPermission}
           placeholder={
-            isAwaitingPermission
-              ? '请先处理上方的权限审批...'
-              : '输入指令（/ 技能 · @ 文件）'
+            isAwaitingPermission ? t('composer.placeholderPermission') : t('composer.placeholder')
           }
           onChange={(e) => {
             setText(e.target.value);
@@ -726,8 +684,8 @@ export function Composer() {
             type="button"
             onClick={() => cancelActiveTurn(snapshot.sessionId)}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-500 text-white transition-colors hover:bg-rose-400 active:scale-95"
-            aria-label="停止生成"
-            title="停止生成"
+            aria-label={t('composer.stop')}
+            title={t('composer.stop')}
           >
             <Square className="h-4 w-4 fill-current" />
           </button>
@@ -737,7 +695,7 @@ export function Composer() {
             disabled={!canSend}
             onClick={handleSend}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-canvas transition-colors hover:brightness-110 disabled:bg-white/10 disabled:text-ink-3"
-            aria-label="发送"
+            aria-label={t('composer.send')}
           >
             <Send className="h-4 w-4" />
           </button>
@@ -750,7 +708,14 @@ export function Composer() {
           {snapshot.configOptions.map((opt) => {
             const currentLabel =
               opt.options.find((o) => o.value === opt.currentValue)?.name ?? opt.currentValue;
-            const shortLabel = CONFIG_LABELS[opt.id] ?? opt.name;
+            const shortLabel =
+              opt.id === 'model'
+                ? t('composer.configModel')
+                : opt.id === 'thought_level'
+                  ? t('composer.configThought')
+                  : opt.id === 'mode'
+                    ? t('composer.configMode')
+                    : opt.name;
             return (
               <button
                 key={opt.id}

@@ -79,6 +79,10 @@ export type DomainEvent =
       reason?: string;
     }
   | {
+      type: 'model_used';
+      modelId: string;
+    }
+  | {
       type: 'turn_completed';
       stopReason?: string;
     }

@@ -5,6 +5,7 @@ import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import { Check, Copy } from 'lucide-react';
+import { useT } from '../../i18n';
 
 let mermaidInitPromise: Promise<typeof import('mermaid').default> | null = null;
 let mermaidRenderSeq = 0;
@@ -43,6 +44,7 @@ class MermaidErrorBoundary extends React.Component<
 }
 
 function MermaidDiagram({ chart }: { chart: string }) {
+  const t = useT();
   const reactId = useId().replace(/:/g, '');
   const seqRef = useRef(0);
   const [svg, setSvg] = useState<string | null>(null);
@@ -69,7 +71,7 @@ function MermaidDiagram({ chart }: { chart: string }) {
   if (failed) {
     return (
       <div className="my-2 rounded-lg border border-amber-500/30 bg-slate-900/90 p-3 text-xs">
-        <div className="mb-1 text-amber-400">Mermaid 渲染失败，已回退源码展示：</div>
+        <div className="mb-1 text-amber-400">{t('md.mermaidFailed')}</div>
         <pre className="overflow-x-auto font-mono text-slate-300">{chart}</pre>
       </div>
     );
@@ -78,7 +80,7 @@ function MermaidDiagram({ chart }: { chart: string }) {
   if (!svg) {
     return (
       <div className="my-2 rounded-lg border border-slate-800 bg-slate-900/70 p-3 text-xs text-slate-400">
-        正在渲染图表...
+        {t('md.rendering')}
       </div>
     );
   }
@@ -109,6 +111,7 @@ function CodeBlockWithCopy({
   codeText: string;
   children: React.ReactNode;
 }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -142,7 +145,7 @@ function CodeBlockWithCopy({
           className="inline-flex min-h-[28px] items-center gap-1 rounded px-2 py-0.5 text-slate-300 hover:bg-slate-800 active:bg-slate-700"
         >
           {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
-          <span>{copied ? '已复制' : '复制'}</span>
+          <span>{copied ? t('md.copied') : t('md.copy')}</span>
         </button>
       </div>
       <div className="overflow-x-auto p-3 text-xs leading-relaxed">

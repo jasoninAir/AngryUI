@@ -24,7 +24,7 @@ export function createEmptySnapshot(init: InitSnapshotParams): SessionSnapshot {
     workspaceId: init.workspaceId,
     cwd: init.cwd,
     additionalDirectories: init.additionalDirectories ? [...init.additionalDirectories] : [],
-    title: init.title || '新会话',
+    title: init.title || '',
     status: 'idle',
     isLoaded: true,
     epoch: init.epoch ?? generateEpoch(),
@@ -117,7 +117,7 @@ export function applyDomainEventToSnapshot(
           : m,
       );
       const maybeTitle =
-        snapshot.messages.length === 0 && (snapshot.title === '新会话' || !snapshot.title)
+        snapshot.messages.length === 0 && !snapshot.title
           ? deriveTitleFromUserText(event.text)
           : null;
       return {
@@ -202,7 +202,7 @@ export function applyDomainEventToSnapshot(
           id: `tool-${event.toolCallId}`,
           type: 'tool_call',
           toolCallId: event.toolCallId,
-          title: event.title ?? '工具调用',
+          title: event.title ?? '',
           kind: event.kind,
           status: event.status ?? 'pending',
           rawInput: event.rawInput,
@@ -271,6 +271,14 @@ export function applyDomainEventToSnapshot(
         error: event.status === 'running' || event.status === 'idle' ? null : snapshot.error,
         updatedAt: timestamp,
       };
+    }
+
+    case 'model_used': {
+      const ensured = getOrCreateActiveAssistantMessage(snapshot.messages, timestamp);
+      const idx = ensured.length - 1;
+      const next = ensured.slice();
+      next[idx] = { ...ensured[idx]!, modelId: event.modelId };
+      return { ...snapshot, messages: next, updatedAt: timestamp };
     }
 
     case 'turn_completed': {

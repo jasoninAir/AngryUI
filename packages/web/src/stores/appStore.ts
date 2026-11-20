@@ -10,11 +10,29 @@ import {
   type WorkspaceSessionGroup,
 } from '@agy-acp/shared';
 import { create } from 'zustand';
+import {
+  getCurrentLocale,
+  setCurrentLocale,
+  t,
+  type Locale,
+} from '../i18n/core';
 import { api } from '../services/api';
 import { wsClient, type WsConnectionStatus } from '../services/wsClient';
 
 const ACTIVE_SESSION_STORAGE_KEY = 'agy_acp_active_session';
 const SIDEBAR_PINNED_STORAGE_KEY = 'agy_acp_sidebar_pinned';
+const LOCALE_STORAGE_KEY = 'agy_acp_locale';
+
+const initialLocale = getCurrentLocale();
+setCurrentLocale(initialLocale);
+
+function writeStoredLocale(locale: Locale): void {
+  try {
+    window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+  } catch {
+    // Ignore storage error
+  }
+}
 
 function readStoredSidebarPinned(): boolean {
   try {
@@ -77,6 +95,7 @@ interface AppState {
   quota: QuotaSnapshot | null;
   quotaLoading: boolean;
   globalError: string | null;
+  locale: Locale;
 
   init: () => Promise<void>;
   setSidebarOpen: (open: boolean) => void;
@@ -84,6 +103,7 @@ interface AppState {
   setShowArchived: (show: boolean) => void;
   setInspectorOpen: (open: boolean, tab?: 'changes' | 'artifacts' | 'files') => void;
   setSettingsOpen: (open: boolean) => void;
+  setLocale: (locale: Locale) => void;
   clearError: () => void;
 
   refreshHealth: () => Promise<void>;
@@ -152,6 +172,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   quota: null,
   quotaLoading: false,
   globalError: null,
+  locale: initialLocale,
 
   async init() {
     if (get().initialized) return;
@@ -199,6 +220,11 @@ export const useAppStore = create<AppState>((set, get) => ({
       inspectorTab: tab ?? state.inspectorTab,
     })),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+  setLocale: (locale) => {
+    setCurrentLocale(locale);
+    writeStoredLocale(locale);
+    set({ locale });
+  },
   clearError: () => set({ globalError: null }),
 
   async refreshHealth() {
@@ -206,7 +232,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       const health = await api.fetchHealth();
       set({ health });
     } catch (err) {
-      set({ globalError: err instanceof Error ? err.message : '无法连接服务健康接口' });
+      set({ globalError: err instanceof Error ? err.message : t('store.healthUnreachable') });
     }
   },
 
@@ -220,7 +246,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         quota: {
           available: false,
           reason: 'network_error',
-          message: err instanceof Error ? err.message : '额度查询失败',
+          message: err instanceof Error ? err.message : t('store.quotaFailed'),
           groups: [],
           updatedAt: null,
         },
@@ -235,7 +261,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       const res = await api.fetchWorkspaces();
       set({ workspaces: res.workspaces, homeDir: res.homeDir });
     } catch (err) {
-      set({ globalError: err instanceof Error ? err.message : '加载工作区列表失败' });
+      set({ globalError: err instanceof Error ? err.message : t('store.workspacesFailed') });
     }
   },
 
@@ -252,7 +278,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           : {}),
       }));
     } catch (err) {
-      set({ globalError: err instanceof Error ? err.message : '加载会话列表失败' });
+      set({ globalError: err instanceof Error ? err.message : t('store.sessionsFailed') });
     }
   },
 
@@ -389,7 +415,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     } catch (err) {
       set({
         loadingSessionId: null,
-        globalError: err instanceof Error ? err.message : '创建会话失败',
+        globalError: err instanceof Error ? err.message : t('store.createSessionFailed'),
       });
       throw err;
     }
@@ -426,7 +452,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     } catch (err) {
       set({
         loadingSessionId: null,
-        globalError: err instanceof Error ? err.message : '加载会话失败',
+        globalError: err instanceof Error ? err.message : t('store.loadSessionFailed'),
       });
       throw err;
     }
@@ -464,7 +490,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     } catch (err) {
       set({
         loadingSessionId: null,
-        globalError: err instanceof Error ? err.message : '恢复会话失败',
+        globalError: err instanceof Error ? err.message : t('store.recoverFailed'),
       });
     }
   },
@@ -498,7 +524,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   async sendPrompt(text, files, images) {
     const sid = get().activeSessionId;
     if (!sid) {
-      set({ globalError: '请先选择或新建一个会话' });
+      set({ globalError: t('store.selectSessionFirst') });
       return;
     }
     const ok = wsClient.send({
@@ -509,7 +535,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       images,
     });
     if (!ok) {
-      set({ globalError: 'WebSocket 正在重连中，请稍后再试' });
+      set({ globalError: t('store.wsReconnecting') });
     }
   },
 
@@ -521,7 +547,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       optionId,
     });
     if (!ok) {
-      set({ globalError: 'WebSocket 未连接，请等待重连后重试审批' });
+      set({ globalError: t('store.wsNotConnectedApproval') });
     }
     return ok;
   },
@@ -534,7 +560,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       value,
     });
     if (!ok) {
-      set({ globalError: 'WebSocket 未连接，无法切换配置' });
+      set({ globalError: t('store.wsNotConnectedConfig') });
     }
   },
 

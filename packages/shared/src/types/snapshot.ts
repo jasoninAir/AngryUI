@@ -46,6 +46,8 @@ export interface ChatMessage {
   images?: ChatAttachmentImage[];
   blocks?: MessageBlock[];
   stopReason?: string;
+  /** Model config value in effect when this turn was started. */
+  modelId?: string;
 }
 
 export interface SessionErrorInfo {

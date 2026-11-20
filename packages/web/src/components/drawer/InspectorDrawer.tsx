@@ -23,6 +23,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { useT } from '../../i18n';
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
 import { MarkdownRenderer } from '../markdown/MarkdownRenderer';
@@ -44,6 +45,7 @@ function ArtifactTree({
   entries: ArtifactEntry[];
   onSelect: (entry: ArtifactEntry) => void;
 }) {
+  const t = useT();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
   return (
@@ -126,6 +128,7 @@ function ProjectDirTree({
   onToggleDir: (relPath: string) => void;
   onSelectFile: (entry: WorkspaceTreeEntry) => void;
 }) {
+  const t = useT();
   const entries = entriesByDir[relativePath] ?? [];
   return (
     <div className="space-y-0.5">
@@ -154,7 +157,7 @@ function ProjectDirTree({
                 <div className="ml-4 border-l border-line pl-2">
                   {entriesByDir[entry.relativePath] &&
                   entriesByDir[entry.relativePath]!.length === 0 ? (
-                    <div className="px-2 py-1 text-[11px] text-ink-3">空目录</div>
+                    <div className="px-2 py-1 text-[11px] text-ink-3">{t('inspector.emptySubDir')}</div>
                   ) : (
                     <ProjectDirTree
                       entriesByDir={entriesByDir}
@@ -200,6 +203,7 @@ function ProjectDirTree({
 }
 
 export function InspectorDrawer() {
+  const t = useT();
   const inspectorOpen = useAppStore((s) => s.inspectorOpen);
   const inspectorTab = useAppStore((s) => s.inspectorTab);
   const setInspectorOpen = useAppStore((s) => s.setInspectorOpen);
@@ -258,7 +262,7 @@ export function InspectorDrawer() {
         setTreeEntriesByDir({ '': res.entries });
       })
       .catch((err) => {
-        setTreeError(err instanceof Error ? err.message : '读取项目目录树失败');
+        setTreeError(err instanceof Error ? err.message : t('inspector.errTree'));
       })
       .finally(() => setTreeLoading(false));
   };
@@ -277,7 +281,7 @@ export function InspectorDrawer() {
           setArtifactEntries(res.entries);
         })
         .catch((err) => {
-          setArtifactError(err instanceof Error ? err.message : '加载产物列表失败');
+          setArtifactError(err instanceof Error ? err.message : t('inspector.errArtifacts'));
         })
         .finally(() => setArtifactsLoading(false));
     } else if (inspectorTab === 'files') {
@@ -295,7 +299,7 @@ export function InspectorDrawer() {
       const res = await api.fetchSessionFileDiff(activeSessionId, filePath);
       setFileDiff(res);
     } catch (err) {
-      setDiffError(err instanceof Error ? err.message : '读取 Diff 失败');
+      setDiffError(err instanceof Error ? err.message : t('inspector.errDiff'));
     } finally {
       setDiffLoading(false);
     }
@@ -309,7 +313,7 @@ export function InspectorDrawer() {
       const res = await api.fetchArtifactContent(activeSessionId, entry.relativePath);
       setSelectedArtifact(res);
     } catch (err) {
-      setArtifactError(err instanceof Error ? err.message : '读取产物失败');
+      setArtifactError(err instanceof Error ? err.message : t('inspector.errArtifact'));
     } finally {
       setArtifactsLoading(false);
     }
@@ -324,7 +328,7 @@ export function InspectorDrawer() {
         const res = await api.fetchSessionTree(activeSessionId, treeRootIndex, relPath);
         setTreeEntriesByDir((prev) => ({ ...prev, [relPath]: res.entries }));
       } catch (err) {
-        setTreeError(err instanceof Error ? err.message : '加载子目录失败');
+        setTreeError(err instanceof Error ? err.message : t('inspector.errSubDir'));
       } finally {
         setLoadingTreeDirs((prev) => ({ ...prev, [relPath]: false }));
       }
@@ -342,7 +346,7 @@ export function InspectorDrawer() {
       );
       setSelectedProjectFile(preview);
     } catch (err) {
-      setTreeError(err instanceof Error ? err.message : '读取文件内容失败');
+      setTreeError(err instanceof Error ? err.message : t('inspector.errFile'));
     } finally {
       setTreeLoading(false);
     }
@@ -362,7 +366,7 @@ export function InspectorDrawer() {
           setArtifactEntries(res.entries);
         })
         .catch((err) => {
-          setArtifactError(err instanceof Error ? err.message : '加载产物失败');
+          setArtifactError(err instanceof Error ? err.message : t('inspector.errArtifacts'));
         })
         .finally(() => setArtifactsLoading(false));
     } else if (inspectorTab === 'files') {
@@ -397,7 +401,7 @@ export function InspectorDrawer() {
                   : 'text-ink-2 hover:text-ink'
               }`}
             >
-              Changes {diffSummary?.isGitRepo ? `(${diffSummary.files.length})` : ''}
+              {t('inspector.changes')} {diffSummary?.isGitRepo ? `(${diffSummary.files.length})` : ''}
             </button>
             <button
               type="button"
@@ -408,7 +412,7 @@ export function InspectorDrawer() {
                   : 'text-ink-2 hover:text-ink'
               }`}
             >
-              Artifacts
+              {t('inspector.artifacts')}
             </button>
             <button
               type="button"
@@ -419,7 +423,7 @@ export function InspectorDrawer() {
                   : 'text-ink-2 hover:text-ink'
               }`}
             >
-              目录树
+              {t('inspector.files')}
             </button>
           </div>
 
@@ -428,7 +432,7 @@ export function InspectorDrawer() {
               type="button"
               onClick={handleRefresh}
               className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-2 hover:bg-white/5 hover:text-ink"
-              aria-label="刷新"
+              aria-label={t('inspector.refresh')}
             >
               <RefreshCw className="h-4 w-4" />
             </button>
@@ -436,7 +440,7 @@ export function InspectorDrawer() {
               type="button"
               onClick={() => setInspectorOpen(false)}
               className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-2 hover:bg-white/5 hover:text-ink"
-              aria-label="关闭检查抽屉"
+              aria-label={t('inspector.close')}
             >
               <X className="h-5 w-5" />
             </button>
@@ -449,11 +453,11 @@ export function InspectorDrawer() {
             !diffSummary ? (
               <div className="flex items-center justify-center py-12 text-xs text-ink-2">
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                正在检测 Git 变更...
+                {t('inspector.detecting')}
               </div>
             ) : !diffSummary.isGitRepo ? (
               <div className="rounded-xl border border-line bg-surface/50 p-6 text-center text-xs text-ink-2">
-                当前工作区不是 Git 仓库，无代码 Diff 可展示。
+                {t('inspector.notGit')}
               </div>
             ) : selectedFile ? (
               <div className="space-y-3">
@@ -466,7 +470,7 @@ export function InspectorDrawer() {
                   className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs text-ink hover:bg-white/5"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
-                  返回文件列表
+                  {t('inspector.backToList')}
                 </button>
                 <div className="truncate font-mono text-xs font-medium text-accent">
                   {selectedFile}
@@ -474,7 +478,7 @@ export function InspectorDrawer() {
                 {diffLoading ? (
                   <div className="flex items-center gap-2 py-8 text-xs text-ink-2">
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    加载 Diff 中...
+                    {t('inspector.loadingDiff')}
                   </div>
                 ) : diffError ? (
                   <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 p-3 text-xs text-rose-300">
@@ -497,12 +501,12 @@ export function InspectorDrawer() {
                   <GitBranch className="h-4 w-4 text-accent" />
                   <span className="font-mono">{diffSummary.branch || 'HEAD'}</span>
                   <span className="text-ink-3">·</span>
-                  <span>{diffSummary.files.length} 个变更文件</span>
+                  <span>{t('inspector.changedFiles', { count: diffSummary.files.length })}</span>
                 </div>
 
                 {diffSummary.files.length === 0 ? (
                   <div className="rounded-xl border border-line bg-surface/40 p-6 text-center text-xs text-ink-3">
-                    工作区干净，暂无未提交变更。
+                    {t('inspector.clean')}
                   </div>
                 ) : (
                   <div className="space-y-1.5">
@@ -557,7 +561,7 @@ export function InspectorDrawer() {
                     className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs text-ink hover:bg-white/5"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
-                    返回目录树
+                    {t('inspector.backToTree')}
                   </button>
                   <span className="text-[11px] text-ink-3">
                     {selectedProjectFile.size < 1024
@@ -598,7 +602,7 @@ export function InspectorDrawer() {
                             : 'border border-line bg-surface text-ink-2 hover:bg-white/5'
                         }`}
                       >
-                        {root.index === 0 ? `主目录: ${root.label}` : `附加: ${root.label}`}
+                        {root.index === 0 ? t('inspector.mainDir', { label: root.label }) : t('inspector.extraDir', { label: root.label })}
                       </button>
                     ))}
                   </div>
@@ -619,11 +623,11 @@ export function InspectorDrawer() {
                 {treeLoading && !treeEntriesByDir[''] ? (
                   <div className="flex items-center justify-center py-12 text-xs text-ink-2">
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    加载项目目录树中...
+                    {t('inspector.loadingTree')}
                   </div>
                 ) : (treeEntriesByDir[''] ?? []).length === 0 ? (
                   <div className="rounded-xl border border-line bg-surface/40 p-6 text-center text-xs text-ink-3">
-                    当前目录为空。
+                    {t('inspector.emptyDir')}
                   </div>
                 ) : (
                   <ProjectDirTree
@@ -646,7 +650,7 @@ export function InspectorDrawer() {
                   className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs text-ink hover:bg-white/5"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
-                  返回目录
+                  {t('inspector.backToDir')}
                 </button>
                 {selectedArtifact.encoding === 'base64' &&
                   selectedArtifact.mimeType.startsWith('image/') && (
@@ -704,14 +708,17 @@ export function InspectorDrawer() {
                 </pre>
               ) : (
                 <div className="rounded-xl border border-line bg-surface/60 p-4 text-xs text-ink-2">
-                  二进制产物 ({selectedArtifact.mimeType}, {selectedArtifact.size} bytes)
+                  {t('inspector.binaryArtifact', {
+                    mime: selectedArtifact.mimeType,
+                    size: selectedArtifact.size,
+                  })}
                 </div>
               )}
             </div>
           ) : artifactsLoading ? (
             <div className="flex items-center justify-center py-12 text-xs text-ink-2">
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              读取 Artifacts 中...
+              {t('inspector.loadingArtifacts')}
             </div>
           ) : artifactError ? (
             <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 p-3 text-xs text-rose-300">
@@ -719,7 +726,7 @@ export function InspectorDrawer() {
             </div>
           ) : !artifactsExists || artifactEntries.length === 0 ? (
             <div className="rounded-xl border border-line bg-surface/40 p-6 text-center text-xs text-ink-3">
-              当前会话目录（brain/{activeSessionId.slice(0, 8)}...）暂无产物文件。
+              {t('inspector.noArtifacts', { id: activeSessionId.slice(0, 8) })}
             </div>
           ) : (
             <ArtifactTree entries={artifactEntries} onSelect={(e) => void openArtifact(e)} />

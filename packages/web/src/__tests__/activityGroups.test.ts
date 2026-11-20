@@ -54,9 +54,12 @@ describe('isActivityRunning', () => {
 });
 
 describe('describeActivity', () => {
-  it('summarizes thinking and tool counts', () => {
-    expect(describeActivity([thought('t1'), tool('x1'), tool('x2')])).toBe('思考 · 2 个工具调用');
-    expect(describeActivity([thought('t1')])).toBe('思考');
-    expect(describeActivity([tool('x1')])).toBe('1 个工具调用');
+  it('counts thinking blocks and tool calls', () => {
+    expect(describeActivity([thought('t1'), tool('x1'), tool('x2')])).toEqual({
+      thoughts: 1,
+      tools: 2,
+    });
+    expect(describeActivity([thought('t1')])).toEqual({ thoughts: 1, tools: 0 });
+    expect(describeActivity([tool('x1')])).toEqual({ thoughts: 0, tools: 1 });
   });
 });

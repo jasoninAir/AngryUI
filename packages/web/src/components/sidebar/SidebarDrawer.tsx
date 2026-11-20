@@ -23,20 +23,23 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { useT, type Locale } from '../../i18n';
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
 
-function formatSessionTime(updatedAt: string | null): string {
-  if (!updatedAt) return '时间未知';
+type Translate = ReturnType<typeof useT>;
+
+function formatSessionTime(t: Translate, locale: Locale, updatedAt: string | null): string {
+  if (!updatedAt) return t('time.unknown');
   const date = new Date(updatedAt);
-  if (Number.isNaN(date.getTime()) || date.getUTCFullYear() <= 1) return '时间未知';
+  if (Number.isNaN(date.getTime()) || date.getUTCFullYear() <= 1) return t('time.unknown');
   const now = Date.now();
   const diffMin = Math.floor((now - date.getTime()) / 60_000);
-  if (diffMin < 1) return '刚刚';
-  if (diffMin < 60) return `${diffMin} 分钟前`;
+  if (diffMin < 1) return t('time.justNow');
+  if (diffMin < 60) return t('time.minutes', { count: diffMin });
   const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr} 小时前`;
-  return date.toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' });
+  if (diffHr < 24) return t('time.hours', { count: diffHr });
+  return date.toLocaleDateString(locale, { month: 'numeric', day: 'numeric' });
 }
 
 function SessionStatusIcon({
@@ -46,11 +49,12 @@ function SessionStatusIcon({
   session: SessionListItem;
   unread: boolean;
 }) {
+  const t = useT();
   if (session.status === 'awaiting_permission' || session.pendingPermissionCount > 0) {
     return (
       <ShieldAlert
         className="h-3.5 w-3.5 shrink-0 animate-pulse text-rose-400"
-        aria-label="等待审批"
+        aria-label={t('status.iconAwaiting')}
       />
     );
   }
@@ -58,19 +62,19 @@ function SessionStatusIcon({
     return (
       <Loader2
         className="h-3.5 w-3.5 shrink-0 animate-spin text-sky-400"
-        aria-label="正在工作"
+        aria-label={t('status.iconWorking')}
       />
     );
   }
   if (session.status === 'error') {
-    return <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-label="异常" />;
+    return <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-label={t('status.iconError')} />;
   }
   if (unread || session.hasCompletedWork) {
     return (
       <span className="relative flex shrink-0 items-center justify-center">
         <CheckCircle2
           className={`h-3.5 w-3.5 ${unread ? 'text-emerald-400' : 'text-emerald-500/85'}`}
-          aria-label="已完成"
+          aria-label={t('status.iconCompleted')}
         />
         {unread && (
           <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-slate-950" />
@@ -82,69 +86,70 @@ function SessionStatusIcon({
     return (
       <span
         className="inline-block h-2 w-2 shrink-0 rounded-full bg-sky-400/80"
-        aria-label="已加载待命"
+        aria-label={t('status.iconLoaded')}
       />
     );
   }
   if (session.archived) {
-    return <Archive className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-label="已归档" />;
+    return <Archive className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-label={t('status.archived')} />;
   }
   return (
     <CheckCircle2
       className="h-3.5 w-3.5 shrink-0 text-slate-500/75"
-      aria-label="历史对话"
+      aria-label={t('status.iconHistory')}
     />
   );
 }
 
 function StatusBadge({ session, unread }: { session: SessionListItem; unread: boolean }) {
+  const t = useT();
   if (session.status === 'awaiting_permission' || session.pendingPermissionCount > 0) {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-medium text-rose-300">
         <span className="h-1.5 w-1.5 animate-ping rounded-full bg-rose-400" />
-        待审批
+        {t('status.awaitingPermission')}
       </span>
     );
   }
   if (session.status === 'running') {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-medium text-sky-300">
-        工作中
+        {t('status.running')}
       </span>
     );
   }
   if (session.status === 'error') {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
-        异常
+        {t('status.error')}
       </span>
     );
   }
   if (unread) {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
-        新成果
+        {t('status.newResult')}
       </span>
     );
   }
   if (session.hasCompletedWork) {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
-        已完成
+        {t('status.completed')}
       </span>
     );
   }
   if (session.isLoaded) {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium text-sky-300">
-        待命
+        {t('status.standby')}
       </span>
     );
   }
   if (session.archived) {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">
-        已归档
+        {t('status.archived')}
       </span>
     );
   }
@@ -162,6 +167,7 @@ function DirBrowserModal({
   onPick: (selectedPath: string) => Promise<void> | void;
   onClose: () => void;
 }) {
+  const t = useT();
   const [currentPath, setCurrentPath] = useState(initialPath || '');
   const [parentPath, setParentPath] = useState<string | null>(null);
   const [dirs, setDirs] = useState<Array<{ name: string; path: string }>>([]);
@@ -179,7 +185,7 @@ function DirBrowserModal({
       setDirs(res.dirs);
       setManualPath(res.currentPath);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '读取目录失败');
+      setError(err instanceof Error ? err.message : t('dirBrowser.readFailed'));
     } finally {
       setLoading(false);
     }
@@ -196,7 +202,7 @@ function DirBrowserModal({
       await onPick(manualPath.trim() || currentPath);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '操作失败');
+      setError(err instanceof Error ? err.message : t('dirBrowser.actionFailed'));
       setLoading(false);
     }
   };
@@ -216,7 +222,7 @@ function DirBrowserModal({
         </div>
 
         <div className="space-y-2 border-b border-slate-800 p-3">
-          <label className="block text-[11px] font-medium text-slate-400">目录路径</label>
+          <label className="block text-[11px] font-medium text-slate-400">{t('dirBrowser.pathLabel')}</label>
           <div className="flex gap-2">
             <input
               type="text"
@@ -230,7 +236,7 @@ function DirBrowserModal({
               onClick={() => void loadDir(manualPath)}
               className="min-h-[40px] rounded-lg border border-slate-700 bg-slate-800 px-3 text-xs text-slate-200 hover:bg-slate-700"
             >
-              跳转
+              {t('dirBrowser.go')}
             </button>
           </div>
           {error && <div className="text-xs text-rose-400">{error}</div>}
@@ -244,16 +250,16 @@ function DirBrowserModal({
               className="flex min-h-[44px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs text-sky-300 hover:bg-slate-800"
             >
               <FolderOpen className="h-4 w-4 shrink-0" />
-              <span>.. (返回上级)</span>
+              <span>{t('dirBrowser.parent')}</span>
             </button>
           )}
           {loading ? (
             <div className="flex items-center justify-center py-8 text-xs text-slate-400">
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              读取目录中...
+              {t('dirBrowser.loading')}
             </div>
           ) : dirs.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-500">当前目录下没有子文件夹</div>
+            <div className="py-8 text-center text-xs text-slate-500">{t('dirBrowser.empty')}</div>
           ) : (
             dirs.map((dir) => (
               <button
@@ -275,7 +281,7 @@ function DirBrowserModal({
             onClick={onClose}
             className="min-h-[44px] rounded-xl px-4 text-xs font-medium text-slate-300 hover:bg-slate-800"
           >
-            取消
+            {t('common.cancel')}
           </button>
           <button
             type="button"
@@ -283,7 +289,7 @@ function DirBrowserModal({
             onClick={() => void handleConfirm()}
             className="min-h-[44px] rounded-xl bg-sky-500 px-4 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-50"
           >
-            选择当前目录
+            {t('dirBrowser.select')}
           </button>
         </div>
       </div>
@@ -300,6 +306,7 @@ function AddWorkspaceModal({
   onAdd: (path: string, name?: string) => Promise<Workspace>;
   onClose: () => void;
 }) {
+  const t = useT();
   const [selectedPath, setSelectedPath] = useState(homeDir || '');
   const [name, setName] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -309,7 +316,7 @@ function AddWorkspaceModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedPath.trim()) {
-      setError('请输入工作区目录绝对路径');
+      setError(t('addWs.pathRequired'));
       return;
     }
     setSubmitting(true);
@@ -318,7 +325,7 @@ function AddWorkspaceModal({
       await onAdd(selectedPath.trim(), name.trim() || undefined);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '添加工作区失败');
+      setError(err instanceof Error ? err.message : t('addWs.failed'));
       setSubmitting(false);
     }
   };
@@ -331,7 +338,7 @@ function AddWorkspaceModal({
           className="safe-bottom w-full max-w-md space-y-4 rounded-t-2xl border border-slate-800 bg-slate-900 p-4 shadow-2xl sm:rounded-2xl"
         >
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-white">添加本地工作区</h3>
+            <h3 className="text-sm font-semibold text-white">{t('addWs.title')}</h3>
             <button
               type="button"
               onClick={onClose}
@@ -342,7 +349,7 @@ function AddWorkspaceModal({
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-slate-300">工作区绝对路径</label>
+            <label className="block text-xs font-medium text-slate-300">{t('addWs.pathLabel')}</label>
             <div className="flex gap-2">
               <input
                 type="text"
@@ -356,18 +363,18 @@ function AddWorkspaceModal({
                 onClick={() => setPickerOpen(true)}
                 className="min-h-[44px] shrink-0 rounded-xl border border-slate-700 bg-slate-800 px-3 text-xs font-medium text-slate-200 hover:bg-slate-700"
               >
-                浏览目录
+                {t('addWs.browse')}
               </button>
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-slate-300">显示别名（可选）</label>
+            <label className="block text-xs font-medium text-slate-300">{t('addWs.aliasLabel')}</label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="留空则使用文件夹名"
+              placeholder={t('addWs.aliasPlaceholder')}
               className="min-h-[44px] w-full rounded-xl border border-slate-700 bg-slate-950 px-3 text-xs text-slate-100 outline-none focus:border-sky-500"
             />
           </div>
@@ -380,14 +387,14 @@ function AddWorkspaceModal({
               onClick={onClose}
               className="min-h-[44px] rounded-xl px-4 text-xs text-slate-300 hover:bg-slate-800"
             >
-              取消
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={submitting}
               className="min-h-[44px] rounded-xl bg-sky-500 px-5 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-50"
             >
-              {submitting ? '添加中...' : '确认添加'}
+              {submitting ? t('addWs.adding') : t('addWs.confirm')}
             </button>
           </div>
         </form>
@@ -395,7 +402,7 @@ function AddWorkspaceModal({
 
       {pickerOpen && (
         <DirBrowserModal
-          title="选择工作区目录"
+          title={t('addWs.pickTitle')}
           initialPath={selectedPath || homeDir}
           onPick={(p) => setSelectedPath(p)}
           onClose={() => setPickerOpen(false)}
@@ -406,6 +413,8 @@ function AddWorkspaceModal({
 }
 
 export function SidebarDrawer() {
+  const t = useT();
+  const locale = useAppStore((s) => s.locale);
   const sidebarOpen = useAppStore((s) => s.sidebarOpen);
   const sidebarPinned = useAppStore((s) => s.sidebarPinned);
   const showArchived = useAppStore((s) => s.showArchived);
@@ -521,7 +530,7 @@ export function SidebarDrawer() {
       {/* Header */}
       <div className="flex items-center justify-between border-b border-line px-3.5 py-3">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-[13px] font-medium tracking-tight text-ink">工作区与会话</span>
+          <span className="truncate text-[13px] font-medium tracking-tight text-ink">{t('sidebar.title')}</span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <button
@@ -532,16 +541,22 @@ export function SidebarDrawer() {
                 ? 'bg-amber-500/15 text-amber-200'
                 : 'text-ink-3 hover:bg-white/5 hover:text-ink-2'
             }`}
-            title={showArchived ? '返回活跃会话' : '查看已归档会话'}
+            title={showArchived ? t('sidebar.active') : t('sidebar.archived')}
           >
             <Archive className="h-3.5 w-3.5" />
-            <span>{showArchived ? '活跃' : `归档${totalArchivedCount > 0 ? `(${totalArchivedCount})` : ''}`}</span>
+            <span>
+            {showArchived
+              ? t('sidebar.active')
+              : totalArchivedCount > 0
+                ? t('sidebar.archivedCount', { count: totalArchivedCount })
+                : t('sidebar.archived')}
+          </span>
           </button>
           <button
             type="button"
             onClick={() => void handleRefresh()}
             className="flex h-8 w-8 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-white/5 hover:text-ink"
-            aria-label="刷新会话列表"
+            aria-label={t('sidebar.refresh')}
           >
             <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
           </button>
@@ -551,7 +566,7 @@ export function SidebarDrawer() {
             className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-accent transition-colors hover:bg-accent-soft"
           >
             <Plus className="h-3.5 w-3.5" />
-            工作区
+            {t('sidebar.addWorkspace')}
           </button>
           <button
             type="button"
@@ -567,8 +582,8 @@ export function SidebarDrawer() {
                 ? 'bg-accent-soft text-accent'
                 : 'text-ink-3 hover:bg-white/5 hover:text-ink'
             }`}
-            title={sidebarPinned ? '取消固定左侧栏' : '固定左侧栏'}
-            aria-label={sidebarPinned ? '取消固定左侧栏' : '固定左侧栏'}
+            title={sidebarPinned ? t('sidebar.unpin') : t('sidebar.pin')}
+            aria-label={sidebarPinned ? t('sidebar.unpin') : t('sidebar.pin')}
           >
             {sidebarPinned ? <Pin className="h-4 w-4" /> : <PinOff className="h-4 w-4" />}
           </button>
@@ -578,7 +593,7 @@ export function SidebarDrawer() {
             className={`flex h-8 w-8 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-white/5 hover:text-ink ${
               sidebarPinned ? 'lg:hidden' : ''
             }`}
-            aria-label="关闭侧边栏"
+            aria-label={t('sidebar.close')}
           >
             <X className="h-5 w-5" />
           </button>
@@ -590,9 +605,9 @@ export function SidebarDrawer() {
         <div className="flex items-center gap-1 border-b border-line px-3.5 py-2">
           {(
             [
-              { id: 'all', label: '全部' },
-              { id: 'starred', label: '加星' },
-              { id: 'active', label: '活动' },
+              { id: 'all', label: t('sidebar.filterAll') },
+              { id: 'starred', label: t('sidebar.filterStarred') },
+              { id: 'active', label: t('sidebar.filterActive') },
             ] as const
           ).map((item) => {
             const selected = sessionFilter === item.id;
@@ -612,7 +627,7 @@ export function SidebarDrawer() {
           })}
           {sessionFilter !== 'all' && (
             <span className="ml-auto text-[10px] text-ink-3">
-              {sessionFilter === 'starred' ? '仅显示加星会话' : '仅显示正在运行的会话'}
+              {sessionFilter === 'starred' ? t('sidebar.filterStarredHint') : t('sidebar.filterActiveHint')}
             </span>
           )}
         </div>
@@ -627,12 +642,12 @@ export function SidebarDrawer() {
             className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-dashed border-sky-500/40 bg-sky-500/5 px-3 py-3 text-xs font-medium text-sky-300 hover:bg-sky-500/15"
           >
             <FolderPlus className="h-4 w-4" />
-            添加第一个本地工作区目录
+            {t('sidebar.addFirstWorkspace')}
           </button>
         )}
         {showArchived && visibleGroups.length === 0 && (
           <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-6 text-center text-xs text-slate-500">
-            暂无已归档的会话
+            {t('sidebar.noArchived')}
           </div>
         )}
         {visibleGroups.map((group) => {
@@ -663,12 +678,12 @@ export function SidebarDrawer() {
                         if (e.key === 'Escape') setEditingWorkspaceId(null);
                       }}
                       className="min-w-0 flex-1 rounded-lg border border-sky-500/60 bg-slate-950 px-2 py-1 text-xs text-white outline-none"
-                      aria-label="工作区新名称"
+                      aria-label={t('sidebar.newWorkspaceName')}
                     />
                     <button
                       type="submit"
                       className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500 text-slate-950"
-                      aria-label="保存工作区名称"
+                      aria-label={t('sidebar.saveWorkspaceName')}
                     >
                       <Check className="h-3.5 w-3.5" />
                     </button>
@@ -676,7 +691,7 @@ export function SidebarDrawer() {
                       type="button"
                       onClick={() => setEditingWorkspaceId(null)}
                       className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800"
-                      aria-label="取消重命名"
+                      aria-label={t('sidebar.cancelRename')}
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -699,17 +714,17 @@ export function SidebarDrawer() {
                         </span>
                         {permCount > 0 && (
                           <span className="shrink-0 rounded bg-rose-500/15 px-1.5 py-0.2 text-[9px] font-medium text-rose-300">
-                            {permCount} 待审批
+                            {t('sidebar.pendingBadge', { count: permCount })}
                           </span>
                         )}
                         {runningCount > 0 && (
                           <span className="shrink-0 rounded bg-accent-soft px-1.5 py-0.2 text-[9px] font-medium text-accent">
-                            {runningCount} 工作中
+                            {t('sidebar.runningBadge', { count: runningCount })}
                           </span>
                         )}
                         {unreadCount > 0 && (
                           <span className="shrink-0 rounded bg-emerald-500/15 px-1.5 py-0.2 text-[9px] font-medium text-emerald-300">
-                            {unreadCount} 新成果
+                            {t('sidebar.unreadBadge', { count: unreadCount })}
                           </span>
                         )}
                       </div>
@@ -733,7 +748,7 @@ export function SidebarDrawer() {
                       className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-accent transition-colors hover:bg-accent-soft disabled:opacity-50"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      新建
+                      {t('sidebar.new')}
                     </button>
                     <button
                       type="button"
@@ -742,8 +757,8 @@ export function SidebarDrawer() {
                         setEditingWorkspaceName(group.name);
                       }}
                       className="flex h-7 w-7 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-white/5 hover:text-ink"
-                      title="重命名工作区"
-                      aria-label={`重命名工作区 ${group.name}`}
+                      title={t('sidebar.renameWorkspace')}
+                      aria-label={t('sidebar.renameWorkspaceAria', { name: group.name })}
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
@@ -752,15 +767,18 @@ export function SidebarDrawer() {
                       onClick={() => {
                         if (
                           window.confirm(
-                            `确定移除工作区「${group.name}」并归档其下全部 ${group.totalSessionCount} 个会话吗？（不会删除本地代码文件，可在「归档」视图中恢复会话）`,
+                            t('sidebar.removeWorkspaceConfirm', {
+                              name: group.name,
+                              count: group.totalSessionCount,
+                            }),
                           )
                         ) {
                           void removeWorkspace(group.id).catch(() => {});
                         }
                       }}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-800 hover:text-rose-400"
-                      title="移除工作区并归档其下全部会话"
-                      aria-label={`移除工作区 ${group.name}`}
+                      title={t('sidebar.removeWorkspace')}
+                      aria-label={t('sidebar.removeWorkspaceAria', { name: group.name })}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -772,7 +790,7 @@ export function SidebarDrawer() {
                 <div className="space-y-1 border-t border-slate-800/70 p-1.5">
                   {group.sessions.length === 0 ? (
                     <div className="px-2 py-2 text-center text-[11px] text-slate-500">
-                      暂无会话
+                      {t('sidebar.noSessions')}
                     </div>
                   ) : (
                     group.sessions.map((s) => {
@@ -807,12 +825,12 @@ export function SidebarDrawer() {
                                   if (e.key === 'Escape') setEditingSessionId(null);
                                 }}
                                 className="min-w-0 flex-1 rounded-lg border border-sky-500/60 bg-slate-950 px-2 py-1 text-xs text-white outline-none"
-                                aria-label="会话新标题"
+                                aria-label={t('sidebar.sessionTitle')}
                               />
                               <button
                                 type="submit"
                                 className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500 text-slate-950"
-                                aria-label="保存会话标题"
+                                aria-label={t('sidebar.saveSessionTitle')}
                               >
                                 <Check className="h-3.5 w-3.5" />
                               </button>
@@ -820,7 +838,7 @@ export function SidebarDrawer() {
                                 type="button"
                                 onClick={() => setEditingSessionId(null)}
                                 className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800"
-                                aria-label="取消重命名会话"
+                                aria-label={t('sidebar.cancelRename')}
                               >
                                 <X className="h-3.5 w-3.5" />
                               </button>
@@ -841,20 +859,20 @@ export function SidebarDrawer() {
                                     <SessionStatusIcon session={s} unread={isUnread} />
                                   )}
                                   <span className="truncate text-[13px] font-medium text-ink">
-                                    {s.title}
+                                    {s.title || t('chat.newSession')}
                                   </span>
                                 </div>
                                 <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-5">
                                   <StatusBadge session={s} unread={isUnread} />
                                   <span className="text-[10px] text-ink-3">
-                                    {formatSessionTime(s.updatedAt)}
+                                    {formatSessionTime(t, locale, s.updatedAt)}
                                   </span>
                                   {s.skipPermissions && (
-                                    <span className="text-[10px] text-amber-300/90">免审批</span>
+                                    <span className="text-[10px] text-amber-300/90">{t('sidebar.skipPermissions')}</span>
                                   )}
                                   {extraDirs.length > 0 && (
                                     <span className="text-[10px] text-ink-3">
-                                      +{extraDirs.length} 目录
+                                      {t('sidebar.dirsCount', { count: extraDirs.length })}
                                     </span>
                                   )}
                                 </div>
@@ -871,7 +889,7 @@ export function SidebarDrawer() {
                                     }
                                     className="rounded px-1.5 py-1 text-[10px] text-sky-300 hover:bg-slate-800"
                                   >
-                                    归类
+                                    {t('sidebar.classify')}
                                   </button>
                                 )}
                                 <button
@@ -881,8 +899,8 @@ export function SidebarDrawer() {
                                     setEditingSessionTitle(s.title);
                                   }}
                                   className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100"
-                                  title="重命名会话"
-                                  aria-label={`重命名会话 ${s.title}`}
+                                  title={t('sidebar.renameSession')}
+                                  aria-label={t('sidebar.renameSessionAria', { title: s.title })}
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
                                 </button>
@@ -896,8 +914,12 @@ export function SidebarDrawer() {
                                       ? 'text-amber-300 hover:bg-amber-500/10'
                                       : 'text-slate-500 hover:bg-slate-800 hover:text-amber-200'
                                   }`}
-                                  title={s.starred ? '取消加星' : '加星（重点会话）'}
-                                  aria-label={s.starred ? `取消加星 ${s.title}` : `加星 ${s.title}`}
+                                  title={s.starred ? t('sidebar.unstar') : t('sidebar.star')}
+                                  aria-label={
+                                    s.starred
+                                      ? t('sidebar.unstarAria', { title: s.title })
+                                      : t('sidebar.starAria', { title: s.title })
+                                  }
                                 >
                                   <Star
                                     className={`h-3.5 w-3.5 ${s.starred ? 'fill-current' : ''}`}
@@ -909,8 +931,12 @@ export function SidebarDrawer() {
                                     void archiveSession(s.sessionId, !s.archived).catch(() => {});
                                   }}
                                   className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-amber-300"
-                                  title={s.archived ? '取消归档' : '归档（仅隐藏，不删底层记录）'}
-                                  aria-label={s.archived ? `取消归档 ${s.title}` : `归档 ${s.title}`}
+                                  title={s.archived ? t('sidebar.unarchive') : t('sidebar.archive')}
+                                  aria-label={
+                                    s.archived
+                                      ? t('sidebar.unarchiveAria', { title: s.title })
+                                      : t('sidebar.archiveAria', { title: s.title })
+                                  }
                                 >
                                   {s.archived ? (
                                     <ArchiveRestore className="h-3.5 w-3.5" />
@@ -923,8 +949,8 @@ export function SidebarDrawer() {
                                     type="button"
                                     onClick={() => void closeActiveWorker(s.sessionId)}
                                     className="flex h-7 w-7 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-white/5 hover:text-rose-400"
-                                    title="关闭活跃 Worker（保留历史）"
-                                    aria-label="关闭活跃会话进程"
+                                    title={t('sidebar.closeWorker')}
+                                    aria-label={t('sidebar.closeWorkerAria')}
                                   >
                                     <Power className="h-3.5 w-3.5" />
                                   </button>

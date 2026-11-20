@@ -694,7 +694,7 @@ export class SessionManager {
         workspaceId: workspace.id,
         cwd: workspace.path,
         additionalDirectories: resolvedExtras,
-        title: '新会话',
+        title: '',
       });
 
       const worker: ManagedWorker = {
@@ -986,6 +986,11 @@ export class SessionManager {
         timestamp: new Date().toISOString(),
       });
       this.hub.publish(sessionId, { type: 'status_changed', status: 'running' });
+
+      const modelOption = snapshot.configOptions.find((opt) => opt.id === 'model');
+      if (modelOption?.currentValue) {
+        this.hub.publish(sessionId, { type: 'model_used', modelId: modelOption.currentValue });
+      }
 
       const activeWorker = worker;
       const turnPromise = activeWorker.adapter

@@ -7,9 +7,11 @@ import {
   ShieldAlert,
   X,
 } from 'lucide-react';
+import { useT } from '../../i18n';
 import { useAppStore } from '../../stores/appStore';
 
 export function TopBar() {
+  const t = useT();
   const wsStatus = useAppStore((s) => s.wsStatus);
   const health = useAppStore((s) => s.health);
   const workspaces = useAppStore((s) => s.workspaces);
@@ -70,7 +72,7 @@ export function TopBar() {
           className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-white/5 hover:text-ink ${
             sidebarPinned ? 'lg:hidden' : ''
           }`}
-          aria-label="打开工作区与会话菜单"
+          aria-label={t('topbar.menu')}
         >
           <Menu className="h-5 w-5" />
           {totalPendingPermissions > 0 && (
@@ -89,17 +91,17 @@ export function TopBar() {
           <div className="flex max-w-full items-center gap-2">
             <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${wsDotColor}`} />
             <span className="truncate text-[13px] font-medium tracking-tight text-ink">
-              {activeSnapshot?.title || 'Antigravity Remote'}
+              {activeSnapshot?.title || t('app.remoteTitle')}
             </span>
           </div>
           <span className="max-w-full truncate text-[11px] leading-tight text-ink-3">
             {activeWorkspace
               ? activeWorkspace.name
               : activeSnapshot
-                ? '本机历史'
+                ? t('topbar.localHistory')
                 : health?.agentInfo
                   ? `${health.agentInfo.name} v${health.agentInfo.version}`
-                  : '未选择会话'}
+                  : t('topbar.noSession')}
           </span>
         </button>
 
@@ -110,7 +112,7 @@ export function TopBar() {
               type="button"
               onClick={() => setInspectorOpen(true)}
               className="relative flex h-10 w-10 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-white/5 hover:text-ink"
-              aria-label="查看代码变更、产物与项目目录"
+              aria-label={t('topbar.inspector')}
             >
               <FileDiff className="h-5 w-5" />
               {changedFileCount > 0 && (
@@ -124,7 +126,7 @@ export function TopBar() {
             type="button"
             onClick={() => setSettingsOpen(true)}
             className="flex h-10 w-10 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-white/5 hover:text-ink"
-            aria-label="服务状态与设置"
+            aria-label={t('topbar.settings')}
           >
             <Settings className="h-5 w-5" />
           </button>
@@ -143,11 +145,11 @@ export function TopBar() {
           <span className="flex min-w-0 items-center gap-1.5 truncate font-medium">
             <ShieldAlert className="h-4 w-4 shrink-0 animate-pulse text-rose-400" />
             <span className="truncate">
-              后台会话「{otherPendingSession.title}」正在等待工具权限审批
+              {t('topbar.pendingBanner', { title: otherPendingSession.title })}
             </span>
           </span>
           <span className="shrink-0 rounded-md bg-rose-500/90 px-2 py-0.5 font-medium text-white">
-            立即查看
+            {t('topbar.viewNow')}
           </span>
         </button>
       )}
@@ -158,7 +160,7 @@ export function TopBar() {
           <div className="flex items-center gap-1.5 min-w-0">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
             <span className="truncate">
-              Antigravity 登录态失效，请在载体机终端运行{' '}
+              {t('topbar.authFailed')}{' '}
               <code className="rounded bg-black/30 px-1 font-mono text-amber-100">
                 agy acp --login
               </code>
@@ -169,7 +171,7 @@ export function TopBar() {
             onClick={() => void refreshHealth()}
             className="shrink-0 rounded border border-amber-400/40 px-2 py-0.5 text-amber-100 hover:bg-amber-500/20"
           >
-            重检
+            {t('topbar.recheck')}
           </button>
         </div>
       )}
@@ -182,7 +184,7 @@ export function TopBar() {
             type="button"
             onClick={clearError}
             className="shrink-0 rounded p-1 text-rose-300 hover:bg-rose-900"
-            aria-label="关闭错误提示"
+            aria-label={t('topbar.dismissError')}
           >
             <X className="h-3.5 w-3.5" />
           </button>

@@ -3,9 +3,11 @@ import type { ChatMessage, MessageBlock, PendingPermission } from '@agy-acp/shar
 import {
   AlertCircle,
   Brain,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Copy,
   FileCode2,
   Loader2,
   RefreshCw,
@@ -21,6 +23,8 @@ import {
   type ActivityBlock,
 } from './activityGroups';
 import { MarkdownRenderer } from '../markdown/MarkdownRenderer';
+import { copyToClipboard, toPlainText } from '../../lib/copyText';
+import { useT } from '../../i18n';
 
 function ThinkingBlock({
   text,
@@ -29,6 +33,7 @@ function ThinkingBlock({
   text: string;
   autoCollapse: boolean;
 }) {
+  const t = useT();
   const [userExpanded, setUserExpanded] = useState<boolean | null>(null);
   const expanded = userExpanded !== null ? userExpanded : !autoCollapse;
 
@@ -41,7 +46,7 @@ function ThinkingBlock({
       >
         <span className="flex items-center gap-1.5 font-medium">
           <Brain className="h-3.5 w-3.5 text-indigo-400" />
-          <span>{autoCollapse ? '思考过程' : '思考中…'}</span>
+          <span>{autoCollapse ? t('chat.thinking') : t('chat.thinkingInProgress')}</span>
         </span>
         {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
       </button>
@@ -55,6 +60,7 @@ function ThinkingBlock({
 }
 
 function ToolCallCard({ block }: { block: Extract<MessageBlock, { type: 'tool_call' }> }) {
+  const t = useT();
   const [expanded, setExpanded] = useState(false);
 
   const statusBadge =
@@ -89,7 +95,7 @@ function ToolCallCard({ block }: { block: Extract<MessageBlock, { type: 'tool_ca
         <div className="flex min-w-0 items-center gap-2">
           {statusBadge}
           <Wrench className="h-3.5 w-3.5 shrink-0 text-ink-3" />
-          <span className="truncate font-medium text-ink">{block.title}</span>
+          <span className="truncate font-medium text-ink">{block.title || t('chat.toolCallDefault')}</span>
           {summaryHint && (
             <span className="hidden truncate font-mono text-[11px] text-ink-3 sm:inline">
               {summaryHint}
@@ -106,11 +112,11 @@ function ToolCallCard({ block }: { block: Extract<MessageBlock, { type: 'tool_ca
       {expanded && (
         <div className="space-y-2 border-t border-line bg-canvas/60 p-3 text-[11px]">
           {summaryHint && (
-            <div className="truncate font-mono text-ink-2">目标: {summaryHint}</div>
+            <div className="truncate font-mono text-ink-2">{t('chat.toolTarget', { path: summaryHint })}</div>
           )}
           {block.rawInput !== undefined && (
             <div>
-              <div className="mb-1 text-ink-3">输入参数</div>
+              <div className="mb-1 text-ink-3">{t('chat.toolInput')}</div>
               <pre className="max-h-40 overflow-auto rounded-lg bg-canvas/60 p-2 font-mono text-ink-2">
                 {typeof block.rawInput === 'string'
                   ? block.rawInput
@@ -120,7 +126,7 @@ function ToolCallCard({ block }: { block: Extract<MessageBlock, { type: 'tool_ca
           )}
           {block.rawOutput !== undefined && (
             <div>
-              <div className="mb-1 text-ink-3">输出日志</div>
+              <div className="mb-1 text-ink-3">{t('chat.toolOutput')}</div>
               <pre className="max-h-48 overflow-auto rounded-lg bg-canvas/60 p-2 font-mono text-ink-2">
                 {typeof block.rawOutput === 'string'
                   ? block.rawOutput
@@ -130,7 +136,7 @@ function ToolCallCard({ block }: { block: Extract<MessageBlock, { type: 'tool_ca
           )}
           {block.content !== undefined && (
             <div>
-              <div className="mb-1 text-ink-3">工具内容</div>
+              <div className="mb-1 text-ink-3">{t('chat.toolContent')}</div>
               <pre className="max-h-48 overflow-auto rounded-lg bg-canvas/60 p-2 font-mono text-ink-2">
                 {typeof block.content === 'string'
                   ? block.content
@@ -149,6 +155,7 @@ function UnknownEventBlock({
 }: {
   block: Extract<MessageBlock, { type: 'unknown_event' }>;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   return (
     <div className="my-1.5 rounded-xl border border-amber-500/30 bg-amber-950/20 text-xs">
@@ -157,7 +164,7 @@ function UnknownEventBlock({
         onClick={() => setOpen((v) => !v)}
         className="flex min-h-[36px] w-full items-center justify-between px-3 py-1.5 text-left text-amber-300"
       >
-        <span>未识别协议事件 ({block.rawType})</span>
+        <span>{t('chat.unknownEvent', { type: block.rawType })}</span>
         {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
       </button>
       {open && (
@@ -176,9 +183,14 @@ function ActivityGroupView({
   blocks: ActivityBlock[];
   isActiveTurn: boolean;
 }) {
+  const t = useT();
   const [expanded, setExpanded] = useState(false);
   const running = isActivityRunning(blocks);
-  const label = describeActivity(blocks);
+  const { thoughts, tools } = describeActivity(blocks);
+  const parts: string[] = [];
+  if (thoughts > 0) parts.push(t('chat.activityThinking'));
+  if (tools > 0) parts.push(t('chat.activityTools', { count: tools }));
+  const label = parts.join(' · ') || t('chat.activityProcess');
 
   return (
     <div className="my-1.5">
@@ -215,15 +227,148 @@ function ActivityGroupView({
   );
 }
 
+function useCopiedFlag(): [boolean, (flag: boolean) => void] {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  return [copied, setCopied];
+}
+
+/** Copy button row under a sent user message, for resending after a failure. */
+function UserMessageActions({ text }: { text: string }) {
+  const t = useT();
+  const [copied, setCopied] = useCopiedFlag();
+
+  if (!text) return null;
+
+  return (
+    <div className="flex items-center justify-end gap-1 pt-0.5">
+      <button
+        type="button"
+        onClick={() => void copyToClipboard(text).then(setCopied)}
+        className="inline-flex min-h-[26px] items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-ink-3 transition-colors hover:bg-white/5 hover:text-ink"
+        aria-label={t('chat.copySent')}
+        title={t('chat.copySent')}
+      >
+        {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+        <span>{copied ? t('common.copied') : t('common.copy')}</span>
+      </button>
+    </div>
+  );
+}
+
+/** Copy control (Markdown by default, plain text via dropdown) plus the model id used. */
+function ReplyActions({ text, modelId }: { text: string; modelId?: string }) {
+  const t = useT();
+  const [copied, setCopied] = useCopiedFlag();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) setMenuOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menuOpen]);
+
+  const copyAs = (format: 'markdown' | 'text') => {
+    setMenuOpen(false);
+    const payload = format === 'text' ? toPlainText(text) : text;
+    void copyToClipboard(payload).then(setCopied);
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <div ref={containerRef} className="relative inline-flex items-center">
+        <button
+          type="button"
+          onClick={() => copyAs('markdown')}
+          className="inline-flex min-h-[28px] items-center gap-1 rounded-l-md px-1.5 py-0.5 text-[11px] text-ink-3 transition-colors hover:bg-white/5 hover:text-ink"
+          aria-label={t('chat.copyReply')}
+          title={t('chat.copyReply')}
+        >
+          {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+          <span>{copied ? t('common.copied') : t('common.copy')}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMenuOpen((v) => !v)}
+          className="inline-flex min-h-[28px] items-center justify-center rounded-r-md px-1 py-0.5 text-ink-3 transition-colors hover:bg-white/5 hover:text-ink"
+          aria-label={t('chat.copyReply')}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+        >
+          <ChevronDown className="h-3 w-3" />
+        </button>
+        {menuOpen && (
+          <div
+            role="menu"
+            className="absolute top-full left-0 z-30 mt-1 min-w-[10.5rem] overflow-hidden rounded-lg border border-line bg-raised py-1 shadow-xl shadow-black/40"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => copyAs('markdown')}
+              className="flex min-h-[34px] w-full items-center px-3 text-left text-[11px] text-ink-2 hover:bg-white/5 hover:text-ink"
+            >
+              {t('chat.copyMarkdown')}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => copyAs('text')}
+              className="flex min-h-[34px] w-full items-center px-3 text-left text-[11px] text-ink-2 hover:bg-white/5 hover:text-ink"
+            >
+              {t('chat.copyPlainText')}
+            </button>
+          </div>
+        )}
+      </div>
+      {modelId && (
+        <span className="inline-flex min-h-[22px] items-center rounded border border-line bg-surface/60 px-1.5 font-mono text-[10px] text-ink-3">
+          {modelId}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function AssistantMessageView({
   msg,
   isActiveTurn,
+  fallbackModelId,
 }: {
   msg: ChatMessage;
   isActiveTurn: boolean;
+  fallbackModelId?: string;
 }) {
+  const t = useT();
   const blocks = msg.blocks ?? [];
   const items = useMemo(() => groupMessageBlocks(blocks), [blocks]);
+  const replyText = useMemo(
+    () => blocks.filter((b) => b.type === 'text').map((b) => b.text).join('\n\n'),
+    [blocks],
+  );
+  const lastTextId = useMemo(() => {
+    for (let i = items.length - 1; i >= 0; i -= 1) {
+      const item = items[i]!;
+      if (item.kind === 'text') return item.block.id;
+    }
+    return null;
+  }, [items]);
+  const modelId = msg.modelId ?? fallbackModelId;
 
   return (
     <div className="min-w-0 space-y-1">
@@ -234,12 +379,24 @@ function AssistantMessageView({
         if (item.kind === 'unknown') {
           return <UnknownEventBlock key={item.block.id} block={item.block} />;
         }
-        return <MarkdownRenderer key={item.block.id} content={item.block.text} />;
+        return (
+          <div key={item.block.id}>
+            <MarkdownRenderer content={item.block.text} />
+            {item.block.id === lastTextId && !isActiveTurn && (
+              <div className="mt-1.5">
+                <ReplyActions text={replyText} modelId={modelId} />
+                {!msg.modelId && modelId && (
+                  <div className="mt-1 text-[10px] text-ink-3">{t('chat.modelFallbackHint')}</div>
+                )}
+              </div>
+            )}
+          </div>
+        );
       })}
       {isActiveTurn && blocks.length === 0 && (
         <div className="flex items-center gap-2 py-2 text-xs text-slate-400">
           <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-400" />
-          <span>Agent 正在思考...</span>
+          <span>{t('chat.agentThinking')}</span>
         </div>
       )}
     </div>
@@ -247,6 +404,7 @@ function AssistantMessageView({
 }
 
 function StickyPermissionCard({ permission }: { permission: PendingPermission }) {
+  const t = useT();
   const respondPermission = useAppStore((s) => s.respondPermission);
   const wsStatus = useAppStore((s) => s.wsStatus);
   const pendingCount = useAppStore((s) => {
@@ -280,10 +438,12 @@ function StickyPermissionCard({ permission }: { permission: PendingPermission })
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 animate-pulse text-rose-400" />
         <div className="min-w-0 flex-1">
           <div className="text-xs font-semibold text-rose-200">
-            需要权限审批：{permission.toolCall.title || permission.toolCall.kind || '工具执行'}
+            {t('chat.permissionNeeded', {
+              title: permission.toolCall.title || permission.toolCall.kind || t('chat.permissionDefault'),
+            })}
             {pendingCount > 1 && (
               <span className="ml-2 rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-medium text-rose-300">
-                待审批 1/{pendingCount}
+                {t('chat.permissionPending', { i: 1, total: pendingCount })}
               </span>
             )}
           </div>
@@ -331,6 +491,8 @@ function StickyPermissionCard({ permission }: { permission: PendingPermission })
 }
 
 export function ChatStream() {
+  const t = useT();
+  const locale = useAppStore((s) => s.locale);
   const activeSessionId = useAppStore((s) => s.activeSessionId);
   const snapshots = useAppStore((s) => s.snapshots);
   const loadingSessionId = useAppStore((s) => s.loadingSessionId);
@@ -341,6 +503,8 @@ export function ChatStream() {
   const [stickToBottom, setStickToBottom] = useState(true);
 
   const snapshot = activeSessionId ? snapshots[activeSessionId] : undefined;
+  const sessionModelId =
+    snapshot?.configOptions.find((opt) => opt.id === 'model')?.currentValue ?? undefined;
 
   useEffect(() => {
     if (!stickToBottom || !scrollRef.current) return;
@@ -360,7 +524,7 @@ export function ChatStream() {
         {loadingSessionId ? (
           <div className="flex items-center gap-2 text-sm text-ink-2">
             <Loader2 className="h-5 w-5 animate-spin text-accent" />
-            <span>正在恢复会话...</span>
+            <span>{t('app.restoring')}</span>
           </div>
         ) : (
           <div className="max-w-sm space-y-4">
@@ -368,17 +532,15 @@ export function ChatStream() {
               <FileCode2 className="h-6 w-6" />
             </div>
             <div className="space-y-1.5">
-              <h2 className="text-[15px] font-medium tracking-tight text-ink">Antigravity 移动端遥控台</h2>
-              <p className="text-xs leading-relaxed text-ink-3">
-                点击下方按钮打开工作区抽屉，添加本地项目目录并新建或恢复任意历史会话。
-              </p>
+              <h2 className="text-[15px] font-medium tracking-tight text-ink">{t('app.emptyTitle')}</h2>
+              <p className="text-xs leading-relaxed text-ink-3">{t('app.emptyDescription')}</p>
             </div>
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
               className="min-h-[44px] rounded-lg bg-accent px-5 text-xs font-medium text-canvas hover:brightness-110"
             >
-              选择工作区与会话
+              {t('app.emptyAction')}
             </button>
           </div>
         )}
@@ -392,11 +554,11 @@ export function ChatStream() {
         ref={scrollRef}
         onScroll={handleScroll}
         className="flex-1 space-y-6 overflow-y-auto px-4 py-6 sm:px-6"
+        lang={locale}
       >
         {snapshot.messages.length === 0 && (
           <div className="mx-auto max-w-md rounded-xl border border-line bg-surface/40 p-5 text-center text-xs leading-relaxed text-ink-3">
-            会话已就绪（{snapshot.cwd}）。输入指令，或键入 <code className="text-accent">/</code>{' '}
-            调用技能、<code className="text-accent">@</code> 引用工作区文件。
+            {t('chat.sessionReady', { cwd: snapshot.cwd })} {t('chat.sessionReadyHint')}
           </div>
         )}
 
@@ -435,6 +597,7 @@ export function ChatStream() {
                       {msg.text}
                     </div>
                   )}
+                  <UserMessageActions text={msg.text ?? ''} />
                 </div>
               </div>
             );
@@ -444,6 +607,7 @@ export function ChatStream() {
             <div key={msg.id} className="min-w-0">
               <AssistantMessageView
                 msg={msg}
+                fallbackModelId={sessionModelId}
                 isActiveTurn={
                   isLast &&
                   (snapshot.status === 'running' || snapshot.status === 'awaiting_permission')
@@ -458,7 +622,7 @@ export function ChatStream() {
             <div className="flex items-start gap-2">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
               <div className="min-w-0 flex-1 space-y-2">
-                <div className="font-semibold">会话运行异常</div>
+                <div className="font-semibold">{t('chat.sessionError')}</div>
                 <div className="break-words text-rose-300/90">{snapshot.error.message}</div>
                 <button
                   type="button"
@@ -466,7 +630,7 @@ export function ChatStream() {
                   className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-rose-500 px-3 py-1.5 font-medium text-white hover:bg-rose-400"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
-                  一键恢复会话
+                  {t('chat.recoverSession')}
                 </button>
               </div>
             </div>

@@ -61,12 +61,16 @@ export function isActivityRunning(blocks: ActivityBlock[]): boolean {
   );
 }
 
-/** Short label for the collapsed activity row, e.g. `思考 · 3 个工具调用`. */
-export function describeActivity(blocks: ActivityBlock[]): string {
+export interface ActivitySummary {
+  thoughts: number;
+  tools: number;
+}
+
+/**
+ * Counts the thinking blocks and tool calls in a group so the view can build a
+ * localized label, e.g. `思考 · 3 个工具调用`.
+ */
+export function describeActivity(blocks: ActivityBlock[]): ActivitySummary {
   const thoughts = blocks.filter((block) => block.type === 'thought').length;
-  const tools = blocks.length - thoughts;
-  const parts: string[] = [];
-  if (thoughts > 0) parts.push('思考');
-  if (tools > 0) parts.push(`${tools} 个工具调用`);
-  return parts.join(' · ') || '过程';
+  return { thoughts, tools: blocks.length - thoughts };
 }

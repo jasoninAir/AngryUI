@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { AlertTriangle, FileX } from 'lucide-react';
+import { useT } from '../../i18n';
 import { parseUnifiedDiff } from './diffParser';
 
 export interface UnifiedDiffViewerProps {
@@ -15,13 +16,14 @@ export function UnifiedDiffViewer({
   truncated = false,
   totalLines = 0,
 }: UnifiedDiffViewerProps) {
+  const t = useT();
   const rows = useMemo(() => parseUnifiedDiff(diff), [diff]);
 
   if (isBinary) {
     return (
       <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-xs text-slate-400">
         <FileX className="h-4 w-4 shrink-0 text-slate-500" />
-        <span>二进制文件变更，不支持文本 Diff 预览。</span>
+        <span>{t('diff.binary')}</span>
       </div>
     );
   }
@@ -29,7 +31,7 @@ export function UnifiedDiffViewer({
   if (rows.length === 0) {
     return (
       <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-center text-xs text-slate-500">
-        无文本行变更
+        {t('diff.noChanges')}
       </div>
     );
   }
@@ -40,7 +42,7 @@ export function UnifiedDiffViewer({
         <div className="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-xs text-amber-200">
           <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
           <span>
-            文件 Diff 共 {totalLines} 行，为保障移动端性能已截断至前 2000 行展示。
+            {t('diff.truncated', { count: totalLines })}
           </span>
         </div>
       )}
