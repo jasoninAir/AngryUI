@@ -460,7 +460,8 @@ export function SidebarDrawer() {
   const sidebarResize = useResizableWidth({
     storageKey: 'agy_acp_sidebar_width',
     initial: 320,
-    min: 240,
+    // The header needs the logo plus four icon buttons; below this they collide.
+    min: 248,
     max: 640,
   });
 
@@ -554,7 +555,7 @@ export function SidebarDrawer() {
     <>
       {/* Header */}
       <div className="flex items-center justify-between border-b border-line px-3.5 py-3">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <img
             src="/icon.png"
             alt={t('sidebar.title')}
@@ -566,7 +567,7 @@ export function SidebarDrawer() {
           <button
             type="button"
             onClick={() => setShowArchived(!showArchived)}
-            className={`relative flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
+            className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
               showArchived
                 ? 'bg-amber-500/15 text-amber-200'
                 : 'text-ink-3 hover:bg-veil hover:text-ink-2'
@@ -581,11 +582,6 @@ export function SidebarDrawer() {
             }
           >
             <Archive className="h-3.5 w-3.5" />
-            {totalArchivedCount > 0 && !showArchived && (
-              <span className="absolute -top-0.5 -right-0.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-slate-950">
-                {totalArchivedCount}
-              </span>
-            )}
           </button>
           <button
             type="button"
@@ -598,10 +594,11 @@ export function SidebarDrawer() {
           <button
             type="button"
             onClick={() => setAddWsOpen(true)}
-            className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-accent transition-colors hover:bg-accent-soft"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-accent transition-colors hover:bg-accent-soft"
+            aria-label={t('sidebar.addWorkspace')}
+            title={t('sidebar.addWorkspace')}
           >
-            <Plus className="h-3.5 w-3.5" />
-            {t('sidebar.addWorkspace')}
+            <FolderPlus className="h-4 w-4" />
           </button>
           <button
             type="button"
