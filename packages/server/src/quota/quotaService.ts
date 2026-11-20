@@ -1,7 +1,7 @@
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import type { QuotaBucket, QuotaGroup, QuotaSnapshot } from '@agy-acp/shared';
+import type { ProxyEnvConfig, QuotaBucket, QuotaGroup, QuotaSnapshot } from '@agy-acp/shared';
 import { quotaGroupId } from '@agy-acp/shared';
 import {
   DEFAULT_KEYCHAIN_ACCOUNT,
@@ -10,6 +10,12 @@ import {
   readKeychainCredential,
 } from '../auth/credential.js';
 import { discoverLocalHub, fetchLocalQuota, type LocalHub } from './localHub.js';
+import {
+  type RefreshStatuslineOptions,
+  STATUSLINE_PAYLOAD_PATH,
+  readStatuslinePayloadWithMeta,
+  refreshStatuslinePayload,
+} from './cliStatusline.js';
 
 export const DEFAULT_QUOTA_ENDPOINT =
   'https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary';
@@ -30,10 +36,22 @@ export { DEFAULT_KEYCHAIN_ACCOUNT, DEFAULT_KEYCHAIN_SERVICE };
 
 export interface QuotaServiceOptions {
   enabled?: boolean;
-  /** Where the last desktop-hub quota snapshot is cached. */
+  /** Where the last real quota snapshot (`app` or `cli_statusline`) is cached. */
   snapshotPath?: string;
-  /** Read the quota from the running Antigravity desktop hub (authoritative). */
+  /** Read the quota from the running Antigravity desktop hub when available. */
   useLocalHub?: boolean;
+  /** Read the quota from the CLI `statusLine` contract (headless PTY, no desktop app). */
+  useCliStatusline?: boolean;
+  /** Path where the parsed CLI `statusLine` payload is cached on disk. */
+  statuslinePayloadPath?: string;
+  /** Minimum interval between two CLI `statusLine` probes when not forced. */
+  statuslineRefreshIntervalMs?: number;
+  /** Path of the Antigravity CLI binary used for the `statusLine` probe. */
+  agyBinPath?: string;
+  /** Proxy env injected into headless `agy` statusLine probes (needed under launchd). */
+  proxyEnv?: ProxyEnvConfig | (() => Promise<ProxyEnvConfig>);
+  /** Injection point for tests. */
+  refreshStatusline?: (options: RefreshStatuslineOptions) => Promise<Record<string, unknown> | null>;
   /** Injection point for tests. */
   discoverHub?: () => Promise<LocalHub | null>;
   tokenPath?: string;
@@ -134,6 +152,100 @@ export function normalizeQuotaPayload(payload: unknown): QuotaGroup[] {
   return groups;
 }
 
+function statuslineGroupMeta(family: string): { name: string; description: string | null; order: number } {
+  if (family === 'gemini') {
+    return {
+      name: 'Gemini Models',
+      description: 'Models within this group: Gemini Flash, Gemini Pro',
+      order: 0,
+    };
+  }
+  if (family === '3p') {
+    return {
+      name: 'Claude and GPT models',
+      description: null,
+      order: 1,
+    };
+  }
+  if (family.startsWith('gemini-argon')) {
+    return {
+      name: 'Gemini Argon Models',
+      description: null,
+      order: 2,
+    };
+  }
+  return { name: family, description: null, order: 3 };
+}
+
+function statuslineBucketLabel(id: string, window: string): string {
+  if (window === '5h') return 'Five Hour Limit Remaining';
+  if (window === 'weekly') return 'Weekly Limit Remaining';
+  return id;
+}
+
+/**
+ * Maps the CLI `statusLine` quota payload onto the shared quota DTO.
+ *
+ * The payload exposes `quota` as a map of bucket id ->
+ * `{ remaining_fraction, reset_time, reset_in_seconds }`.
+ */
+export function normalizeStatuslineQuota(payload: unknown, nowMs = Date.now()): QuotaGroup[] {
+  if (!isObject(payload) || !isObject(payload.quota)) return [];
+  const buckets: QuotaBucket[] = [];
+  for (const [id, raw] of Object.entries(payload.quota as Record<string, unknown>)) {
+    if (!isObject(raw)) continue;
+    const remaining =
+      typeof raw.remaining_fraction === 'number' && Number.isFinite(raw.remaining_fraction)
+        ? Math.max(0, Math.min(1, raw.remaining_fraction))
+        : null;
+    const window = id.endsWith('-weekly') ? 'weekly' : id.endsWith('-5h') ? '5h' : 'unknown';
+    let resetAt = normalizeIsoTime(raw.reset_time);
+    if (
+      !resetAt &&
+      typeof raw.reset_in_seconds === 'number' &&
+      Number.isFinite(raw.reset_in_seconds) &&
+      raw.reset_in_seconds >= 0
+    ) {
+      resetAt = new Date(nowMs + raw.reset_in_seconds * 1000).toISOString();
+    }
+    buckets.push({
+      id,
+      label: statuslineBucketLabel(id, window),
+      window,
+      remaining,
+      resetAt,
+      disabled: false,
+    });
+  }
+  if (buckets.length === 0) return [];
+  const byFamily = new Map<string, QuotaBucket[]>();
+  for (const bucket of buckets) {
+    const family = bucket.id.replace(/-(5h|weekly)$/, '');
+    const list = byFamily.get(family) ?? [];
+    list.push(bucket);
+    byFamily.set(family, list);
+  }
+
+  const windowOrder = (w: string) => (w === '5h' ? 0 : w === 'weekly' ? 1 : 2);
+  return Array.from(byFamily.entries())
+    .sort(([a], [b]) => {
+      const diff = statuslineGroupMeta(a).order - statuslineGroupMeta(b).order;
+      return diff !== 0 ? diff : a.localeCompare(b);
+    })
+    .map(([family, list]) => {
+      const meta = statuslineGroupMeta(family);
+      const sortedBuckets = [...list].sort(
+        (a, b) => windowOrder(a.window) - windowOrder(b.window) || a.id.localeCompare(b.id),
+      );
+      return {
+        id: family,
+        name: meta.name,
+        description: meta.description,
+        buckets: sortedBuckets,
+      };
+    });
+}
+
 /**
  * Reads the Antigravity account quota.
  *
@@ -146,6 +258,16 @@ export class QuotaService {
   private readonly enabled: boolean;
   private readonly snapshotPath: string;
   private readonly useLocalHub: boolean;
+  private readonly useCliStatusline: boolean;
+  private readonly statuslinePayloadPath: string;
+  private readonly statuslineRefreshIntervalMs: number;
+  private statuslineRefreshedAt = 0;
+  private statuslineRefreshing: Promise<Record<string, unknown> | null> | null = null;
+  private readonly agyBinPath: string;
+  private readonly proxyEnv?: ProxyEnvConfig | (() => Promise<ProxyEnvConfig>);
+  private readonly refreshStatusline: (
+    options: RefreshStatuslineOptions,
+  ) => Promise<Record<string, unknown> | null>;
   private readonly discoverHub: () => Promise<LocalHub | null>;
   private readonly tokenPath: string;
   private readonly keychainService: string;
@@ -164,6 +286,12 @@ export class QuotaService {
     this.enabled = options.enabled ?? true;
     this.snapshotPath = options.snapshotPath ?? defaultQuotaSnapshotPath();
     this.useLocalHub = options.useLocalHub ?? true;
+    this.useCliStatusline = options.useCliStatusline ?? true;
+    this.statuslinePayloadPath = options.statuslinePayloadPath ?? STATUSLINE_PAYLOAD_PATH();
+    this.statuslineRefreshIntervalMs = options.statuslineRefreshIntervalMs ?? 5 * 60_000;
+    this.agyBinPath = options.agyBinPath ?? '/Users/jason/.local/bin/agy';
+    this.proxyEnv = options.proxyEnv;
+    this.refreshStatusline = options.refreshStatusline ?? refreshStatuslinePayload;
     this.discoverHub = options.discoverHub ?? discoverLocalHub;
     this.tokenPath = options.tokenPath ?? defaultQuotaTokenPath();
     this.keychainService = options.keychainService ?? DEFAULT_KEYCHAIN_SERVICE;
@@ -229,7 +357,83 @@ export class QuotaService {
     }
   }
 
-  /** Persists the last known desktop-hub snapshot (best effort). */
+  private async resolveProxyEnv(): Promise<ProxyEnvConfig | undefined> {
+    if (!this.proxyEnv) return undefined;
+    if (typeof this.proxyEnv === 'function') {
+      return this.proxyEnv().catch(() => undefined);
+    }
+    return this.proxyEnv;
+  }
+
+  /**
+   * Reads the quota from the CLI `statusLine` contract via a headless TUI
+   * `--settings` probe. Awaits a live refresh when no fresh payload exists or
+   * when `force` is true, so the console never stays stuck on old desktop cache.
+   */
+  private async fetchFromCliStatusline(force = false): Promise<QuotaSnapshot | null> {
+    if (!this.useCliStatusline) return null;
+    try {
+      const stored = await readStatuslinePayloadWithMeta(this.statuslinePayloadPath);
+      const nowMs = this.now();
+      const diskAgeFresh =
+        stored !== null &&
+        nowMs - stored.mtimeMs >= 0 &&
+        nowMs - stored.mtimeMs < this.statuslineRefreshIntervalMs;
+      const memAgeFresh =
+        this.statuslineRefreshedAt > 0 &&
+        nowMs - this.statuslineRefreshedAt < this.statuslineRefreshIntervalMs;
+
+      let payload: Record<string, unknown> | null = null;
+      let updatedAtMs = nowMs;
+
+      if (!force && stored && (diskAgeFresh || memAgeFresh)) {
+        payload = stored.payload;
+        updatedAtMs = stored.mtimeMs;
+      } else {
+        payload = await this.refreshStatuslineNow();
+        updatedAtMs = this.now();
+        if (!payload) return null;
+      }
+
+      const groups = normalizeStatuslineQuota(payload, updatedAtMs);
+      if (groups.length === 0) return null;
+      const snapshot: QuotaSnapshot = {
+        available: true,
+        source: 'cli_statusline',
+        groups,
+        updatedAt: new Date(updatedAtMs).toISOString(),
+      };
+      await this.writeSnapshot(snapshot);
+      return snapshot;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Refreshes the CLI `statusLine` payload using a headless PTY probe (deduplicated). */
+  async refreshStatuslineNow(): Promise<Record<string, unknown> | null> {
+    if (!this.useCliStatusline) return null;
+    if (this.statuslineRefreshing) return this.statuslineRefreshing;
+    this.statuslineRefreshing = (async () => {
+      const proxyEnv = await this.resolveProxyEnv();
+      const payload = await this.refreshStatusline({
+        binPath: this.agyBinPath,
+        proxyEnv,
+        payloadPath: this.statuslinePayloadPath,
+      });
+      if (payload) {
+        this.statuslineRefreshedAt = this.now();
+      }
+      return payload;
+    })()
+      .catch(() => null)
+      .finally(() => {
+        this.statuslineRefreshing = null;
+      });
+    return this.statuslineRefreshing;
+  }
+
+  /** Persists the last known real quota snapshot (`app` or `cli_statusline`). */
   private async writeSnapshot(snapshot: QuotaSnapshot): Promise<void> {
     try {
       await fs.mkdir(path.dirname(this.snapshotPath), { recursive: true });
@@ -242,24 +446,28 @@ export class QuotaService {
     }
   }
 
-  /** Reads the cached snapshot so the console can show the last real balance. */
+  /** Reads the cached snapshot so the console can still render when live sources fail. */
   private async readSnapshot(): Promise<QuotaSnapshot | null> {
     try {
       const raw = JSON.parse(await fs.readFile(this.snapshotPath, 'utf8')) as QuotaSnapshot;
       if (!raw?.available || !Array.isArray(raw.groups) || raw.groups.length === 0) return null;
-      return { ...raw, source: 'app', stale: true };
+      const source = raw.source === 'cli_statusline' ? 'cli_statusline' : 'app';
+      return { ...raw, source, stale: true };
     } catch {
       return null;
     }
   }
 
-  private async fetchSnapshot(): Promise<QuotaSnapshot> {
+  private async fetchSnapshot(force = false): Promise<QuotaSnapshot> {
     if (!this.enabled) {
       return this.unavailable('not_configured', '额度查询未启用');
     }
 
     const local = await this.fetchFromLocalHub();
     if (local) return local;
+
+    const statusline = await this.fetchFromCliStatusline(force);
+    if (statusline) return statusline;
 
     const cached = await this.readSnapshot();
     if (cached) return cached;
@@ -321,15 +529,19 @@ export class QuotaService {
     };
   }
 
-  /** Returns the cached quota snapshot, refreshing it when the cache expired. */
+  /** Returns the cached quota snapshot, refreshing it when expired or forced. */
   async getSnapshot(options: { force?: boolean } = {}): Promise<QuotaSnapshot> {
+    const force = options.force === true;
     const now = this.now();
-    if (!options.force && this.cached && this.cached.expiresAt > now) {
+    if (!force && this.cached && this.cached.expiresAt > now) {
       return this.cached.snapshot;
     }
-    if (this.inFlight) return this.inFlight;
+    if (this.inFlight) {
+      if (!force) return this.inFlight;
+      await this.inFlight.catch(() => undefined);
+    }
 
-    this.inFlight = this.fetchSnapshot()
+    this.inFlight = this.fetchSnapshot(force)
       .then((snapshot) => {
         this.cached = { snapshot, expiresAt: this.now() + this.cacheTtlMs };
         return snapshot;

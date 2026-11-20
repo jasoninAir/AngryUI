@@ -172,13 +172,14 @@ export interface QuotaSnapshot {
   available: boolean;
   /**
    * Where the numbers came from:
-   * - `app`: the running Antigravity desktop hub (authoritative, real balance)
-   * - `cli`: the CLI account endpoint (Code Assist view; may always read 100%)
+   * - `app`: the running Antigravity desktop hub (fast local RPC)
+   * - `cli_statusline`: live Antigravity CLI TUI `statusLine` payload (headless PTY, no desktop app or session residue)
+   * - `cli`: legacy HTTP CLI account endpoint fallback (Code Assist view; may always read 100%)
    */
-  source?: 'app' | 'cli';
+  source?: 'app' | 'cli_statusline' | 'cli';
   /**
-   * True when the numbers come from the last snapshot taken while the
-   * Antigravity desktop hub was reachable (it is not running right now).
+   * True when live sources (`app` / `cli_statusline`) failed and the numbers
+   * come from the last persisted snapshot on disk.
    */
   stale?: boolean;
   reason?: QuotaUnavailableReason;

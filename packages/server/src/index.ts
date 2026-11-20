@@ -46,6 +46,16 @@ async function main(): Promise<void> {
 
   const quotaService = new QuotaService({
     enabled: runtimeConfig.quota?.enabled ?? true,
+    agyBinPath: runtimeConfig.agy.binPath,
+    proxyEnv: async () => {
+      const cfg = await configStore.load();
+      return {
+        ...cfg.agy.proxyEnv,
+        ...Object.fromEntries(
+          Object.entries(runtimeConfig.agy.proxyEnv).filter(([, v]) => v && v.trim() !== ''),
+        ),
+      };
+    },
     tokenPath: runtimeConfig.quota?.tokenPath,
     keychainService: runtimeConfig.quota?.keychainService,
     keychainAccount: runtimeConfig.quota?.keychainAccount,
@@ -102,6 +112,8 @@ async function main(): Promise<void> {
   }
 
   const bound = await gateway.listen(runtimeConfig.server.host, runtimeConfig.server.port);
+  // Warm up CLI statusLine / local hub quota in the background so UI loads fast.
+  void quotaService.getSnapshot().catch(() => undefined);
   const urls = collectAccessibleUrls(runtimeConfig.server.host, bound.port);
 
   console.log('============================================================');

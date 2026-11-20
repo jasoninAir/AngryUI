@@ -41,6 +41,17 @@ function lowestPercent(groups: QuotaGroup[]): number | null {
   return Math.min(...percents);
 }
 
+function sourceLabel(quota: { source?: string; stale?: boolean } | null | undefined): string {
+  if (!quota?.source) return '账号接口';
+  const base =
+    quota.source === 'app'
+      ? 'Antigravity 桌面端'
+      : quota.source === 'cli_statusline'
+        ? 'Antigravity CLI (statusLine)'
+        : '账号接口';
+  return quota.stale ? `${base}（快照）` : base;
+}
+
 /**
  * Compact quota entry next to the composer. Expands into a panel listing every
  * account quota group (5h / weekly windows) with remaining share and reset time.
@@ -85,8 +96,10 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
               <div className="text-xs font-medium text-ink">账号额度</div>
               <div className="truncate text-[10px] text-ink-3">
                 {quota?.updatedAt
-                  ? `${quota.stale ? 'Antigravity 桌面端（快照）' : quota.source === 'app' ? 'Antigravity 桌面端' : '账号接口'} · ${new Date(quota.updatedAt).toLocaleString('zh-CN', { hour12: false })}`
-                  : '尚未获取到额度数据'}
+                  ? `${sourceLabel(quota)} · ${new Date(quota.updatedAt).toLocaleString('zh-CN', { hour12: false })}`
+                  : quotaLoading
+                    ? '正在通过 CLI statusLine 获取实时额度...'
+                    : '尚未获取到额度数据'}
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1">
@@ -118,14 +131,14 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
           <div className="max-h-72 overflow-y-auto px-3.5 py-3">
             {available && quota?.stale ? (
               <div className="mb-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-200/90">
-                Antigravity 桌面端未运行，当前显示的是最后一次抓到的真实余额
+                实时额度暂不可达（桌面端未运行且 CLI statusLine 刷新未完成），当前显示的是最近一次快照
                 {quota.updatedAt ? `（${new Date(quota.updatedAt).toLocaleString('zh-CN', { hour12: false })}）` : ''}
-                。打开桌面端后点刷新即可更新。
+                。可点击右上角刷新重试。
               </div>
             ) : null}
             {available && quota?.source === 'cli' ? (
               <div className="mb-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-200/90">
-                未检测到运行中的 Antigravity 桌面端，也没有历史快照。当前显示的是账号接口的参考值（可能恒为
+                未检测到运行中的桌面端，CLI statusLine 也未获取到额度数据。当前回退为账号接口参考值（可能恒为
                 100%，不是真实余额）。
               </div>
             ) : null}
@@ -205,9 +218,13 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
         aria-expanded={open}
         title="账号额度"
       >
-        <Gauge className="h-3.5 w-3.5 shrink-0" />
+        {quotaLoading && !available ? (
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-ink-3" />
+        ) : (
+          <Gauge className="h-3.5 w-3.5 shrink-0" />
+        )}
         <span className={`font-medium tabular-nums ${available ? textColor(percent) : 'text-ink-3'}`}>
-          {available ? (percent === null ? '--' : `${percent}%`) : '额度'}
+          {available ? (percent === null ? '--' : `${percent}%`) : quotaLoading ? '查询中' : '额度'}
         </span>
       </button>
     </div>

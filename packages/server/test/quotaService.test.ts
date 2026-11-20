@@ -2,8 +2,18 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { quotaGroupMatchesModel } from '@agy-acp/shared';
 
-import { normalizeQuotaPayload, QuotaService } from '../src/quota/quotaService.js';
+import {
+  hasValidQuotaField,
+  readStatuslinePayload,
+  refreshStatuslinePayload,
+} from '../src/quota/cliStatusline.js';
+import {
+  normalizeQuotaPayload,
+  normalizeStatuslineQuota,
+  QuotaService,
+} from '../src/quota/quotaService.js';
 
 const UPSTREAM_PAYLOAD = {
   groups: [
@@ -111,10 +121,14 @@ describe('QuotaService', () => {
       tokenPath,
       clientVersion: '1.5.11',
       fetchImpl,
-      // The desktop hub and the on-disk snapshot cache are machine-local
-      // sources; keep both out of these unit tests.
+      // The desktop hub, CLI statusLine PTY probe, host keychain, and on-disk snapshot cache
+      // are machine-local sources; isolate unit tests from all of them.
       useLocalHub: false,
+      useCliStatusline: false,
+      keychainService: 'agy-acp-unit-test-nonexistent',
+      keychainAccount: 'agy-acp-unit-test-nonexistent',
       snapshotPath: path.join(tmpDir, 'quota-snapshot.json'),
+      statuslinePayloadPath: path.join(tmpDir, 'statusline.json'),
       ...overrides,
     });
   }
@@ -202,9 +216,11 @@ describe('QuotaService', () => {
     const service = new QuotaService({
       tokenPath,
       snapshotPath,
+      statuslinePayloadPath: path.join(tmpDir, 'statusline.json'),
       clientVersion: '1.5.11',
       fetchImpl: async () => jsonResponse(UPSTREAM_PAYLOAD),
       useLocalHub: false,
+      useCliStatusline: false,
     });
     const snapshot = await service.getSnapshot();
     expect(snapshot.stale).toBe(true);
@@ -223,5 +239,176 @@ describe('QuotaService', () => {
     expect(calls).toHaveLength(1);
     await service.getSnapshot({ force: true });
     expect(calls).toHaveLength(2);
+  });
+
+  it('normalizes real CLI statusLine quota payload with readable labels, model matching, and reset_in_seconds fallback', () => {
+    const nowMs = Date.parse('2026-11-20T04:00:00.000Z');
+    const groups = normalizeStatuslineQuota(
+      {
+        agent_state: 'initializing',
+        quota: {
+          '3p-weekly': { remaining_fraction: 0.9, reset_time: '2026-11-27T03:55:27Z' },
+          '3p-5h': { remaining_fraction: 0.75, reset_in_seconds: 3600 },
+          'gemini-weekly': { remaining_fraction: 0.217, reset_time: '2026-11-25T02:10:40Z' },
+          'gemini-5h': { remaining_fraction: 0.86, reset_time: '2026-11-20T05:47:03Z' },
+          'gemini-argon-wtu-weekly': {
+            remaining_fraction: 0.926,
+            reset_time: '2026-11-25T16:20:51Z',
+          },
+        },
+      },
+      nowMs,
+    );
+
+    expect(groups.map((g) => g.name)).toEqual([
+      'Gemini Models',
+      'Claude and GPT models',
+      'Gemini Argon Models',
+    ]);
+    expect(groups[0]!.buckets.map((b) => b.window)).toEqual(['5h', 'weekly']);
+    expect(groups[0]!.buckets[0]!.label).toBe('Five Hour Limit Remaining');
+    expect(groups[1]!.buckets[0]!.resetAt).toBe('2026-11-20T05:00:00.000Z');
+    expect(quotaGroupMatchesModel(groups[0]!, 'Gemini 4 Hydrogen (High)')).toBe(true);
+    expect(quotaGroupMatchesModel(groups[2]!, 'gemini-4-argon')).toBe(true);
+    expect(quotaGroupMatchesModel(groups[0]!, 'gemini-4-argon')).toBe(false);
+    expect(quotaGroupMatchesModel(groups[1]!, 'claude-sonnet-4')).toBe(true);
+  });
+
+  it('filters initializing statusLine frames without quota, forwards proxyEnv, and refreshes cleanly without desktop app', async () => {
+    const statuslinePath = path.join(tmpDir, 'statusline.json');
+    const snapshotPath = path.join(tmpDir, 'quota-snapshot.json');
+
+    // Seed an older desktop snapshot to verify live cli_statusline supersedes stale desktop cache
+    await fs.writeFile(
+      snapshotPath,
+      JSON.stringify({
+        available: true,
+        source: 'app',
+        groups: [
+          {
+            id: 'gemini',
+            name: 'Gemini Models',
+            description: null,
+            buckets: [{ id: 'gemini-5h', label: 'Old', window: '5h', remaining: 0.99, resetAt: null, disabled: false }],
+          },
+        ],
+        updatedAt: '2026-11-19T00:00:00.000Z',
+      }),
+      'utf8',
+    );
+
+    let capturedProxy = '';
+    const livePayload = await refreshStatuslinePayload({
+      binPath: '/usr/local/bin/agy',
+      proxyEnv: { HTTPS_PROXY: 'http://127.0.0.1:7890' },
+      payloadPath: statuslinePath,
+      probeRunner: async ({ capturePath, env }) => {
+        capturedProxy = env.HTTPS_PROXY ?? '';
+        // Simulate early initializing payload without quota, followed by real quota payload
+        const initRaw = JSON.stringify({ agent_state: 'initializing' });
+        expect(hasValidQuotaField(JSON.parse(initRaw))).toBe(false);
+        await fs.writeFile(
+          capturePath,
+          JSON.stringify({
+            agent_state: 'initializing',
+            quota: {
+              'gemini-5h': { remaining_fraction: 0.42, reset_time: '2026-11-20T06:00:00Z' },
+              '3p-5h': { remaining_fraction: 0.88, reset_time: '2026-11-20T06:00:00Z' },
+            },
+          }),
+          'utf8',
+        );
+      },
+    });
+    expect(capturedProxy).toBe('http://127.0.0.1:7890');
+    expect(hasValidQuotaField(livePayload)).toBe(true);
+    expect(await readStatuslinePayload(statuslinePath)).toMatchObject({ agent_state: 'initializing' });
+
+    // Now test QuotaService end-to-end when desktop hub is down
+    let probeCount = 0;
+    let clock = 1_700_000_000_000;
+    const service = new QuotaService({
+      useLocalHub: false,
+      useCliStatusline: true,
+      snapshotPath,
+      statuslinePayloadPath: path.join(tmpDir, 'service-statusline.json'),
+      statuslineRefreshIntervalMs: 300_000,
+      cacheTtlMs: 60_000,
+      now: () => clock,
+      fetchImpl: async () => jsonResponse(UPSTREAM_PAYLOAD),
+      refreshStatusline: async ({ payloadPath }) => {
+        probeCount += 1;
+        const payload = {
+          agent_state: 'ready',
+          quota: {
+            'gemini-5h': {
+              remaining_fraction: probeCount === 1 ? 0.55 : 0.35,
+              reset_time: '2026-11-20T06:00:00Z',
+            },
+          },
+        };
+        if (payloadPath) {
+          await fs.writeFile(payloadPath, JSON.stringify(payload), 'utf8');
+        }
+        return payload;
+      },
+    });
+
+    // First call awaits live CLI statusline probe and ignores stale desktop snapshot
+    const first = await service.getSnapshot();
+    expect(probeCount).toBe(1);
+    expect(first.available).toBe(true);
+    expect(first.source).toBe('cli_statusline');
+    expect(first.stale).toBeUndefined();
+    expect(first.groups[0]!.buckets[0]!.remaining).toBeCloseTo(0.55);
+
+    // Within 60s cache TTL -> reuses memory cache; after 60s (< 5m statusline interval) -> reuses fresh file
+    clock += 90_000;
+    const withinInterval = await service.getSnapshot();
+    expect(probeCount).toBe(1);
+    expect(withinInterval.source).toBe('cli_statusline');
+
+    // Forced refresh (`refresh=1`) bypasses both caches and awaits fresh live probe
+    const forced = await service.getSnapshot({ force: true });
+    expect(probeCount).toBe(2);
+    expect(forced.source).toBe('cli_statusline');
+    expect(forced.groups[0]!.buckets[0]!.remaining).toBeCloseTo(0.35);
+  });
+
+  it('preserves cli_statusline source on stale snapshot fallback when offline', async () => {
+    const snapshotPath = path.join(tmpDir, 'quota-snapshot.json');
+    await fs.writeFile(
+      snapshotPath,
+      JSON.stringify({
+        available: true,
+        source: 'cli_statusline',
+        groups: [
+          {
+            id: 'gemini',
+            name: 'Gemini Models',
+            description: null,
+            buckets: [
+              { id: 'gemini-5h', label: '5h', window: '5h', remaining: 0.61, resetAt: null, disabled: false },
+            ],
+          },
+        ],
+        updatedAt: '2026-11-20T03:00:00.000Z',
+      }),
+      'utf8',
+    );
+    const service = new QuotaService({
+      useLocalHub: false,
+      useCliStatusline: true,
+      snapshotPath,
+      statuslinePayloadPath: path.join(tmpDir, 'missing-statusline.json'),
+      refreshStatusline: async () => null,
+      fetchImpl: async () => jsonResponse(UPSTREAM_PAYLOAD),
+    });
+
+    const fallback = await service.getSnapshot({ force: true });
+    expect(fallback.available).toBe(true);
+    expect(fallback.source).toBe('cli_statusline');
+    expect(fallback.stale).toBe(true);
+    expect(fallback.groups[0]!.buckets[0]!.remaining).toBeCloseTo(0.61);
   });
 });

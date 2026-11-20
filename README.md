@@ -107,13 +107,13 @@ macOS `launchd` 或 Linux `systemd` 启动的服务不会自动继承交互式�
 
 ## 账号额度查询
 
-`agy acp` 协议本身不暴露账号额度（`session/new` 只返回模型 / 模式 / 思考等级等配置元数据，`usage_update` 只是单会话上下文占用）。额度来自 Antigravity 账号接口：
+`agy acp` 协议本身不暴露账号额度（`session/new` 只返回模型 / 模式 / 思考等级等配置元数据，`usage_update` 只是单会话上下文占用）。额度来自 Antigravity 的真实配额通道，**无需保持桌面端开启**：
 
-- **数据源（重要）**：额度有两个来源，数值只有桌面端才是真的
-  - **Antigravity 桌面端语言服务器**（权威）：`POST http://127.0.0.1:<httpPort>/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary`，端口与 CSRF 取自 `~/.gemini/antigravity/daemon/hub_*.json`（进程存活才用）。**桌面端没开时读不到真实余额。**
-  - **CLI 账号接口**（参考值）：`POST https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary`。这是 Code Assist 视角，**经常恒返回 `remainingFraction: 1`（100%）**，不能当余额用。
-  - 服务端优先读桌面端；桌面端不在运行时回退到**上次抓到的快照**（缓存于 `~/.agy-acp/quota-snapshot.json`，面板标注「快照」与抓取时间），再没有才回退到账号接口并提示「参考值，可能恒为 100%」。
-  - **结论**：真实余额（Code Assist 接口恒返回 100%）只有桌面端能给出。若要卸载桌面端，额度面板会退化为「最后一次真实余额 + 时间戳」，不会给出误导性的 100%。
+- **数据源优先级**：
+  1. **Antigravity 桌面端语言服务器**（若桌面端正在运行，快速直连通道）：`POST http://127.0.0.1:<httpPort>/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary`，端口与 CSRF 取自 `~/.gemini/antigravity/daemon/hub_*.json`（进程存活才用）。
+  2. **CLI `statusLine` 契约无头采集**（无需桌面端，实测权威余额）：通过隔离临时目录 + 伪终端（PTY）短暂拉起 `agy --settings <ephemeral-settings.json>`，等待 `statusLine` 传入包含真实 `quota` 桶（`remaining_fraction`、`reset_time`）的 JSON 后原子落盘到 `~/.agy-acp/statusline.json` 并立即结束进程组；不改动用户全局 `~/.gemini/antigravity-cli/settings.json`，也不会在 `session/list` 中留下任何会话残留，同时自动透传 `agy.proxyEnv` 以兼容常驻 `launchd`。
+  3. **本地快照回退**：仅当实时渠道都失败时回退到上次保存的真实快照（缓存于 `~/.agy-acp/quota-snapshot.json`，面板标注「快照」与时间）。
+  4. **CLI 账号 HTTP 接口**（兜底参考值）：`POST https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary`。这是 Code Assist 视角，**经常恒返回 `remainingFraction: 1`（100%）**，仅在以上通道全部不可用且无快照时作为最后兜底并提示用户。
 - **返回结构**：按额度组（Gemini / Claude+GPT / Gemini 4 Argon）组织的 5 小时窗口与每周窗口余额（`remainingFraction` + `resetTime`）。
 - **凭证**：复用本机 Antigravity CLI 已保存的 OAuth 凭证。CLI 新版本已把凭证迁移进 **macOS 钥匙串**（service `gemini`、account `antigravity`），旧的 JSON 文件 `~/.gemini/antigravity-cli/antigravity-oauth-token` 会被删除。`QuotaService` 先读钥匙串（`/usr/bin/security find-generic-password -s gemini -a antigravity -w`），再回退到旧文件。凭证只在服务端读取，**不会**返回给浏览器，也不会写入日志。
   - 钥匙串条目默认只信任写入它的应用，`security` 读取会返回 `errSecInteractionNotAllowed (36)`。**首次需要在你自己终端里执行一次并点「始终允许」**：
