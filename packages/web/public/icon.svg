@@ -1,13 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
-  <rect width="128" height="128" rx="28" fill="#0b1120"/>
-  <rect x="6" y="6" width="116" height="116" rx="24" stroke="#1e293b" stroke-width="2"/>
-  <path d="M64 24L98 98H82L74.5 80H53.5L46 98H30L64 24Z" fill="url(#g1)"/>
-  <path d="M58.5 66H69.5L64 51.5L58.5 66Z" fill="#0b1120"/>
-  <circle cx="98" cy="30" r="8" fill="#38bdf8"/>
-  <defs>
-    <linearGradient id="g1" x1="30" y1="24" x2="98" y2="98" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#38bdf8"/>
-      <stop offset="1" stop-color="#818cf8"/>
-    </linearGradient>
-  </defs>
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background fills entire canvas - iOS will handle corner rounding -->
+  <rect width="512" height="512" fill="hsl(240 5.9% 10%)"/>
+  
+  <!-- MessageSquare icon - scaled and centered -->
+  <path d="M128 144C128 126.327 142.327 112 160 112H352C369.673 112 384 126.327 384 144V272C384 289.673 369.673 304 352 304H224L128 400V144Z" 
+        stroke="white" 
+        stroke-width="32" 
+        stroke-linecap="round" 
+        stroke-linejoin="round" 
+        fill="none"/>
 </svg>

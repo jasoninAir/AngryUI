@@ -4,7 +4,7 @@ export type ResolvedTheme = 'light' | 'dark';
 export const THEME_STORAGE_KEY = 'agy_acp_theme';
 
 const META_THEME_COLOR: Record<ResolvedTheme, string> = {
-  dark: '#0b1120',
+  dark: '#0a0b0e',
   light: '#f4f6f8',
 };
 
