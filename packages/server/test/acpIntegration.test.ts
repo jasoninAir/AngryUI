@@ -5,7 +5,7 @@ import type { ServerWsMessage, SessionSnapshot } from '@agy-acp/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionManager } from '../src/acp/sessionManager.js';
 import { ConfigStore, DEFAULT_APP_CONFIG } from '../src/config/configStore.js';
-import { ConflictError, FileTooLargeError, SecurityError, ValidationError } from '../src/errors.js';
+import { ConflictError, FileTooLargeError, SecurityError } from '../src/errors.js';
 import { SessionEventHub, type WsClientSink } from '../src/hub/sessionEventHub.js';
 import { WorkspaceRegistry } from '../src/workspace/workspaceRegistry.js';
 
@@ -452,6 +452,13 @@ describe('ACP Adapter & SessionManager Integration (Mock ACP Server)', () => {
     expect(hub.getSnapshot(sessionId)?.queuedPrompts).toHaveLength(0);
   });
 
+  /**
+   * White-box on purpose: the ACP SDK rejects in-flight requests when the
+   * connection is closed, so a late *successful* prompt response cannot be
+   * produced from the outside. The private `handlePromptResponse` is called
+   * directly to simulate that response arriving after the worker was replaced.
+   * Do not "fix" this into a black-box test — it cannot pass.
+   */
   it('ignores a prompt response that arrives after the worker was replaced', async () => {
     const snap = await manager.createSession({ workspaceId });
     const sessionId = snap.sessionId;
@@ -526,7 +533,7 @@ describe('ACP Adapter & SessionManager Integration (Mock ACP Server)', () => {
     expect(hub.getSnapshot(sessionId)?.queuedPrompts).toHaveLength(0);
   });
 
-  it('refuses an interrupt when the queue is already full', async () => {
+  it('interrupts even when the queue is full and keeps every queued message', async () => {
     const snap = await manager.createSession({ workspaceId });
     const sessionId = snap.sessionId;
 
@@ -540,10 +547,59 @@ describe('ACP Adapter & SessionManager Integration (Mock ACP Server)', () => {
     }
     expect(hub.getSnapshot(sessionId)?.queuedPrompts).toHaveLength(20);
 
-    await expect(
-      manager.sendPrompt(sessionId, { text: 'one too many' }, 'interrupt'),
-    ).rejects.toBeInstanceOf(ValidationError);
-    expect(hub.getSnapshot(sessionId)?.queuedPrompts).toHaveLength(20);
+    // The interrupt is the user's escape hatch: a full queue must not block it.
+    const interrupted = await manager.sendPrompt(
+      sessionId,
+      { text: 'stop and redirect' },
+      'interrupt',
+    );
+    expect(interrupted.messageId).toBeTruthy();
+
+    // The running turn was cancelled and the correction reached the agent.
+    await waitFor(
+      () => agentTexts(hub.getSnapshot(sessionId)).some((t) => t.includes('stop and redirect')),
+      8000,
+    );
+    const afterInterrupt = hub.getSnapshot(sessionId)!;
+    expect(afterInterrupt.messages.some((m) => m.stopReason === 'cancelled')).toBe(true);
+    expect(afterInterrupt.error).toBeNull();
+
+    // The correction is the first thing the agent is asked after the
+    // cancellation, i.e. it is dispatched before the messages queued earlier.
+    const echoes = () =>
+      agentTexts(hub.getSnapshot(sessionId)).filter((t) => t.startsWith('Echo(text):'));
+    expect(echoes()[0]).toContain('stop and redirect');
+
+    // Nothing that was queued earlier is lost: every queued message is still
+    // delivered, in order, after the correction.
+    await waitFor(() => echoes().length >= 21, 15000);
+    expect(echoes()).toHaveLength(21);
+    for (let i = 0; i < 20; i += 1) {
+      expect(echoes()[i + 1]).toContain(`queued ${i}`);
+    }
+  });
+
+  it('keeps an earlier correction when a second interrupt arrives', async () => {
+    const snap = await manager.createSession({ workspaceId });
+    const sessionId = snap.sessionId;
+
+    // `trigger:error` keeps the turn in flight for a while, so both
+    // interrupts land while the same turn is still running.
+    await manager.sendPrompt(sessionId, { text: 'trigger:error' });
+    await waitFor(() => (hub.getSnapshot(sessionId)?.status ?? '') === 'running');
+
+    await manager.sendPrompt(sessionId, { text: 'queued one' }, 'queue');
+    await manager.sendPrompt(sessionId, { text: 'first correction' }, 'interrupt');
+    await manager.sendPrompt(sessionId, { text: 'second correction' }, 'interrupt');
+
+    // The newest correction goes first, the earlier one right behind it, and
+    // the rest of the queue is untouched: no message was dropped.
+    const tray = hub.getSnapshot(sessionId)?.queuedPrompts ?? [];
+    expect(tray.map((q) => q.text)).toEqual([
+      'second correction',
+      'first correction',
+      'queued one',
+    ]);
   });
 
   it('reports the pending approval when a running turn waits for permission', async () => {

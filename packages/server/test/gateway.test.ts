@@ -550,14 +550,20 @@ describe('HttpWsGateway end-to-end (Mock ACP Server)', () => {
     );
 
     c.ws.send(
-      JSON.stringify({ type: 'prompt', sessionId: sid, text: 'queued note', mode: 'queue' }),
+      JSON.stringify({ type: 'prompt', sessionId: sid, text: 'queued note 1', mode: 'queue' }),
+    );
+    c.ws.send(
+      JSON.stringify({ type: 'prompt', sessionId: sid, text: 'queued note 2', mode: 'queue' }),
     );
     const queued = (await c.waitForMsg(
       (m) =>
         m.type === 'session_event' &&
         m.event.type === 'queue_updated' &&
-        m.event.prompts.length === 1,
+        m.event.prompts.length === 2,
     )) as Extract<ServerWsMessage, { type: 'session_event' }>;
+    expect(
+      queued.event.type === 'queue_updated' && queued.event.prompts.map((p) => p.text),
+    ).toEqual(['queued note 1', 'queued note 2']);
     const messageId =
       queued.event.type === 'queue_updated' ? queued.event.prompts[0]?.messageId : undefined;
     if (!messageId) throw new Error('queued prompt is missing a messageId');
@@ -567,9 +573,13 @@ describe('HttpWsGateway end-to-end (Mock ACP Server)', () => {
       (m) =>
         m.type === 'session_event' &&
         m.event.type === 'queue_updated' &&
-        m.event.prompts.length === 0,
+        m.event.prompts.length === 1 &&
+        m.event.prompts[0]?.text === 'queued note 2',
     )) as Extract<ServerWsMessage, { type: 'session_event' }>;
-    expect(removed.event.type === 'queue_updated' && removed.event.prompts.length).toBe(0);
+    // Only the requested message is removed: the other one survives.
+    expect(
+      removed.event.type === 'queue_updated' && removed.event.prompts.map((p) => p.text),
+    ).toEqual(['queued note 2']);
 
     // A queue_remove without a messageId is rejected before it reaches the session.
     c.ws.send(JSON.stringify({ type: 'queue_remove', sessionId: sid }));

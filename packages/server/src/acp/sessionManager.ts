@@ -80,6 +80,12 @@ interface ManagedWorker {
   inFlight: InFlightPrompt | null;
   /** Local FIFO of user messages that have not been sent to the agent yet. */
   queue: QueuedPrompt[];
+  /**
+   * One-slot override: the message that must be dispatched next. It is used by
+   * the `interrupt` mode and lives outside the FIFO so that a full queue can
+   * never block the user's escape hatch.
+   */
+  nextOverride: QueuedPrompt | null;
 }
 
 interface CachedHealthState {
@@ -538,6 +544,7 @@ export class SessionManager {
 
     worker.inFlight = null;
     worker.queue = [];
+    worker.nextOverride = null;
     this.publishQueue(worker.sessionId, worker);
 
     this.hub.publish(worker.sessionId, {
@@ -730,6 +737,7 @@ export class SessionManager {
         turnPromise: null,
         inFlight: null,
         queue: [],
+        nextOverride: null,
       };
       this.attachWorkerRef(adapter, worker);
       this.workers.set(setup.sessionId, worker);
@@ -781,6 +789,7 @@ export class SessionManager {
       // the client does not keep listing messages the new worker will never send.
       existingWorker.inFlight = null;
       existingWorker.queue = [];
+      existingWorker.nextOverride = null;
       this.publishQueue(sessionId, existingWorker);
       this.workers.delete(sessionId);
       await existingWorker.adapter.dispose();
@@ -846,6 +855,7 @@ export class SessionManager {
         turnPromise: null,
         inFlight: null,
         queue: [],
+        nextOverride: null,
       };
       this.attachWorkerRef(adapter, worker);
       this.workers.set(sessionId, worker);
@@ -970,11 +980,16 @@ export class SessionManager {
       };
 
       if (mode === 'interrupt') {
-        if (worker.queue.length >= MAX_QUEUED_PROMPTS) {
-          throw new ValidationError(`最多排队 ${MAX_QUEUED_PROMPTS} 条消息，请等待当前轮结束`);
+        // The interrupt is the user's escape hatch: it must never fail because
+        // the queue is full, so it goes into the dedicated one-slot override
+        // instead of the capped FIFO queue.
+        if (worker.nextOverride) {
+          // A previous correction is still pending: keep it (nothing is
+          // dropped) by moving it to the front of the FIFO queue, so the
+          // dispatch order stays newest correction first.
+          worker.queue.unshift(worker.nextOverride);
         }
-        // The correction goes first: the user is redirecting the agent now.
-        worker.queue.unshift(item);
+        worker.nextOverride = item;
         this.publishQueue(sessionId, worker);
         if (worker.inFlight) {
           await worker.adapter.cancel(sessionId);
@@ -1146,7 +1161,11 @@ export class SessionManager {
 
   /** Sends the next queued message, or marks the session idle when the queue is empty. */
   private dispatchNext(worker: ManagedWorker, sessionId: string): void {
-    const next = worker.queue.shift();
+    // The interrupt override always wins: it is the message the user wants
+    // the agent to see next.
+    const override = worker.nextOverride;
+    worker.nextOverride = null;
+    const next = override ?? worker.queue.shift();
     if (!next) {
       this.hub.publish(sessionId, { type: 'status_changed', status: 'idle' });
       this.publishQueue(sessionId, worker);
@@ -1183,7 +1202,7 @@ export class SessionManager {
     }
     worker.inFlight = null;
     this.hub.publish(sessionId, { type: 'turn_completed', stopReason });
-    if (worker.queue.length > 0) {
+    if (worker.nextOverride || worker.queue.length > 0) {
       this.dispatchNext(worker, sessionId);
     } else {
       this.hub.publish(sessionId, { type: 'status_changed', status: 'idle' });
@@ -1191,39 +1210,20 @@ export class SessionManager {
   }
 
   private publishQueue(sessionId: string, worker: ManagedWorker): void {
+    // The tray shows the pending messages in dispatch order: the interrupt
+    // override first, then the FIFO queue.
+    const prompts = worker.nextOverride
+      ? [worker.nextOverride, ...worker.queue]
+      : worker.queue;
     this.hub.publish(sessionId, {
       type: 'queue_updated',
-      prompts: worker.queue.map((q) => ({
+      prompts: prompts.map((q) => ({
         messageId: q.messageId,
         text: q.text,
         files: q.displayFiles.length > 0 ? q.displayFiles : undefined,
         images: q.displayImages.length > 0 ? q.displayImages : undefined,
         enqueuedAt: q.enqueuedAt,
       })),
-    });
-  }
-
-  async removeQueuedPrompt(sessionId: string, messageId: string): Promise<void> {
-    validateSessionId(sessionId);
-    return this.runSessionOp(sessionId, async () => {
-      const worker = this.workers.get(sessionId);
-      if (!worker) {
-        throw new NotFoundError(`Session worker is not active: ${sessionId}`);
-      }
-      worker.queue = worker.queue.filter((q) => q.messageId !== messageId);
-      this.publishQueue(sessionId, worker);
-    });
-  }
-
-  async clearQueuedPrompts(sessionId: string): Promise<void> {
-    validateSessionId(sessionId);
-    return this.runSessionOp(sessionId, async () => {
-      const worker = this.workers.get(sessionId);
-      if (!worker) {
-        throw new NotFoundError(`Session worker is not active: ${sessionId}`);
-      }
-      worker.queue = [];
-      this.publishQueue(sessionId, worker);
     });
   }
 
@@ -1279,6 +1279,40 @@ export class SessionManager {
     await worker.adapter.cancel(sessionId);
   }
 
+  /**
+   * Removes one pending message from the tray (the interrupt override first,
+   * then the FIFO queue).
+   */
+  async removeQueuedPrompt(sessionId: string, messageId: string): Promise<void> {
+    validateSessionId(sessionId);
+    return this.runSessionOp(sessionId, async () => {
+      const worker = this.workers.get(sessionId);
+      if (!worker) {
+        throw new NotFoundError(`Session worker is not active: ${sessionId}`);
+      }
+      if (worker.nextOverride?.messageId === messageId) {
+        worker.nextOverride = null;
+      } else {
+        worker.queue = worker.queue.filter((q) => q.messageId !== messageId);
+      }
+      this.publishQueue(sessionId, worker);
+    });
+  }
+
+  /** Removes every pending message from the tray. */
+  async clearQueuedPrompts(sessionId: string): Promise<void> {
+    validateSessionId(sessionId);
+    return this.runSessionOp(sessionId, async () => {
+      const worker = this.workers.get(sessionId);
+      if (!worker) {
+        throw new NotFoundError(`Session worker is not active: ${sessionId}`);
+      }
+      worker.nextOverride = null;
+      worker.queue = [];
+      this.publishQueue(sessionId, worker);
+    });
+  }
+
   async bindSessionWorkspace(sessionId: string, workspaceId: string): Promise<void> {
     validateSessionId(sessionId);
     await this.runSessionOp(sessionId, async () => {
@@ -1328,6 +1362,7 @@ export class SessionManager {
         // the client does not keep listing messages the new worker will never send.
         existing.inFlight = null;
         existing.queue = [];
+        existing.nextOverride = null;
         this.publishQueue(sessionId, existing);
         this.workers.delete(sessionId);
         await existing.adapter.dispose();
@@ -1343,6 +1378,7 @@ export class SessionManager {
       worker.closing = true;
       worker.inFlight = null;
       worker.queue = [];
+      worker.nextOverride = null;
       this.publishQueue(sessionId, worker);
       this.workers.delete(sessionId);
       try {
