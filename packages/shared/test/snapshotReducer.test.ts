@@ -34,3 +34,32 @@ describe('applyDomainEventToSnapshot model_used', () => {
     expect(assistants.map((m) => m.modelId)).toEqual(['m-one', 'm-two']);
   });
 });
+
+describe('applyDomainEventToSnapshot queue_updated', () => {
+  it('starts with an empty queue', () => {
+    const snap = createEmptySnapshot({ sessionId: 's1', workspaceId: null, cwd: '/tmp' });
+    expect(snap.queuedPrompts).toEqual([]);
+  });
+
+  it('stores the queued prompts', () => {
+    const snap = reduce([
+      {
+        type: 'queue_updated',
+        prompts: [
+          { messageId: 'q1', text: '顺便提一下 ORANGE', enqueuedAt: '2026-01-01T00:00:00Z' },
+        ],
+      },
+    ]);
+    expect(snap.queuedPrompts).toHaveLength(1);
+    expect(snap.queuedPrompts[0]?.messageId).toBe('q1');
+    expect(snap.queuedPrompts[0]?.text).toBe('顺便提一下 ORANGE');
+  });
+
+  it('replaces the queue on every update', () => {
+    const snap = reduce([
+      { type: 'queue_updated', prompts: [{ messageId: 'q1', text: 'a', enqueuedAt: 'x' }] },
+      { type: 'queue_updated', prompts: [] },
+    ]);
+    expect(snap.queuedPrompts).toEqual([]);
+  });
+});

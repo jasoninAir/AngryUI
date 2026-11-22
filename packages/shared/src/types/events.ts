@@ -18,6 +18,14 @@ export interface ChatAttachmentImage {
   name?: string;
 }
 
+export interface QueuedPromptView {
+  messageId: string;
+  text: string;
+  files?: ChatAttachmentFile[];
+  images?: ChatAttachmentImage[];
+  enqueuedAt: string;
+}
+
 export interface ToolLocation {
   path: string;
   line?: number;
@@ -91,6 +99,10 @@ export type DomainEvent =
       message: string;
       isAuthError?: boolean;
       recoverable?: boolean;
+    }
+  | {
+      type: 'queue_updated';
+      prompts: QueuedPromptView[];
     }
   | {
       type: 'unknown_event';

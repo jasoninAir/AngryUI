@@ -1,4 +1,9 @@
-import type { ChatAttachmentFile, ChatAttachmentImage, ToolLocation } from './events.js';
+import type {
+  ChatAttachmentFile,
+  ChatAttachmentImage,
+  QueuedPromptView,
+  ToolLocation,
+} from './events.js';
 import type {
   AvailableCommand,
   ConfigOption,
@@ -68,6 +73,7 @@ export interface SessionSnapshot {
   epoch: string;
   latestSeq: number;
   messages: ChatMessage[];
+  queuedPrompts: QueuedPromptView[];
   configOptions: ConfigOption[];
   availableCommands: AvailableCommand[];
   usage: ContextUsage | null;

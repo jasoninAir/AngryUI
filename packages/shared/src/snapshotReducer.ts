@@ -30,6 +30,7 @@ export function createEmptySnapshot(init: InitSnapshotParams): SessionSnapshot {
     epoch: init.epoch ?? generateEpoch(),
     latestSeq: 0,
     messages: [],
+    queuedPrompts: [],
     configOptions: [],
     availableCommands: [],
     usage: null,
@@ -296,6 +297,14 @@ export function applyDomainEventToSnapshot(
         pendingPermission: null,
         pendingPermissions: [],
         messages,
+        updatedAt: timestamp,
+      };
+    }
+
+    case 'queue_updated': {
+      return {
+        ...snapshot,
+        queuedPrompts: event.prompts,
         updatedAt: timestamp,
       };
     }

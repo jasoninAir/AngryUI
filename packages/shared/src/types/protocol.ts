@@ -1,5 +1,5 @@
 import type { SequencedEvent } from './events.js';
-import type { SessionOverviewItem } from './session.js';
+import type { PromptMode, SessionOverviewItem } from './session.js';
 import type { SessionSnapshot } from './snapshot.js';
 
 export type ClientWsMessage =
@@ -22,6 +22,7 @@ export type ClientWsMessage =
       text: string;
       files?: string[];
       images?: Array<{ mimeType: string; data: string; name?: string }>;
+      mode?: PromptMode;
     }
   | {
       type: 'permission_response';
@@ -37,6 +38,15 @@ export type ClientWsMessage =
     }
   | {
       type: 'cancel';
+      sessionId: string;
+    }
+  | {
+      type: 'queue_remove';
+      sessionId: string;
+      messageId: string;
+    }
+  | {
+      type: 'queue_clear';
       sessionId: string;
     };
 

@@ -2,6 +2,8 @@ import type { Workspace } from './config.js';
 
 export type SessionStatus = 'idle' | 'running' | 'awaiting_permission' | 'error';
 
+export type PromptMode = 'now' | 'queue' | 'interrupt';
+
 export interface ConfigOptionValue {
   value: string;
   name: string;
