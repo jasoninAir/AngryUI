@@ -955,16 +955,26 @@ export class SessionManager {
         throw new NotFoundError(`Session not loaded: ${sessionId}`);
       }
 
-      // The approval-specific message is more actionable than the generic "busy"
-      // one, so it wins when a running turn happens to be waiting for approval.
-      if (mode === 'now' && snapshot.status === 'awaiting_permission') {
-        throw new ConflictError('当前有待审批的工具请求，请先完成审批后再发送消息');
-      }
-      if (mode === 'now' && worker.inFlight) {
-        throw new ConflictError('当前会话正在生成中，请等待完成或点击停止');
-      }
-      if (snapshot.status === 'error') {
-        throw new ConflictError('当前会话处于异常状态，请先点击恢复会话');
+      // Only a plain send is refused while the session is busy. Queuing and
+      // interrupting stay available, including while an approval is pending.
+      if (mode === 'now') {
+        // The approval-specific message is more actionable than the generic
+        // "busy" one, so it wins when a running turn happens to be waiting for
+        // approval.
+        if (snapshot.status === 'awaiting_permission') {
+          throw new ConflictError('当前有待审批的工具请求，请先完成审批后再发送消息');
+        }
+        if (worker.inFlight) {
+          throw new ConflictError('当前会话正在生成中，请等待完成或点击停止');
+        }
+        // A pending interrupt is the message the user wants the agent to see
+        // next: a plain send may not jump ahead of it.
+        if (worker.nextOverride) {
+          throw new ConflictError('当前会话有待发送的打断消息，请等待其发送完成');
+        }
+        if (snapshot.status === 'error') {
+          throw new ConflictError('当前会话处于异常状态，请先点击恢复会话');
+        }
       }
 
       const prepared = await this.preparePromptInput(snapshot, input);
@@ -992,7 +1002,21 @@ export class SessionManager {
         worker.nextOverride = item;
         this.publishQueue(sessionId, worker);
         if (worker.inFlight) {
-          await worker.adapter.cancel(sessionId);
+          try {
+            await worker.adapter.cancel(sessionId);
+          } catch (err) {
+            // The message stays queued: the running turn will still end and the
+            // override is dispatched then. The failure is reported through the
+            // normal error path instead of rejecting the request, which would
+            // lose the message the user just wrote.
+            const stderr = worker.adapter.getStderrLines();
+            this.hub.publish(sessionId, {
+              type: 'session_error',
+              message: err instanceof Error ? err.message : String(err),
+              isAuthError: isAuthFailure(err, stderr),
+              recoverable: true,
+            });
+          }
         } else {
           this.dispatchNext(worker, sessionId);
         }
@@ -1139,8 +1163,10 @@ export class SessionManager {
               authErrorMessage: err instanceof Error ? err.message : String(err),
             };
           }
-          // A failed prompt must not strand the queue: keep the queued messages
-          // (the user can still retry or remove them) but stop dispatching.
+          // A failed prompt must not strand the queue: only the failed prompt
+          // is gone, the queued messages are kept and stay dispatchable
+          // (`queue` / `interrupt` remain available in the error state). The
+          // queue is cleared when the session is recovered or the worker exits.
           activeWorker.inFlight = null;
           this.hub.publish(sessionId, {
             type: 'session_error',

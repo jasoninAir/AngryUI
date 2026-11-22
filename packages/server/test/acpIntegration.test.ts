@@ -5,7 +5,7 @@ import type { ServerWsMessage, SessionSnapshot } from '@agy-acp/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionManager } from '../src/acp/sessionManager.js';
 import { ConfigStore, DEFAULT_APP_CONFIG } from '../src/config/configStore.js';
-import { ConflictError, FileTooLargeError, SecurityError } from '../src/errors.js';
+import { ConflictError, FileTooLargeError, SecurityError, ValidationError } from '../src/errors.js';
 import { SessionEventHub, type WsClientSink } from '../src/hub/sessionEventHub.js';
 import { WorkspaceRegistry } from '../src/workspace/workspaceRegistry.js';
 
@@ -637,5 +637,141 @@ describe('ACP Adapter & SessionManager Integration (Mock ACP Server)', () => {
     const thoughtOpt = reloaded.configOptions.find((o) => o.id === 'thought_level');
     expect(modelOpt?.currentValue).toBe('gemini-flash');
     expect(thoughtOpt?.currentValue).toBe('high');
+  });
+
+  it('keeps the queued messages when the running turn is stopped', async () => {
+    const snap = await manager.createSession({ workspaceId });
+    const sessionId = snap.sessionId;
+
+    await manager.sendPrompt(sessionId, { text: 'trigger:slow' });
+    await waitFor(() => (hub.getSnapshot(sessionId)?.status ?? '') === 'running');
+
+    await manager.sendPrompt(sessionId, { text: 'queued one' }, 'queue');
+    await manager.sendPrompt(sessionId, { text: 'queued two' }, 'queue');
+    expect(hub.getSnapshot(sessionId)?.queuedPrompts).toHaveLength(2);
+
+    // The websocket "stop" button.
+    await manager.cancel(sessionId);
+    await manager.waitForTurn(sessionId);
+
+    const afterStop = hub.getSnapshot(sessionId)!;
+    expect(afterStop.messages.some((m) => m.stopReason === 'cancelled')).toBe(true);
+
+    // Stopping the turn does not discard the queue: both messages are still
+    // delivered afterwards, in FIFO order.
+    const echoes = () =>
+      agentTexts(hub.getSnapshot(sessionId)).filter((t) => t.startsWith('Echo(text):'));
+    await waitFor(() => echoes().length >= 2, 15000);
+    expect(echoes()[0]).toContain('queued one');
+    expect(echoes()[1]).toContain('queued two');
+  });
+
+  it('refuses to queue more than the 20 pending messages', async () => {
+    const snap = await manager.createSession({ workspaceId });
+    const sessionId = snap.sessionId;
+
+    // A permission request keeps the turn in flight until it is answered, so
+    // the queue cannot drain while it is being filled.
+    await manager.sendPrompt(sessionId, { text: 'trigger:permission' });
+    await waitFor(() => (hub.getSnapshot(sessionId)?.status ?? '') === 'awaiting_permission');
+
+    for (let i = 0; i < 20; i += 1) {
+      await manager.sendPrompt(sessionId, { text: `queued ${i}` }, 'queue');
+    }
+    expect(hub.getSnapshot(sessionId)?.queuedPrompts).toHaveLength(20);
+
+    await expect(
+      manager.sendPrompt(sessionId, { text: 'one too many' }, 'queue'),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      manager.sendPrompt(sessionId, { text: 'one too many' }, 'queue'),
+    ).rejects.toThrow('最多排队 20 条消息，请等待当前轮结束');
+  });
+
+  it('removes the interrupt override from the tray', async () => {
+    const snap = await manager.createSession({ workspaceId });
+    const sessionId = snap.sessionId;
+
+    // The failing turn keeps the prompt in flight long enough for the
+    // interrupt to land while the agent is busy.
+    await manager.sendPrompt(sessionId, { text: 'trigger:error' });
+    await waitFor(() => (hub.getSnapshot(sessionId)?.status ?? '') === 'running');
+
+    const interrupted = await manager.sendPrompt(
+      sessionId,
+      { text: 'stop and redirect' },
+      'interrupt',
+    );
+    expect(hub.getSnapshot(sessionId)?.queuedPrompts.map((q) => q.text)).toEqual([
+      'stop and redirect',
+    ]);
+
+    await manager.removeQueuedPrompt(sessionId, interrupted.messageId);
+    expect(hub.getSnapshot(sessionId)?.queuedPrompts).toHaveLength(0);
+  });
+
+  it('refuses a plain send while an interrupt is still pending', async () => {
+    const snap = await manager.createSession({ workspaceId });
+    const sessionId = snap.sessionId;
+
+    await manager.sendPrompt(sessionId, { text: 'trigger:error' });
+    await waitFor(() => (hub.getSnapshot(sessionId)?.status ?? '') === 'running');
+
+    await manager.sendPrompt(sessionId, { text: 'correction' }, 'interrupt');
+    // The failing turn leaves the correction pending in the one-slot override.
+    await waitFor(() => (hub.getSnapshot(sessionId)?.status ?? '') === 'error');
+    expect(hub.getSnapshot(sessionId)?.queuedPrompts.map((q) => q.text)).toEqual(['correction']);
+
+    // A plain send may not jump ahead of the pending correction.
+    await expect(manager.sendPrompt(sessionId, { text: 'jump ahead' })).rejects.toThrow(
+      '当前会话有待发送的打断消息，请等待其发送完成',
+    );
+  });
+
+  it('refuses a plain send while an interrupt is pending on an idle session', async () => {
+    const snap = await manager.createSession({ workspaceId });
+    const sessionId = snap.sessionId;
+
+    // White-box on purpose: the override is only reachable through a turn that
+    // fails, and the guard must hold for every worker state — including the
+    // idle one, where no other rule would reject the send.
+    const internals = manager as unknown as {
+      workers: Map<string, { nextOverride: unknown }>;
+    };
+    const worker = internals.workers.get(sessionId)!;
+    worker.nextOverride = {
+      messageId: 'pending-override',
+      text: 'pending correction',
+      files: [],
+      images: [],
+      displayFiles: [],
+      displayImages: [],
+      enqueuedAt: new Date().toISOString(),
+    };
+
+    await expect(manager.sendPrompt(sessionId, { text: 'jump ahead' })).rejects.toThrow(
+      '当前会话有待发送的打断消息，请等待其发送完成',
+    );
+  });
+
+  it('keeps the queue usable while the session is in the error state', async () => {
+    const snap = await manager.createSession({ workspaceId });
+    const sessionId = snap.sessionId;
+
+    await manager.sendPrompt(sessionId, { text: 'trigger:error' });
+    await waitFor(() => (hub.getSnapshot(sessionId)?.status ?? '') === 'error');
+
+    // A plain send stays refused in the error state...
+    await expect(manager.sendPrompt(sessionId, { text: 'plain' })).rejects.toThrow(ConflictError);
+
+    // ...but a queued message is dispatched right away and clears the error.
+    await manager.sendPrompt(sessionId, { text: 'after the error' }, 'queue');
+    await waitFor(
+      () => agentTexts(hub.getSnapshot(sessionId)).some((t) => t.includes('after the error')),
+      8000,
+    );
+    const after = hub.getSnapshot(sessionId)!;
+    expect(after.error).toBeNull();
+    expect(after.status).not.toBe('error');
   });
 });
