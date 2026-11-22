@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   IME_COMPOSITION_KEY_CODE,
+  composerControls,
   detectTrigger,
   filterCommands,
   isImeComposingEvent,
@@ -339,5 +340,47 @@ describe('isImeComposingEvent', () => {
     expect(isImeComposingEvent(false, false, 65)).toBe(false);
     expect(isImeComposingEvent(false, undefined, undefined)).toBe(false);
     expect(isImeComposingEvent(false, false)).toBe(false);
+  });
+});
+
+describe('composerControls', () => {
+  it('shows the plain send button while the session is idle', () => {
+    expect(composerControls('idle')).toEqual({
+      showSend: true,
+      showStop: false,
+      showQueue: false,
+      showInterrupt: false,
+      inputDisabled: false,
+    });
+  });
+
+  it('shows stop, queue and interrupt while the agent is running', () => {
+    expect(composerControls('running')).toEqual({
+      showSend: false,
+      showStop: true,
+      showQueue: true,
+      showInterrupt: true,
+      inputDisabled: false,
+    });
+  });
+
+  it('keeps queue and interrupt reachable while an approval is pending', () => {
+    expect(composerControls('awaiting_permission')).toEqual({
+      showSend: false,
+      showStop: true,
+      showQueue: true,
+      showInterrupt: true,
+      inputDisabled: false,
+    });
+  });
+
+  it('shows queue and interrupt but no stop in the error state', () => {
+    expect(composerControls('error')).toEqual({
+      showSend: false,
+      showStop: false,
+      showQueue: true,
+      showInterrupt: true,
+      inputDisabled: false,
+    });
   });
 });

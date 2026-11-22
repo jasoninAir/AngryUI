@@ -60,7 +60,7 @@ export const ja = {
   'composer.configThought': '思考',
   'composer.configMode': 'モード',
   'composer.placeholder': '指示を入力（/ スキル · @ ファイル）',
-  'composer.placeholderPermission': '先に上部の権限承認を処理してください...',
+  'composer.placeholderPermission': '修正を入力できます。中断して送信すると保留中の承認は取り消されます...',
   'composer.send': '送信',
   'composer.stop': '生成を停止',
   'composer.queueSend': 'キュー送信',

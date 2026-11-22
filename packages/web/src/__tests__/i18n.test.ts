@@ -34,6 +34,11 @@ describe('i18n dictionaries', () => {
     expect(en['chat.interrupted']).toBeTruthy();
   });
 
+  it('invites a correction while an approval is pending', () => {
+    expect(en['composer.placeholderPermission']).toMatch(/correction/i);
+    expect(en['composer.placeholderPermission']).toMatch(/interrupt/i);
+  });
+
   it('normalizes browser language tags', () => {
     expect(normalizeLocale('zh-TW')).toBe('zh-TW');
     expect(normalizeLocale('zh-Hant-HK')).toBe('zh-TW');

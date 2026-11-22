@@ -58,7 +58,7 @@ export const en = {
   'composer.configThought': 'Thinking',
   'composer.configMode': 'Mode',
   'composer.placeholder': 'Enter instruction (/ skills · @ files)',
-  'composer.placeholderPermission': 'Resolve the permission request above first...',
+  'composer.placeholderPermission': 'Type your correction — interrupting cancels the pending approval...',
   'composer.send': 'Send',
   'composer.stop': 'Stop generating',
   'composer.queueSend': 'Queue',

@@ -22,6 +22,7 @@ import { QuotaButton } from './QuotaButton';
 import { SkipPermissionsToggle } from './SkipPermissionsToggle';
 import {
   type DetectedTrigger,
+  composerControls,
   detectTrigger,
   filterCommands,
   isImeComposingEvent,
@@ -344,14 +345,13 @@ export function Composer() {
 
   if (!snapshot) return null;
 
-  const isRunning = snapshot.status === 'running';
   const isAwaitingPermission = snapshot.status === 'awaiting_permission';
-  const isError = snapshot.status === 'error';
   const hasDraft = text.trim().length > 0 || files.length > 0 || images.length > 0;
-  const canSend = !isRunning && !isAwaitingPermission && !isError && hasDraft;
-  // The queue and interrupt controls only exist while a turn is running. In the
-  // error state the user recovers the session instead; the queue tray stays
-  // visible and removable until the recovery clears it.
+  // The queue and interrupt controls are reachable while the session is
+  // running, while an approval is pending and after a prompt error: only the
+  // plain send is reserved for the idle session.
+  const controls = composerControls(snapshot.status);
+  const canSend = controls.showSend && hasDraft;
   const canSendWhileBusy = hasDraft;
 
   const handleSelectCommand = (name: string) => {
@@ -679,7 +679,6 @@ export function Composer() {
           />
           <button
             type="button"
-            disabled={isAwaitingPermission}
             onClick={() => fileInputRef.current?.click()}
             className="flex h-10 w-9 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink disabled:opacity-40"
             aria-label={t('composer.uploadImage')}
@@ -693,7 +692,7 @@ export function Composer() {
           ref={textareaRef}
           rows={1}
           value={text}
-          disabled={isAwaitingPermission}
+          disabled={controls.inputDisabled}
           placeholder={
             isAwaitingPermission ? t('composer.placeholderPermission') : t('composer.placeholder')
           }
@@ -734,17 +733,30 @@ export function Composer() {
           className="max-h-40 min-h-[44px] min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-[15px] leading-relaxed text-ink placeholder:text-ink-3 outline-none disabled:opacity-50"
         />
 
-        {isRunning ? (
+        {controls.showSend ? (
+          <button
+            type="button"
+            disabled={!canSend}
+            onClick={() => handleSend()}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent transition-colors hover:brightness-110 disabled:bg-track disabled:text-ink-3"
+            aria-label={t('composer.send')}
+            title={t('composer.send')}
+          >
+            <Send className="h-4 w-4" />
+          </button>
+        ) : (
           <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => cancelActiveTurn(snapshot.sessionId)}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-500 text-white transition-colors hover:bg-rose-400 active:scale-95"
-              aria-label={t('composer.stop')}
-              title={t('composer.stop')}
-            >
-              <Square className="h-4 w-4 fill-current" />
-            </button>
+            {controls.showStop && (
+              <button
+                type="button"
+                onClick={() => cancelActiveTurn(snapshot.sessionId)}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-500 text-white transition-colors hover:bg-rose-400 active:scale-95"
+                aria-label={t('composer.stop')}
+                title={t('composer.stop')}
+              >
+                <Square className="h-4 w-4 fill-current" />
+              </button>
+            )}
             <button
               type="button"
               disabled={!canSendWhileBusy}
@@ -768,17 +780,6 @@ export function Composer() {
               <span className="hidden sm:inline">{t('composer.interruptSend')}</span>
             </button>
           </div>
-        ) : (
-          <button
-            type="button"
-            disabled={!canSend}
-            onClick={() => handleSend()}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent transition-colors hover:brightness-110 disabled:bg-track disabled:text-ink-3"
-            aria-label={t('composer.send')}
-            title={t('composer.send')}
-          >
-            <Send className="h-4 w-4" />
-          </button>
         )}
       </div>
 

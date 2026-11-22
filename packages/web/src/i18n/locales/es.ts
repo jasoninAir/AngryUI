@@ -60,7 +60,7 @@ export const es = {
   'composer.configThought': 'Pensamiento',
   'composer.configMode': 'Modo',
   'composer.placeholder': 'Escribe una instrucción (/ habilidades · @ archivos)',
-  'composer.placeholderPermission': 'Resuelve primero la solicitud de permiso de arriba...',
+  'composer.placeholderPermission': 'Escribe tu corrección: interrumpir cancela la aprobación pendiente...',
   'composer.send': 'Enviar',
   'composer.stop': 'Detener generación',
   'composer.queueSend': 'Encolar',

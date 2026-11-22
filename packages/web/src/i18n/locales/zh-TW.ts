@@ -59,7 +59,7 @@ export const zhTW = {
   'composer.configThought': '思考',
   'composer.configMode': '模式',
   'composer.placeholder': '輸入指令（/ 技能 · @ 檔案）',
-  'composer.placeholderPermission': '請先處理上方的權限核准...',
+  'composer.placeholderPermission': '可寫下修正說明；「打斷並發送」會取消待審批項...',
   'composer.send': '傳送',
   'composer.stop': '停止生成',
   'composer.queueSend': '排隊發送',

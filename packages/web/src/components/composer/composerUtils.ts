@@ -4,6 +4,8 @@
  * 这些函数不依赖任何 DOM / React 状态，便于在单元测试中完整覆盖。
  */
 
+import type { SessionStatus } from '@agy-acp/shared';
+
 /** 触发补全的字符类型。 */
 export type ComposerTrigger = '/' | '@';
 
@@ -169,4 +171,55 @@ export function isImeComposingEvent(
   if (nativeIsComposing === true) return true;
   if (keyCode === IME_COMPOSITION_KEY_CODE) return true;
   return false;
+}
+
+/** Composer 在某个会话状态下展示的控件。 */
+export interface ComposerControls {
+  /** 「发送」按钮（普通发送）。 */
+  showSend: boolean;
+  /** 「停止」按钮。 */
+  showStop: boolean;
+  /** 「排队发送」按钮。 */
+  showQueue: boolean;
+  /** 「打断并发送」按钮（主按钮）。 */
+  showInterrupt: boolean;
+  /** 输入框是否禁用。 */
+  inputDisabled: boolean;
+}
+
+/**
+ * 根据会话状态决定 Composer 展示哪些控件。
+ *
+ * - `idle`：只有「发送」。
+ * - `running` / `awaiting_permission`：停止 + 排队发送 + 打断并发送。
+ *   审批等待期间同样可以排队或打断（打断会连带取消待审批项），
+ *   因此输入框保持可用，用户可以直接写下纠正内容。
+ * - `error`：此时没有在飞的轮次，所以只有排队发送 + 打断并发送，没有「停止」。
+ */
+export function composerControls(status: SessionStatus): ComposerControls {
+  if (status === 'running' || status === 'awaiting_permission') {
+    return {
+      showSend: false,
+      showStop: true,
+      showQueue: true,
+      showInterrupt: true,
+      inputDisabled: false,
+    };
+  }
+  if (status === 'error') {
+    return {
+      showSend: false,
+      showStop: false,
+      showQueue: true,
+      showInterrupt: true,
+      inputDisabled: false,
+    };
+  }
+  return {
+    showSend: true,
+    showStop: false,
+    showQueue: false,
+    showInterrupt: false,
+    inputDisabled: false,
+  };
 }
