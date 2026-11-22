@@ -25,6 +25,15 @@ describe('i18n dictionaries', () => {
     }
   });
 
+  it('translates the queue and interrupt controls', () => {
+    expect(en['composer.queueSend']).toBeTruthy();
+    expect(en['composer.interruptSend']).toBeTruthy();
+    expect(en['composer.queueTray']).toBeTruthy();
+    expect(en['composer.queueClear']).toBeTruthy();
+    expect(en['composer.queueRemove']).toBeTruthy();
+    expect(en['chat.interrupted']).toBeTruthy();
+  });
+
   it('normalizes browser language tags', () => {
     expect(normalizeLocale('zh-TW')).toBe('zh-TW');
     expect(normalizeLocale('zh-Hant-HK')).toBe('zh-TW');

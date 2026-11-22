@@ -2,6 +2,7 @@ import {
   applyDomainEventToSnapshot,
   type DiffSummaryResponse,
   type HealthResponse,
+  type PromptMode,
   type QuotaSnapshot,
   type ServerWsMessage,
   type SessionOverviewItem,
@@ -171,10 +172,13 @@ interface AppState {
     text: string,
     files?: string[],
     images?: Array<{ mimeType: string; data: string; name?: string }>,
+    mode?: PromptMode,
   ) => Promise<void>;
   respondPermission: (sessionId: string, requestId: string, optionId: string) => boolean;
   setConfigOption: (sessionId: string, configId: string, value: string) => void;
   cancelActiveTurn: (sessionId: string) => void;
+  removeQueuedPrompt: (sessionId: string, messageId: string) => void;
+  clearQueuedPrompts: (sessionId: string) => void;
 
   handleWsMessage: (msg: ServerWsMessage) => void;
 }
@@ -565,7 +569,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     await get().refreshSessions();
   },
 
-  async sendPrompt(text, files, images) {
+  async sendPrompt(text, files, images, mode) {
     const sid = get().activeSessionId;
     if (!sid) {
       set({ globalError: t('store.selectSessionFirst') });
@@ -577,6 +581,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       text,
       files,
       images,
+      ...(mode ? { mode } : {}),
     });
     if (!ok) {
       set({ globalError: t('store.wsReconnecting') });
@@ -610,6 +615,20 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   cancelActiveTurn(sessionId) {
     wsClient.send({ type: 'cancel', sessionId });
+  },
+
+  removeQueuedPrompt(sessionId, messageId) {
+    const ok = wsClient.send({ type: 'queue_remove', sessionId, messageId });
+    if (!ok) {
+      set({ globalError: t('store.wsReconnecting') });
+    }
+  },
+
+  clearQueuedPrompts(sessionId) {
+    const ok = wsClient.send({ type: 'queue_clear', sessionId });
+    if (!ok) {
+      set({ globalError: t('store.wsReconnecting') });
+    }
   },
 
   handleWsMessage(msg) {

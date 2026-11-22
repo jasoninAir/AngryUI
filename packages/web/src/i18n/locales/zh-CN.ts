@@ -54,6 +54,7 @@ export const zhCN = {
   'chat.sessionReady': '会话已就绪（{cwd}）。',
   'chat.sessionReadyHint':
     '输入指令，或键入 / 调用技能、@ 引用工作区文件。',
+  'chat.interrupted': '已中断',
 
   'composer.configModel': '模型',
   'composer.configThought': '思考',
@@ -62,6 +63,11 @@ export const zhCN = {
   'composer.placeholderPermission': '请先处理上方的权限审批...',
   'composer.send': '发送',
   'composer.stop': '停止生成',
+  'composer.queueSend': '排队发送',
+  'composer.interruptSend': '打断并发送',
+  'composer.queueTray': '排队中',
+  'composer.queueClear': '清空',
+  'composer.queueRemove': '从队列移除',
   'composer.uploadImage': '上传图片',
   'composer.removeFile': '移除文件 {name}',
   'composer.removeImage': '移除图片',

@@ -393,6 +393,9 @@ function AssistantMessageView({
           </div>
         );
       })}
+      {!isActiveTurn && msg.stopReason === 'cancelled' && (
+        <div className="text-[10px] text-ink-3">{t('chat.interrupted')}</div>
+      )}
       {isActiveTurn && blocks.length === 0 && (
         <div className="flex items-center gap-2 py-2 text-xs text-slate-400">
           <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-400" />

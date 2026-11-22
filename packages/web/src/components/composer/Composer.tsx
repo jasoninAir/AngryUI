@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ConfigOption, FileMatch } from '@agy-acp/shared';
+import type { ConfigOption, FileMatch, PromptMode } from '@agy-acp/shared';
 import {
   Bot,
   Brain,
   Check,
   ChevronUp,
+  Clock,
   FileText,
   ImagePlus,
   Loader2,
@@ -246,6 +247,8 @@ export function Composer() {
   const snapshots = useAppStore((s) => s.snapshots);
   const sendPrompt = useAppStore((s) => s.sendPrompt);
   const cancelActiveTurn = useAppStore((s) => s.cancelActiveTurn);
+  const removeQueuedPrompt = useAppStore((s) => s.removeQueuedPrompt);
+  const clearQueuedPrompts = useAppStore((s) => s.clearQueuedPrompts);
   const setConfigOption = useAppStore((s) => s.setConfigOption);
 
   const snapshot = activeSessionId ? snapshots[activeSessionId] : undefined;
@@ -344,11 +347,11 @@ export function Composer() {
   const isRunning = snapshot.status === 'running';
   const isAwaitingPermission = snapshot.status === 'awaiting_permission';
   const isError = snapshot.status === 'error';
-  const canSend =
-    !isRunning &&
-    !isAwaitingPermission &&
-    !isError &&
-    (text.trim().length > 0 || files.length > 0 || images.length > 0);
+  const hasDraft = text.trim().length > 0 || files.length > 0 || images.length > 0;
+  const canSend = !isRunning && !isAwaitingPermission && !isError && hasDraft;
+  // Queue and interrupt stay available in the error state: they are the way out
+  // of it (interrupt cancels and dispatches the queue head).
+  const canSendWhileBusy = hasDraft;
 
   const handleSelectCommand = (name: string) => {
     if (!trigger) return;
@@ -432,8 +435,8 @@ export function Composer() {
     }
   };
 
-  const handleSend = () => {
-    if (!canSend) return;
+  const handleSend = (mode: PromptMode = 'now') => {
+    if (mode === 'now' ? !canSend : !canSendWhileBusy) return;
     setLocalError(null);
     const currentText = text;
     const currentFiles = files.map((f) => f.path);
@@ -449,7 +452,7 @@ export function Composer() {
     setImages([]);
     setTrigger(null);
 
-    void sendPrompt(currentText, currentFiles, currentImages);
+    void sendPrompt(currentText, currentFiles, currentImages, mode);
   };
 
   const showPopover =
@@ -628,6 +631,37 @@ export function Composer() {
         </div>
       )}
 
+      {/* Queued prompts waiting for the current turn to end */}
+      {snapshot.queuedPrompts.length > 0 && (
+        <div className="mb-2 rounded-xl border border-line bg-veil/50 px-2 py-1.5">
+          <div className="flex items-center justify-between px-1 pb-1">
+            <span className="text-[11px] text-ink-3">{t('composer.queueTray')}</span>
+            <button
+              type="button"
+              onClick={() => clearQueuedPrompts(snapshot.sessionId)}
+              className="text-[11px] text-ink-3 transition-colors hover:text-ink"
+            >
+              {t('composer.queueClear')}
+            </button>
+          </div>
+          {snapshot.queuedPrompts.map((q) => (
+            <div key={q.messageId} className="flex items-start gap-2 px-1 py-0.5">
+              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+              <span className="min-w-0 flex-1 truncate text-xs text-ink-2">{q.text}</span>
+              <button
+                type="button"
+                onClick={() => removeQueuedPrompt(snapshot.sessionId, q.messageId)}
+                className="shrink-0 rounded p-0.5 text-ink-3 transition-colors hover:text-ink"
+                aria-label={t('composer.queueRemove')}
+                title={t('composer.queueRemove')}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Main Input Row */}
       <div className="flex items-end gap-1 rounded-xl border border-line bg-surface/70 px-1.5 py-1 transition-colors focus-within:border-line-strong">
         <div className="flex shrink-0 items-center">
@@ -700,20 +734,44 @@ export function Composer() {
         />
 
         {isRunning ? (
-          <button
-            type="button"
-            onClick={() => cancelActiveTurn(snapshot.sessionId)}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-500 text-white transition-colors hover:bg-rose-400 active:scale-95"
-            aria-label={t('composer.stop')}
-            title={t('composer.stop')}
-          >
-            <Square className="h-4 w-4 fill-current" />
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => cancelActiveTurn(snapshot.sessionId)}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-500 text-white transition-colors hover:bg-rose-400 active:scale-95"
+              aria-label={t('composer.stop')}
+              title={t('composer.stop')}
+            >
+              <Square className="h-4 w-4 fill-current" />
+            </button>
+            <button
+              type="button"
+              disabled={!canSendWhileBusy}
+              onClick={() => handleSend('queue')}
+              className="flex h-9 shrink-0 items-center gap-1 rounded-lg bg-veil px-2.5 text-xs text-ink-2 transition-colors hover:text-ink disabled:opacity-40"
+              aria-label={t('composer.queueSend')}
+              title={t('composer.queueSend')}
+            >
+              <Clock className="h-4 w-4" />
+              <span className="hidden sm:inline">{t('composer.queueSend')}</span>
+            </button>
+            <button
+              type="button"
+              disabled={!canSendWhileBusy}
+              onClick={() => handleSend('interrupt')}
+              className="flex h-9 shrink-0 items-center gap-1 rounded-lg bg-accent px-2.5 text-xs text-on-accent transition-colors hover:brightness-110 disabled:bg-track disabled:text-ink-3"
+              aria-label={t('composer.interruptSend')}
+              title={t('composer.interruptSend')}
+            >
+              <Zap className="h-4 w-4" />
+              <span className="hidden sm:inline">{t('composer.interruptSend')}</span>
+            </button>
+          </div>
         ) : (
           <button
             type="button"
             disabled={!canSend}
-            onClick={handleSend}
+            onClick={() => handleSend()}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent transition-colors hover:brightness-110 disabled:bg-track disabled:text-ink-3"
             aria-label={t('composer.send')}
           >
