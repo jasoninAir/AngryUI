@@ -7,6 +7,7 @@ import { createAdaptorServer } from '@hono/node-server';
 import type {
   AppConfig,
   ClientWsMessage,
+  PromptMode,
   ServerWsMessage,
 } from '@agy-acp/shared';
 import { Hono } from 'hono';
@@ -129,12 +130,20 @@ function parseClientWsMessage(raw: string): ClientWsMessage {
               name: typeof img.name === 'string' ? img.name : undefined,
             }))
         : undefined;
+      let mode: PromptMode | undefined;
+      if (parsed.mode !== undefined) {
+        if (parsed.mode !== 'now' && parsed.mode !== 'queue' && parsed.mode !== 'interrupt') {
+          throw new ValidationError(`Unsupported prompt mode: ${String(parsed.mode)}`);
+        }
+        mode = parsed.mode;
+      }
       return {
         type: 'prompt',
         sessionId: parsed.sessionId,
         text: parsed.text,
         files,
         images,
+        ...(mode ? { mode } : {}),
       };
     }
 
@@ -177,6 +186,23 @@ function parseClientWsMessage(raw: string): ClientWsMessage {
         throw new ValidationError('cancel requires sessionId');
       }
       return { type: 'cancel', sessionId: parsed.sessionId };
+    }
+
+    case 'queue_remove': {
+      if (typeof parsed.sessionId !== 'string' || !parsed.sessionId) {
+        throw new ValidationError('queue_remove requires sessionId');
+      }
+      if (typeof parsed.messageId !== 'string' || !parsed.messageId) {
+        throw new ValidationError('queue_remove requires messageId');
+      }
+      return { type: 'queue_remove', sessionId: parsed.sessionId, messageId: parsed.messageId };
+    }
+
+    case 'queue_clear': {
+      if (typeof parsed.sessionId !== 'string' || !parsed.sessionId) {
+        throw new ValidationError('queue_clear requires sessionId');
+      }
+      return { type: 'queue_clear', sessionId: parsed.sessionId };
     }
 
     default:
@@ -751,11 +777,15 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
         }
         case 'prompt': {
           void deps.sessionManager
-            .sendPrompt(msg.sessionId, {
-              text: msg.text,
-              files: msg.files,
-              images: msg.images,
-            })
+            .sendPrompt(
+              msg.sessionId,
+              {
+                text: msg.text,
+                files: msg.files,
+                images: msg.images,
+              },
+              msg.mode ?? 'now',
+            )
             .catch((err) => sendError(err, msg.sessionId));
           break;
         }
@@ -777,6 +807,18 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
           void deps.sessionManager
             .cancel(msg.sessionId)
             .catch((err) => sendError(err, msg.sessionId));
+          break;
+        }
+        case 'queue_remove': {
+          void deps.sessionManager
+            .removeQueuedPrompt(msg.sessionId, msg.messageId)
+            .catch((err) => sendError(err, msg.sessionId));
+          break;
+        }
+        case 'queue_clear': {
+          void deps.sessionManager.clearQueuedPrompts(msg.sessionId).catch((err) =>
+            sendError(err, msg.sessionId),
+          );
           break;
         }
       }

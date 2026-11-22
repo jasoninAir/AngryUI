@@ -470,4 +470,57 @@ describe('HttpWsGateway end-to-end (Mock ACP Server)', () => {
       'export const hello = 1;',
     );
   });
+
+  it('accepts prompt modes and queue operations over the websocket', async () => {
+    const wsRes = await fetch(`${baseUrl}/api/workspaces`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: workspaceDir }),
+    });
+    const { workspace } = (await wsRes.json()) as { workspace: { id: string } };
+
+    const sessRes = await fetch(`${baseUrl}/api/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ workspaceId: workspace.id }),
+    });
+    const { snapshot } = (await sessRes.json()) as { snapshot: { sessionId: string } };
+    const sid = snapshot.sessionId;
+
+    const c = await openWs(wsUrl);
+    c.ws.send(JSON.stringify({ type: 'subscribe', sessionId: sid }));
+    await c.waitForMsg((m) => m.type === 'subscribed' && m.sessionId === sid);
+
+    // A permission request keeps the agent busy, so the session stays in flight.
+    c.ws.send(JSON.stringify({ type: 'prompt', sessionId: sid, text: 'trigger:permission' }));
+    await c.waitForMsg(
+      (m) => m.type === 'session_event' && m.event.type === 'permission_request',
+    );
+
+    c.ws.send(
+      JSON.stringify({ type: 'prompt', sessionId: sid, text: 'queued note', mode: 'queue' }),
+    );
+    const queued = (await c.waitForMsg(
+      (m) =>
+        m.type === 'session_event' &&
+        m.event.type === 'queue_updated' &&
+        m.event.prompts.length === 1,
+    )) as Extract<ServerWsMessage, { type: 'session_event' }>;
+    expect(queued.type === 'session_event' && queued.event.type === 'queue_updated' &&
+      queued.event.prompts[0]?.text).toBe('queued note');
+
+    c.ws.send(JSON.stringify({ type: 'queue_clear', sessionId: sid }));
+    await c.waitForMsg(
+      (m) =>
+        m.type === 'session_event' && m.event.type === 'queue_updated' && m.event.prompts.length === 0,
+    );
+
+    c.ws.send(
+      JSON.stringify({ type: 'prompt', sessionId: sid, text: 'bad mode', mode: 'nonsense' }),
+    );
+    const err = await c.waitForMsg((m) => m.type === 'error');
+    expect(err.type === 'error' && err.code).toBe('VALIDATION_ERROR');
+
+    c.ws.close();
+  });
 });
