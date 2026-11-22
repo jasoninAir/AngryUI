@@ -1,11 +1,11 @@
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import type { ServerWsMessage } from '@agy-acp/shared';
+import type { ServerWsMessage, SessionSnapshot } from '@agy-acp/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionManager } from '../src/acp/sessionManager.js';
 import { ConfigStore, DEFAULT_APP_CONFIG } from '../src/config/configStore.js';
-import { ConflictError, FileTooLargeError, SecurityError } from '../src/errors.js';
+import { ConflictError, FileTooLargeError, SecurityError, ValidationError } from '../src/errors.js';
 import { SessionEventHub, type WsClientSink } from '../src/hub/sessionEventHub.js';
 import { WorkspaceRegistry } from '../src/workspace/workspaceRegistry.js';
 
@@ -30,6 +30,19 @@ async function waitFor(predicate: () => boolean, timeoutMs = 4000): Promise<void
     await new Promise((r) => setTimeout(r, 20));
   }
   throw new Error('Timed out waiting for condition');
+}
+
+/** All text the agent itself produced (assistant messages only, never user bubbles). */
+function agentTexts(snapshot: SessionSnapshot | undefined): string[] {
+  if (!snapshot) return [];
+  return snapshot.messages
+    .filter((m) => m.role === 'assistant')
+    .flatMap((m) => (m.blocks ?? []).flatMap((b) => (b.type === 'text' ? [b.text] : [])));
+}
+
+/** True when the server published a `session_error` event for the session. */
+function hasSessionErrorEvent(messages: ServerWsMessage[]): boolean {
+  return messages.some((m) => m.type === 'session_event' && m.event.type === 'session_error');
 }
 
 describe('ACP Adapter & SessionManager Integration (Mock ACP Server)', () => {
@@ -338,6 +351,8 @@ describe('ACP Adapter & SessionManager Integration (Mock ACP Server)', () => {
   it('queues a message while the agent is running and sends it after the turn ends', async () => {
     const snap = await manager.createSession({ workspaceId });
     const sessionId = snap.sessionId;
+    const events = createWsCollector();
+    hub.subscribeSession(sessionId, events.sink);
 
     await manager.sendPrompt(sessionId, { text: 'trigger:slow' });
     // sendPrompt returns once the prompt is dispatched, so the agent is running now.
@@ -364,29 +379,47 @@ describe('ACP Adapter & SessionManager Integration (Mock ACP Server)', () => {
       );
     }, 8000);
 
+    // The agent really received the queued message: it echoed it back. Without
+    // this the test would still pass if the message was only rendered locally
+    // while the agent refused the concurrent prompt.
+    await waitFor(
+      () => agentTexts(hub.getSnapshot(sessionId)).some((t) => t.includes('顺便提一下 ORANGE')),
+      8000,
+    );
+
     const after = hub.getSnapshot(sessionId)!;
     const queuedIdx = after.messages.findIndex((m) => m.text === '顺便提一下 ORANGE');
     expect(queuedIdx).toBeGreaterThan(0);
     // It lands right after the assistant turn it was queued behind.
     expect(after.messages[queuedIdx - 1]?.role).toBe('assistant');
+    expect(agentTexts(after).some((t) => t.includes('顺便提一下 ORANGE'))).toBe(true);
+    // No error was raised while the queue drained.
+    expect(after.error).toBeNull();
+    expect(hasSessionErrorEvent(events.messages)).toBe(false);
   });
 
   it('interrupts the running turn and sends the new message immediately', async () => {
     const snap = await manager.createSession({ workspaceId });
     const sessionId = snap.sessionId;
+    const events = createWsCollector();
+    hub.subscribeSession(sessionId, events.sink);
 
     await manager.sendPrompt(sessionId, { text: 'trigger:slow' });
     await waitFor(() => (hub.getSnapshot(sessionId)?.status ?? '') === 'running');
 
     await manager.sendPrompt(sessionId, { text: '改成做另一件事' }, 'interrupt');
 
-    await waitFor(() => {
-      const s = hub.getSnapshot(sessionId);
-      return s?.messages.some((m) => m.text === '改成做另一件事') ?? false;
-    });
+    // The agent echoed the replacement message: it really received it.
+    await waitFor(
+      () => agentTexts(hub.getSnapshot(sessionId)).some((t) => t.includes('改成做另一件事')),
+      8000,
+    );
 
     const after = hub.getSnapshot(sessionId)!;
     expect(after.messages.some((m) => m.stopReason === 'cancelled')).toBe(true);
+    expect(agentTexts(after).some((t) => t.includes('改成做另一件事'))).toBe(true);
+    expect(after.error).toBeNull();
+    expect(hasSessionErrorEvent(events.messages)).toBe(false);
   });
 
   it('keeps refusing a plain send while the agent is running', async () => {
@@ -417,6 +450,113 @@ describe('ACP Adapter & SessionManager Integration (Mock ACP Server)', () => {
 
     await manager.clearQueuedPrompts(sessionId);
     expect(hub.getSnapshot(sessionId)?.queuedPrompts).toHaveLength(0);
+  });
+
+  it('ignores a prompt response that arrives after the worker was replaced', async () => {
+    const snap = await manager.createSession({ workspaceId });
+    const sessionId = snap.sessionId;
+    const events = createWsCollector();
+    hub.subscribeSession(sessionId, events.sink);
+
+    await manager.sendPrompt(sessionId, { text: 'trigger:slow' });
+    await waitFor(() => (hub.getSnapshot(sessionId)?.status ?? '') === 'running');
+    await manager.sendPrompt(sessionId, { text: 'queued one' }, 'queue');
+    expect(hub.getSnapshot(sessionId)?.queuedPrompts).toHaveLength(1);
+
+    const internals = manager as unknown as {
+      workers: Map<string, unknown>;
+      handlePromptResponse: (worker: unknown, sessionId: string, stopReason: string) => void;
+    };
+    const staleWorker = internals.workers.get(sessionId)!;
+
+    // The session is recovered while the turn is still in flight, so the worker
+    // that owns the turn is replaced.
+    await manager.recoverSession(sessionId);
+
+    // The response of the replaced worker arrives late.
+    const publishedBefore = events.messages.length;
+    internals.handlePromptResponse(staleWorker, sessionId, 'end_turn');
+
+    const staleEvents = events.messages.slice(publishedBefore);
+    const after = hub.getSnapshot(sessionId)!;
+    // The stale response must not publish anything for the session.
+    expect(
+      staleEvents.some((m) => m.type === 'session_event' && m.event.type === 'turn_completed'),
+    ).toBe(false);
+    expect(
+      staleEvents.some((m) => m.type === 'session_event' && m.event.type === 'user_message'),
+    ).toBe(false);
+    // The session must not be left running with a bubble nobody owns.
+    expect(after.status).not.toBe('running');
+    expect(after.messages.some((m) => m.role === 'user' && m.text === 'queued one')).toBe(false);
+  });
+
+  it('clears the queued prompts when the session is recovered', async () => {
+    const snap = await manager.createSession({ workspaceId });
+    const sessionId = snap.sessionId;
+
+    await manager.sendPrompt(sessionId, { text: 'trigger:slow' });
+    await waitFor(() => (hub.getSnapshot(sessionId)?.status ?? '') === 'running');
+    await manager.sendPrompt(sessionId, { text: 'queued one' }, 'queue');
+    expect(hub.getSnapshot(sessionId)?.queuedPrompts).toHaveLength(1);
+
+    await manager.recoverSession(sessionId);
+
+    const after = hub.getSnapshot(sessionId)!;
+    // The new worker will never send the queued message, so the client must not
+    // keep listing it.
+    expect(after.queuedPrompts).toHaveLength(0);
+    expect(after.status).not.toBe('running');
+  });
+
+  it('keeps the queue on a prompt error but drops it when the session is reloaded', async () => {
+    const snap = await manager.createSession({ workspaceId });
+    const sessionId = snap.sessionId;
+
+    await manager.sendPrompt(sessionId, { text: 'trigger:error' });
+    await manager.sendPrompt(sessionId, { text: 'queued one' }, 'queue');
+    expect(hub.getSnapshot(sessionId)?.queuedPrompts).toHaveLength(1);
+
+    await waitFor(() => (hub.getSnapshot(sessionId)?.status ?? '') === 'error');
+    // A prompt error must not strand the queue.
+    expect(hub.getSnapshot(sessionId)?.queuedPrompts).toHaveLength(1);
+
+    // Reloading replaces the worker, and the queue of the old worker is dropped.
+    await manager.loadSession(sessionId);
+    expect(hub.getSnapshot(sessionId)?.queuedPrompts).toHaveLength(0);
+  });
+
+  it('refuses an interrupt when the queue is already full', async () => {
+    const snap = await manager.createSession({ workspaceId });
+    const sessionId = snap.sessionId;
+
+    // A permission request keeps the turn in flight until it is answered, so
+    // the queue cannot drain while it is being filled.
+    await manager.sendPrompt(sessionId, { text: 'trigger:permission' });
+    await waitFor(() => (hub.getSnapshot(sessionId)?.status ?? '') === 'awaiting_permission');
+
+    for (let i = 0; i < 20; i += 1) {
+      await manager.sendPrompt(sessionId, { text: `queued ${i}` }, 'queue');
+    }
+    expect(hub.getSnapshot(sessionId)?.queuedPrompts).toHaveLength(20);
+
+    await expect(
+      manager.sendPrompt(sessionId, { text: 'one too many' }, 'interrupt'),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(hub.getSnapshot(sessionId)?.queuedPrompts).toHaveLength(20);
+  });
+
+  it('reports the pending approval when a running turn waits for permission', async () => {
+    const snap = await manager.createSession({ workspaceId });
+    const sessionId = snap.sessionId;
+
+    await manager.sendPrompt(sessionId, { text: 'trigger:permission' });
+    await waitFor(() => (hub.getSnapshot(sessionId)?.status ?? '') === 'awaiting_permission');
+
+    // The turn is still running, but the actionable message is the approval one.
+    await expect(manager.sendPrompt(sessionId, { text: 'another' })).rejects.toThrow(
+      '当前有待审批的工具请求，请先完成审批后再发送消息',
+    );
   });
 
   it('persists session config on setConfig and restores it on session reload', async () => {

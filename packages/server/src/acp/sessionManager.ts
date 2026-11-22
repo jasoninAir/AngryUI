@@ -777,6 +777,11 @@ export class SessionManager {
 
     if (existingWorker) {
       existingWorker.closing = true;
+      // The queue belongs to the worker being replaced: drop it explicitly so
+      // the client does not keep listing messages the new worker will never send.
+      existingWorker.inFlight = null;
+      existingWorker.queue = [];
+      this.publishQueue(sessionId, existingWorker);
       this.workers.delete(sessionId);
       await existingWorker.adapter.dispose();
     }
@@ -940,11 +945,13 @@ export class SessionManager {
         throw new NotFoundError(`Session not loaded: ${sessionId}`);
       }
 
-      if (mode === 'now' && worker.inFlight) {
-        throw new ConflictError('当前会话正在生成中，请等待完成或点击停止');
-      }
+      // The approval-specific message is more actionable than the generic "busy"
+      // one, so it wins when a running turn happens to be waiting for approval.
       if (mode === 'now' && snapshot.status === 'awaiting_permission') {
         throw new ConflictError('当前有待审批的工具请求，请先完成审批后再发送消息');
+      }
+      if (mode === 'now' && worker.inFlight) {
+        throw new ConflictError('当前会话正在生成中，请等待完成或点击停止');
       }
       if (snapshot.status === 'error') {
         throw new ConflictError('当前会话处于异常状态，请先点击恢复会话');
@@ -963,6 +970,9 @@ export class SessionManager {
       };
 
       if (mode === 'interrupt') {
+        if (worker.queue.length >= MAX_QUEUED_PROMPTS) {
+          throw new ValidationError(`最多排队 ${MAX_QUEUED_PROMPTS} 条消息，请等待当前轮结束`);
+        }
         // The correction goes first: the user is redirecting the agent now.
         worker.queue.unshift(item);
         this.publishQueue(sessionId, worker);
@@ -1150,12 +1160,27 @@ export class SessionManager {
    * The one and only turn boundary: the agent's prompt response.
    * A premature `end_turn` can only happen for a prompt we already replaced,
    * and we never keep two prompts in flight, so this is always the real end.
+   *
+   * The worker captured at dispatch time is checked against the session's current
+   * worker: if it was replaced (recovery, reload) or closed in the meantime, the
+   * response is stale and must not publish anything for the session.
    */
   private handlePromptResponse(
     worker: ManagedWorker,
     sessionId: string,
     stopReason: string,
   ): void {
+    const current = this.workers.get(sessionId);
+    if (worker.closing || current !== worker) {
+      // The turn this response belongs to is dead. Another worker may already
+      // own the session, so the safest thing is to touch nothing at all.
+      // Only when no worker owns the session any more do we release a status
+      // that would otherwise stay `running` forever.
+      if (!current && this.hub.getSnapshot(sessionId)?.status === 'running') {
+        this.hub.publish(sessionId, { type: 'status_changed', status: 'idle' });
+      }
+      return;
+    }
     worker.inFlight = null;
     this.hub.publish(sessionId, { type: 'turn_completed', stopReason });
     if (worker.queue.length > 0) {
@@ -1180,24 +1205,34 @@ export class SessionManager {
 
   async removeQueuedPrompt(sessionId: string, messageId: string): Promise<void> {
     validateSessionId(sessionId);
-    const worker = this.workers.get(sessionId);
-    if (!worker) {
-      throw new NotFoundError(`Session worker is not active: ${sessionId}`);
-    }
-    worker.queue = worker.queue.filter((q) => q.messageId !== messageId);
-    this.publishQueue(sessionId, worker);
+    return this.runSessionOp(sessionId, async () => {
+      const worker = this.workers.get(sessionId);
+      if (!worker) {
+        throw new NotFoundError(`Session worker is not active: ${sessionId}`);
+      }
+      worker.queue = worker.queue.filter((q) => q.messageId !== messageId);
+      this.publishQueue(sessionId, worker);
+    });
   }
 
   async clearQueuedPrompts(sessionId: string): Promise<void> {
     validateSessionId(sessionId);
-    const worker = this.workers.get(sessionId);
-    if (!worker) {
-      throw new NotFoundError(`Session worker is not active: ${sessionId}`);
-    }
-    worker.queue = [];
-    this.publishQueue(sessionId, worker);
+    return this.runSessionOp(sessionId, async () => {
+      const worker = this.workers.get(sessionId);
+      if (!worker) {
+        throw new NotFoundError(`Session worker is not active: ${sessionId}`);
+      }
+      worker.queue = [];
+      this.publishQueue(sessionId, worker);
+    });
   }
 
+  /**
+   * Awaits the turn that is in flight at call time (the single prompt currently
+   * held by the agent). It does NOT wait for the whole queue to drain: queued
+   * follow-up turns are dispatched after this promise resolves and keep running
+   * afterwards.
+   */
   async waitForTurn(sessionId: string): Promise<void> {
     const worker = this.workers.get(sessionId);
     if (worker?.turnPromise) {
@@ -1289,6 +1324,11 @@ export class SessionManager {
       const existing = this.workers.get(sessionId);
       if (existing) {
         existing.closing = true;
+        // The queue belongs to the worker being replaced: drop it explicitly so
+        // the client does not keep listing messages the new worker will never send.
+        existing.inFlight = null;
+        existing.queue = [];
+        this.publishQueue(sessionId, existing);
         this.workers.delete(sessionId);
         await existing.adapter.dispose();
       }

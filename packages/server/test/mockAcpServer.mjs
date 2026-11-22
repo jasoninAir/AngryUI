@@ -210,6 +210,16 @@ async function handlePrompt(id, params) {
       return;
     }
 
+    if (textBlocks.includes('trigger:error')) {
+      // Fails the prompt without killing the worker. The delay gives tests a
+      // chance to queue a message while the failing turn is still in flight.
+      await new Promise((resolve) => {
+        setTimeout(resolve, 500);
+      });
+      sendError(id, -32603, 'Simulated prompt failure');
+      return;
+    }
+
     if (textBlocks.includes('trigger:env')) {
       sendUpdate(sessionId, {
         sessionUpdate: 'agent_message_chunk',
