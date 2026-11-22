@@ -335,6 +335,90 @@ describe('ACP Adapter & SessionManager Integration (Mock ACP Server)', () => {
     }
   });
 
+  it('queues a message while the agent is running and sends it after the turn ends', async () => {
+    const snap = await manager.createSession({ workspaceId });
+    const sessionId = snap.sessionId;
+
+    await manager.sendPrompt(sessionId, { text: 'trigger:slow' });
+    // sendPrompt returns once the prompt is dispatched, so the agent is running now.
+    expect(hub.getSnapshot(sessionId)?.status).toBe('running');
+
+    const queued = await manager.sendPrompt(
+      sessionId,
+      { text: '顺便提一下 ORANGE' },
+      'queue',
+    );
+    expect(queued.messageId).toBeTruthy();
+
+    const during = hub.getSnapshot(sessionId)!;
+    expect(during.queuedPrompts).toHaveLength(1);
+    expect(during.queuedPrompts[0]?.text).toBe('顺便提一下 ORANGE');
+    // The queued message must not appear in the transcript yet.
+    expect(during.messages.some((m) => m.text === '顺便提一下 ORANGE')).toBe(false);
+
+    await waitFor(() => {
+      const s = hub.getSnapshot(sessionId);
+      return (
+        (s?.messages.some((m) => m.text === '顺便提一下 ORANGE') ?? false) &&
+        (s?.queuedPrompts.length ?? 0) === 0
+      );
+    }, 8000);
+
+    const after = hub.getSnapshot(sessionId)!;
+    const queuedIdx = after.messages.findIndex((m) => m.text === '顺便提一下 ORANGE');
+    expect(queuedIdx).toBeGreaterThan(0);
+    // It lands right after the assistant turn it was queued behind.
+    expect(after.messages[queuedIdx - 1]?.role).toBe('assistant');
+  });
+
+  it('interrupts the running turn and sends the new message immediately', async () => {
+    const snap = await manager.createSession({ workspaceId });
+    const sessionId = snap.sessionId;
+
+    await manager.sendPrompt(sessionId, { text: 'trigger:slow' });
+    await waitFor(() => (hub.getSnapshot(sessionId)?.status ?? '') === 'running');
+
+    await manager.sendPrompt(sessionId, { text: '改成做另一件事' }, 'interrupt');
+
+    await waitFor(() => {
+      const s = hub.getSnapshot(sessionId);
+      return s?.messages.some((m) => m.text === '改成做另一件事') ?? false;
+    });
+
+    const after = hub.getSnapshot(sessionId)!;
+    expect(after.messages.some((m) => m.stopReason === 'cancelled')).toBe(true);
+  });
+
+  it('keeps refusing a plain send while the agent is running', async () => {
+    const snap = await manager.createSession({ workspaceId });
+    const sessionId = snap.sessionId;
+
+    await manager.sendPrompt(sessionId, { text: 'trigger:slow' });
+    await waitFor(() => (hub.getSnapshot(sessionId)?.status ?? '') === 'running');
+
+    await expect(manager.sendPrompt(sessionId, { text: 'busy' })).rejects.toBeInstanceOf(
+      ConflictError,
+    );
+  });
+
+  it('removes and clears queued prompts', async () => {
+    const snap = await manager.createSession({ workspaceId });
+    const sessionId = snap.sessionId;
+
+    await manager.sendPrompt(sessionId, { text: 'trigger:slow' });
+    await waitFor(() => (hub.getSnapshot(sessionId)?.status ?? '') === 'running');
+
+    const first = await manager.sendPrompt(sessionId, { text: 'first' }, 'queue');
+    await manager.sendPrompt(sessionId, { text: 'second' }, 'queue');
+    expect(hub.getSnapshot(sessionId)?.queuedPrompts).toHaveLength(2);
+
+    await manager.removeQueuedPrompt(sessionId, first.messageId);
+    expect(hub.getSnapshot(sessionId)?.queuedPrompts.map((q) => q.text)).toEqual(['second']);
+
+    await manager.clearQueuedPrompts(sessionId);
+    expect(hub.getSnapshot(sessionId)?.queuedPrompts).toHaveLength(0);
+  });
+
   it('persists session config on setConfig and restores it on session reload', async () => {
     const session = await manager.createSession({ workspaceId });
     const sid = session.sessionId;

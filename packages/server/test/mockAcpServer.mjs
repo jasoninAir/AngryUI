@@ -4,6 +4,7 @@ import * as readline from 'node:readline';
 let outboundReqId = 1;
 const pendingClientCalls = new Map();
 const activeTurns = new Map();
+const inFlightPrompts = new Set();
 
 const DEFAULT_CONFIG_OPTIONS = [
   {
@@ -90,6 +91,16 @@ function pushCommands(sessionId) {
 
 async function handlePrompt(id, params) {
   const { sessionId, prompt } = params;
+  if (inFlightPrompts.has(sessionId)) {
+    // Mirrors the real agent: a second concurrent prompt is refused.
+    sendError(
+      id,
+      -32603,
+      `Can't add this prompt to session ${sessionId}: the running prompt is still active`,
+    );
+    return;
+  }
+  inFlightPrompts.add(sessionId);
   const textBlocks = prompt.filter((b) => b.type === 'text').map((b) => b.text).join('\n');
   const turnState = { cancelled: false, cancelWaiter: null };
   activeTurns.set(sessionId, turnState);
@@ -237,6 +248,7 @@ async function handlePrompt(id, params) {
     if (activeTurns.get(sessionId) === turnState) {
       activeTurns.delete(sessionId);
     }
+    inFlightPrompts.delete(sessionId);
   }
 }
 

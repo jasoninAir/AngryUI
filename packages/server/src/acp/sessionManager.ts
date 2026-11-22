@@ -9,6 +9,7 @@ import type {
   ConfigOption,
   DomainEvent,
   HealthResponse,
+  PromptMode,
   SessionListItem,
   SessionSnapshot,
   WorkspaceSessionGroup,
@@ -42,6 +43,7 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_IMAGE_BASE64_CHARS = Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 4;
 const MAX_PROMPT_FILES = 30;
 const MAX_PROMPT_IMAGES = 5;
+const MAX_QUEUED_PROMPTS = 20;
 const ALLOWED_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const SERVER_VERSION = '0.1.0';
 
@@ -53,12 +55,31 @@ export interface SessionManagerOptions {
   onIdleReap?: (sessionId: string) => void;
 }
 
+interface InFlightPrompt {
+  messageId: string;
+  startedAt: number;
+}
+
+interface QueuedPrompt {
+  messageId: string;
+  text: string;
+  files: PromptAttachmentFile[];
+  images: PromptAttachmentImage[];
+  displayFiles: ChatAttachmentFile[];
+  displayImages: ChatAttachmentImage[];
+  enqueuedAt: string;
+}
+
 interface ManagedWorker {
   sessionId: string;
   adapter: AcpAdapter;
   lastActivityAt: number;
   closing: boolean;
   turnPromise: Promise<void> | null;
+  /** At most one prompt may be in flight; this is that one. */
+  inFlight: InFlightPrompt | null;
+  /** Local FIFO of user messages that have not been sent to the agent yet. */
+  queue: QueuedPrompt[];
 }
 
 interface CachedHealthState {
@@ -515,6 +536,10 @@ export class SessionManager {
       };
     }
 
+    worker.inFlight = null;
+    worker.queue = [];
+    this.publishQueue(worker.sessionId, worker);
+
     this.hub.publish(worker.sessionId, {
       type: 'session_error',
       message: reason,
@@ -703,6 +728,8 @@ export class SessionManager {
         lastActivityAt: this.now(),
         closing: false,
         turnPromise: null,
+        inFlight: null,
+        queue: [],
       };
       this.attachWorkerRef(adapter, worker);
       this.workers.set(setup.sessionId, worker);
@@ -812,6 +839,8 @@ export class SessionManager {
         lastActivityAt: this.now(),
         closing: false,
         turnPromise: null,
+        inFlight: null,
+        queue: [],
       };
       this.attachWorkerRef(adapter, worker);
       this.workers.set(sessionId, worker);
@@ -896,6 +925,7 @@ export class SessionManager {
       files?: string[];
       images?: Array<{ mimeType: string; data: string; name?: string }>;
     },
+    mode: PromptMode = 'now',
   ): Promise<{ messageId: string }> {
     validateSessionId(sessionId);
 
@@ -910,134 +940,262 @@ export class SessionManager {
         throw new NotFoundError(`Session not loaded: ${sessionId}`);
       }
 
-      if (snapshot.status === 'awaiting_permission') {
-        throw new ConflictError('当前有待审批的工具请求，请先完成审批后再发送消息');
-      }
-      if (snapshot.status === 'running') {
+      if (mode === 'now' && worker.inFlight) {
         throw new ConflictError('当前会话正在生成中，请等待完成或点击停止');
+      }
+      if (mode === 'now' && snapshot.status === 'awaiting_permission') {
+        throw new ConflictError('当前有待审批的工具请求，请先完成审批后再发送消息');
       }
       if (snapshot.status === 'error') {
         throw new ConflictError('当前会话处于异常状态，请先点击恢复会话');
       }
 
-      const text = typeof input.text === 'string' ? input.text : '';
-      const rawFilePaths = Array.isArray(input.files) ? input.files : [];
-      const filePaths = Array.from(new Set(rawFilePaths));
-      const rawImages = Array.isArray(input.images) ? input.images : [];
-
-      if (filePaths.length > MAX_PROMPT_FILES) {
-        throw new ValidationError(`Too many attached files (max ${MAX_PROMPT_FILES})`);
-      }
-      if (rawImages.length > MAX_PROMPT_IMAGES) {
-        throw new ValidationError(`Too many attached images (max ${MAX_PROMPT_IMAGES})`);
-      }
-      if (!text.trim() && filePaths.length === 0 && rawImages.length === 0) {
-        throw new ValidationError('Prompt must include text, files, or images');
-      }
-
-      const allowedFileRoots = [snapshot.cwd, ...snapshot.additionalDirectories];
-      const promptFiles: PromptAttachmentFile[] = [];
-      const displayFiles: ChatAttachmentFile[] = [];
-
-      for (const filePath of filePaths) {
-        const res = await readSafeTextFile(filePath, allowedFileRoots, MAX_EMBEDDED_FILE_BYTES);
-        promptFiles.push({ resolvedPath: res.resolvedPath, content: res.content });
-        displayFiles.push({
-          path: res.resolvedPath,
-          name: path.basename(res.resolvedPath),
-          size: res.size,
-        });
-      }
-
-      const promptImages: PromptAttachmentImage[] = [];
-      const displayImages: ChatAttachmentImage[] = [];
-
-      for (const img of rawImages) {
-        if (!ALLOWED_IMAGE_MIMES.has(img.mimeType)) {
-          throw new ValidationError(`Unsupported image MIME type: ${img.mimeType}`);
-        }
-        const cleanBase64 = img.data.replace(/^data:[^;]+;base64,/, '').trim();
-        if (cleanBase64.length === 0) {
-          throw new ValidationError('Image data cannot be empty');
-        }
-        if (cleanBase64.length > MAX_IMAGE_BASE64_CHARS) {
-          throw new FileTooLargeError('Image exceeds 5 MB limit');
-        }
-        const byteLength = Buffer.from(cleanBase64, 'base64').byteLength;
-        if (byteLength === 0) {
-          throw new ValidationError('Image data cannot be empty');
-        }
-        if (byteLength > MAX_IMAGE_BYTES) {
-          throw new FileTooLargeError(`Image exceeds 5 MB limit (${byteLength} bytes)`);
-        }
-        promptImages.push({ mimeType: img.mimeType, data: cleanBase64 });
-        displayImages.push({ mimeType: img.mimeType, data: cleanBase64, name: img.name });
-      }
-
-      worker.lastActivityAt = this.now();
+      const prepared = await this.preparePromptInput(snapshot, input);
       const messageId = `user-${crypto.randomUUID()}`;
-
-      this.hub.publish(sessionId, {
-        type: 'user_message',
+      const item: QueuedPrompt = {
         messageId,
-        text,
-        files: displayFiles.length > 0 ? displayFiles : undefined,
-        images: displayImages.length > 0 ? displayImages : undefined,
-        timestamp: new Date().toISOString(),
-      });
-      this.hub.publish(sessionId, { type: 'status_changed', status: 'running' });
+        text: prepared.text,
+        files: prepared.promptFiles,
+        images: prepared.promptImages,
+        displayFiles: prepared.displayFiles,
+        displayImages: prepared.displayImages,
+        enqueuedAt: new Date().toISOString(),
+      };
 
-      const modelOption = snapshot.configOptions.find((opt) => opt.id === 'model');
-      if (modelOption?.currentValue) {
-        this.hub.publish(sessionId, { type: 'model_used', modelId: modelOption.currentValue });
+      if (mode === 'interrupt') {
+        // The correction goes first: the user is redirecting the agent now.
+        worker.queue.unshift(item);
+        this.publishQueue(sessionId, worker);
+        if (worker.inFlight) {
+          await worker.adapter.cancel(sessionId);
+        } else {
+          this.dispatchNext(worker, sessionId);
+        }
+        return { messageId };
       }
 
-      const activeWorker = worker;
-      const turnPromise = activeWorker.adapter
-        .prompt({
-          sessionId,
-          text,
-          files: promptFiles,
-          images: promptImages,
-        })
-        .then((res) => {
-          activeWorker.lastActivityAt = this.now();
-          this.hub.publish(sessionId, {
-            type: 'turn_completed',
-            stopReason: res.stopReason,
-          });
-        })
-        .catch((err) => {
-          if (activeWorker.closing || this.shuttingDown) {
-            return;
-          }
-          if (this.workers.get(sessionId) === activeWorker) {
-            const stderr = activeWorker.adapter.getStderrLines();
-            const authErr = isAuthFailure(err, stderr);
-            if (authErr) {
-              this.healthState = {
-                ...this.healthState,
-                authHealthy: false,
-                authErrorMessage: err instanceof Error ? err.message : String(err),
-              };
-            }
-            this.hub.publish(sessionId, {
-              type: 'session_error',
-              message: err instanceof Error ? err.message : String(err),
-              isAuthError: authErr,
-              recoverable: true,
-            });
-          }
-        })
-        .finally(() => {
-          if (activeWorker.turnPromise === turnPromise) {
-            activeWorker.turnPromise = null;
-          }
-        });
+      if (mode === 'queue') {
+        if (worker.queue.length >= MAX_QUEUED_PROMPTS) {
+          throw new ValidationError(`最多排队 ${MAX_QUEUED_PROMPTS} 条消息，请等待当前轮结束`);
+        }
+        worker.queue.push(item);
+        this.publishQueue(sessionId, worker);
+        if (!worker.inFlight) {
+          this.dispatchNext(worker, sessionId);
+        }
+        return { messageId };
+      }
 
-      activeWorker.turnPromise = turnPromise;
+      this.dispatchPrompt(worker, sessionId, item);
       return { messageId };
     });
+  }
+
+  /** Validates the draft and snapshots its file/image payload so queued messages stay valid. */
+  private async preparePromptInput(
+    snapshot: SessionSnapshot,
+    input: {
+      text: string;
+      files?: string[];
+      images?: Array<{ mimeType: string; data: string; name?: string }>;
+    },
+  ): Promise<{
+    text: string;
+    promptFiles: PromptAttachmentFile[];
+    promptImages: PromptAttachmentImage[];
+    displayFiles: ChatAttachmentFile[];
+    displayImages: ChatAttachmentImage[];
+  }> {
+    const text = typeof input.text === 'string' ? input.text : '';
+    const rawFilePaths = Array.isArray(input.files) ? input.files : [];
+    const filePaths = Array.from(new Set(rawFilePaths));
+    const rawImages = Array.isArray(input.images) ? input.images : [];
+
+    if (filePaths.length > MAX_PROMPT_FILES) {
+      throw new ValidationError(`Too many attached files (max ${MAX_PROMPT_FILES})`);
+    }
+    if (rawImages.length > MAX_PROMPT_IMAGES) {
+      throw new ValidationError(`Too many attached images (max ${MAX_PROMPT_IMAGES})`);
+    }
+    if (!text.trim() && filePaths.length === 0 && rawImages.length === 0) {
+      throw new ValidationError('Prompt must include text, files, or images');
+    }
+
+    const allowedFileRoots = [snapshot.cwd, ...snapshot.additionalDirectories];
+    const promptFiles: PromptAttachmentFile[] = [];
+    const displayFiles: ChatAttachmentFile[] = [];
+
+    for (const filePath of filePaths) {
+      const res = await readSafeTextFile(filePath, allowedFileRoots, MAX_EMBEDDED_FILE_BYTES);
+      promptFiles.push({ resolvedPath: res.resolvedPath, content: res.content });
+      displayFiles.push({
+        path: res.resolvedPath,
+        name: path.basename(res.resolvedPath),
+        size: res.size,
+      });
+    }
+
+    const promptImages: PromptAttachmentImage[] = [];
+    const displayImages: ChatAttachmentImage[] = [];
+
+    for (const img of rawImages) {
+      if (!ALLOWED_IMAGE_MIMES.has(img.mimeType)) {
+        throw new ValidationError(`Unsupported image MIME type: ${img.mimeType}`);
+      }
+      const cleanBase64 = img.data.replace(/^data:[^;]+;base64,/, '').trim();
+      if (cleanBase64.length === 0) {
+        throw new ValidationError('Image data cannot be empty');
+      }
+      if (cleanBase64.length > MAX_IMAGE_BASE64_CHARS) {
+        throw new FileTooLargeError('Image exceeds 5 MB limit');
+      }
+      const byteLength = Buffer.from(cleanBase64, 'base64').byteLength;
+      if (byteLength === 0) {
+        throw new ValidationError('Image data cannot be empty');
+      }
+      if (byteLength > MAX_IMAGE_BYTES) {
+        throw new FileTooLargeError(`Image exceeds 5 MB limit (${byteLength} bytes)`);
+      }
+      promptImages.push({ mimeType: img.mimeType, data: cleanBase64 });
+      displayImages.push({
+        mimeType: img.mimeType,
+        data: cleanBase64,
+        name: img.name,
+      });
+    }
+
+    return { text, promptFiles, promptImages, displayFiles, displayImages };
+  }
+
+  /** Sends one prompt to the agent. The single place where the agent is contacted. */
+  private dispatchPrompt(worker: ManagedWorker, sessionId: string, item: QueuedPrompt): void {
+    worker.lastActivityAt = this.now();
+    worker.inFlight = { messageId: item.messageId, startedAt: this.now() };
+
+    this.hub.publish(sessionId, {
+      type: 'user_message',
+      messageId: item.messageId,
+      text: item.text,
+      files: item.displayFiles.length > 0 ? item.displayFiles : undefined,
+      images: item.displayImages.length > 0 ? item.displayImages : undefined,
+      timestamp: item.enqueuedAt,
+    });
+    this.hub.publish(sessionId, { type: 'status_changed', status: 'running' });
+
+    const snapshot = this.hub.getSnapshot(sessionId);
+    const modelOption = snapshot?.configOptions.find((opt) => opt.id === 'model');
+    if (modelOption?.currentValue) {
+      this.hub.publish(sessionId, { type: 'model_used', modelId: modelOption.currentValue });
+    }
+
+    const activeWorker = worker;
+    const turnPromise = activeWorker.adapter
+      .prompt({
+        sessionId,
+        text: item.text,
+        files: item.files,
+        images: item.images,
+      })
+      .then((res) => {
+        activeWorker.lastActivityAt = this.now();
+        this.handlePromptResponse(activeWorker, sessionId, res.stopReason);
+      })
+      .catch((err) => {
+        if (activeWorker.closing || this.shuttingDown) {
+          return;
+        }
+        if (this.workers.get(sessionId) === activeWorker) {
+          const stderr = activeWorker.adapter.getStderrLines();
+          const authErr = isAuthFailure(err, stderr);
+          if (authErr) {
+            this.healthState = {
+              ...this.healthState,
+              authHealthy: false,
+              authErrorMessage: err instanceof Error ? err.message : String(err),
+            };
+          }
+          // A failed prompt must not strand the queue: keep the queued messages
+          // (the user can still retry or remove them) but stop dispatching.
+          activeWorker.inFlight = null;
+          this.hub.publish(sessionId, {
+            type: 'session_error',
+            message: err instanceof Error ? err.message : String(err),
+            isAuthError: authErr,
+            recoverable: true,
+          });
+        }
+      })
+      .finally(() => {
+        if (activeWorker.turnPromise === turnPromise) {
+          activeWorker.turnPromise = null;
+        }
+      });
+
+    activeWorker.turnPromise = turnPromise;
+  }
+
+  /** Sends the next queued message, or marks the session idle when the queue is empty. */
+  private dispatchNext(worker: ManagedWorker, sessionId: string): void {
+    const next = worker.queue.shift();
+    if (!next) {
+      this.hub.publish(sessionId, { type: 'status_changed', status: 'idle' });
+      this.publishQueue(sessionId, worker);
+      return;
+    }
+    this.publishQueue(sessionId, worker);
+    this.dispatchPrompt(worker, sessionId, next);
+  }
+
+  /**
+   * The one and only turn boundary: the agent's prompt response.
+   * A premature `end_turn` can only happen for a prompt we already replaced,
+   * and we never keep two prompts in flight, so this is always the real end.
+   */
+  private handlePromptResponse(
+    worker: ManagedWorker,
+    sessionId: string,
+    stopReason: string,
+  ): void {
+    worker.inFlight = null;
+    this.hub.publish(sessionId, { type: 'turn_completed', stopReason });
+    if (worker.queue.length > 0) {
+      this.dispatchNext(worker, sessionId);
+    } else {
+      this.hub.publish(sessionId, { type: 'status_changed', status: 'idle' });
+    }
+  }
+
+  private publishQueue(sessionId: string, worker: ManagedWorker): void {
+    this.hub.publish(sessionId, {
+      type: 'queue_updated',
+      prompts: worker.queue.map((q) => ({
+        messageId: q.messageId,
+        text: q.text,
+        files: q.displayFiles.length > 0 ? q.displayFiles : undefined,
+        images: q.displayImages.length > 0 ? q.displayImages : undefined,
+        enqueuedAt: q.enqueuedAt,
+      })),
+    });
+  }
+
+  async removeQueuedPrompt(sessionId: string, messageId: string): Promise<void> {
+    validateSessionId(sessionId);
+    const worker = this.workers.get(sessionId);
+    if (!worker) {
+      throw new NotFoundError(`Session worker is not active: ${sessionId}`);
+    }
+    worker.queue = worker.queue.filter((q) => q.messageId !== messageId);
+    this.publishQueue(sessionId, worker);
+  }
+
+  async clearQueuedPrompts(sessionId: string): Promise<void> {
+    validateSessionId(sessionId);
+    const worker = this.workers.get(sessionId);
+    if (!worker) {
+      throw new NotFoundError(`Session worker is not active: ${sessionId}`);
+    }
+    worker.queue = [];
+    this.publishQueue(sessionId, worker);
   }
 
   async waitForTurn(sessionId: string): Promise<void> {
@@ -1143,6 +1301,9 @@ export class SessionManager {
     const worker = this.workers.get(sessionId);
     if (worker) {
       worker.closing = true;
+      worker.inFlight = null;
+      worker.queue = [];
+      this.publishQueue(sessionId, worker);
       this.workers.delete(sessionId);
       try {
         await Promise.race([
