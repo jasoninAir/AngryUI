@@ -35,6 +35,7 @@ AngryUI 直接讲 **ACP 协议**（JSON-RPC 2.0 over stdio），不是去猜 CLI
 | **协议原生** | 模型 / 思考等级 / 模式 / 技能列表来自 ACP 元数据；未知协议更新优雅降级为折叠只读块，不丢事件 |
 | **多会话** | 每会话独立 worker + 独立历史；断线、切后台自动重连并按 `seq` 增量补流 |
 | **过程可见** | 思考链与工具调用折叠成一行（如 `思考 · 8 个工具调用`），点开才展开 |
+| **随时纠偏** | agent 生成中也能补话：「排队发送」等本轮结束后送达，「打断并发送」立刻中断当前轮并按新指令重来；等待审批时同样可用 |
 | **权限可控** | 逐条审批卡片；另有「单会话免审批」与「所有会话免审批」两级总闸 |
 | **额度面板** | 5 小时 / 每周窗口余额与重置倒计时，数据来自桌面端直连、CLI `statusLine` 无头采集或本地快照 |
 | **一键复制** | 用户消息可一键复制（故障后重发）；回复默认复制 Markdown，可切换纯文本 `.txt` |
@@ -180,7 +181,7 @@ packages/web      @agy-acp/web      React 19 + Vite + Tailwind v4 + Zustand PWA
 ```
 
 - **shared**：`applyDomainEventToSnapshot(snapshot, event)` 是无副作用的纯函数，前端本地补流与服务端回放共用同一套归约逻辑。
-- **server**：每个会话一个 `agy acp` 子进程（独立 stdio JSON-RPC），事件经 `SessionEventHub` 的 `RingBuffer(2000)` 增量推送；路径访问一律 `realpath` 白名单校验。
+- **server**：每个会话一个 `agy acp` 子进程（独立 stdio JSON-RPC），事件经 `SessionEventHub` 的 `RingBuffer(2000)` 增量推送；路径访问一律 `realpath` 白名单校验。同一会话最多一条 `session/prompt` 在飞，agent 的 prompt 响应是唯一的轮次边界 —— 用户排队的新消息在当前轮结束后按 FIFO 依次发出，「打断」则先 `session/cancel` 再把新消息作为下一轮立刻送达。
 - **web**：视觉层用 `index.css` 里的 `@theme` token 统一（canvas / surface / hairline / ink 三级 / 单一 accent），走「留白 + 发丝线 + 单一强调色」的极简语言；日间模式翻转同一套 token 并反转 slate 色阶，代码块与 Diff 面板在两种主题下都保持深色。
 
 ## 开发与测试
@@ -213,6 +214,7 @@ It speaks the official **Agent Client Protocol** (`agy acp`, JSON-RPC 2.0 over s
 - One process serves the REST API, the WebSocket stream (`/ws`) and a mobile-first React PWA on `0.0.0.0:8787`; put it behind Tailscale, Caddy, Cloudflare Tunnel or FRP as you like.
 - Multiple concurrent sessions, each with its own worker and history; reconnects resume the stream by sequence number.
 - Thinking chains and tool calls collapse into one row; permission requests get a proper approval card.
+- Keep steering while the agent works: queue a message to be delivered when the current turn ends, or interrupt the running turn and have your correction picked up immediately — both work while a tool approval is pending.
 - Account quota panel (5-hour and weekly windows) sourced from the desktop language server, a headless CLI `statusLine` probe, or a local snapshot.
 - Copy a sent message to resend it after a failure; copy a reply as Markdown or plain text; the model id used for that turn is shown under the reply.
 - Six UI languages (English, 简体中文, 繁體中文, Español, 日本語, Français) and light / dark / follow-system themes.
