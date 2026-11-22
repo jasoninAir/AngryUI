@@ -10,6 +10,7 @@ import type {
   PromptMode,
   ServerWsMessage,
 } from '@agy-acp/shared';
+import { PROMPT_MODES } from '@agy-acp/shared';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { type WebSocket, WebSocketServer } from 'ws';
@@ -132,10 +133,10 @@ function parseClientWsMessage(raw: string): ClientWsMessage {
         : undefined;
       let mode: PromptMode | undefined;
       if (parsed.mode !== undefined) {
-        if (parsed.mode !== 'now' && parsed.mode !== 'queue' && parsed.mode !== 'interrupt') {
+        if (!(PROMPT_MODES as readonly string[]).includes(parsed.mode as string)) {
           throw new ValidationError(`Unsupported prompt mode: ${String(parsed.mode)}`);
         }
-        mode = parsed.mode;
+        mode = parsed.mode as PromptMode;
       }
       return {
         type: 'prompt',

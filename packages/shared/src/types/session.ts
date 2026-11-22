@@ -2,7 +2,10 @@ import type { Workspace } from './config.js';
 
 export type SessionStatus = 'idle' | 'running' | 'awaiting_permission' | 'error';
 
-export type PromptMode = 'now' | 'queue' | 'interrupt';
+/** The prompt modes a client may ask for. */
+export const PROMPT_MODES = ['now', 'queue', 'interrupt'] as const;
+
+export type PromptMode = (typeof PROMPT_MODES)[number];
 
 export interface ConfigOptionValue {
   value: string;

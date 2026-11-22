@@ -293,7 +293,9 @@ export function applyDomainEventToSnapshot(
       }
       return {
         ...snapshot,
-        status: 'idle',
+        // A queued prompt is dispatched right after this turn, so the session
+        // stays "running" instead of flashing "idle" in between.
+        status: snapshot.queuedPrompts.length > 0 ? 'running' : 'idle',
         pendingPermission: null,
         pendingPermissions: [],
         messages,
@@ -337,5 +339,10 @@ export function applyDomainEventToSnapshot(
       ]);
       return { ...snapshot, messages, updatedAt: timestamp };
     }
+
+    default:
+      // An event the reducer does not know about must never corrupt the
+      // snapshot: keep it as it is.
+      return snapshot;
   }
 }

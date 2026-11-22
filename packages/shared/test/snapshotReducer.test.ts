@@ -63,3 +63,27 @@ describe('applyDomainEventToSnapshot queue_updated', () => {
     expect(snap.queuedPrompts).toEqual([]);
   });
 });
+
+describe('applyDomainEventToSnapshot turn_completed', () => {
+  it('goes idle when nothing is queued behind the finished turn', () => {
+    const snap = reduce([
+      { type: 'user_message', messageId: 'u1', text: 'a', timestamp: '2026-01-01T00:00:00Z' },
+      { type: 'turn_completed', stopReason: 'end_turn' },
+    ]);
+    expect(snap.status).toBe('idle');
+  });
+
+  it('stays running while a queued prompt is waiting for its turn', () => {
+    const snap = reduce([
+      { type: 'user_message', messageId: 'u1', text: 'a', timestamp: '2026-01-01T00:00:00Z' },
+      {
+        type: 'queue_updated',
+        prompts: [{ messageId: 'q1', text: 'b', enqueuedAt: '2026-01-01T00:00:00Z' }],
+      },
+      { type: 'turn_completed', stopReason: 'end_turn' },
+    ]);
+    // The queued prompt is dispatched right after this turn, so the session
+    // must not flash "idle" in between.
+    expect(snap.status).toBe('running');
+  });
+});
