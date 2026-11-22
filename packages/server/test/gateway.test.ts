@@ -523,4 +523,59 @@ describe('HttpWsGateway end-to-end (Mock ACP Server)', () => {
 
     c.ws.close();
   });
+
+  it('removes a single queued prompt over the websocket', async () => {
+    const wsRes = await fetch(`${baseUrl}/api/workspaces`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: workspaceDir }),
+    });
+    const { workspace } = (await wsRes.json()) as { workspace: { id: string } };
+
+    const sessRes = await fetch(`${baseUrl}/api/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ workspaceId: workspace.id }),
+    });
+    const { snapshot } = (await sessRes.json()) as { snapshot: { sessionId: string } };
+    const sid = snapshot.sessionId;
+
+    const c = await openWs(wsUrl);
+    c.ws.send(JSON.stringify({ type: 'subscribe', sessionId: sid }));
+    await c.waitForMsg((m) => m.type === 'subscribed' && m.sessionId === sid);
+
+    c.ws.send(JSON.stringify({ type: 'prompt', sessionId: sid, text: 'trigger:permission' }));
+    await c.waitForMsg(
+      (m) => m.type === 'session_event' && m.event.type === 'permission_request',
+    );
+
+    c.ws.send(
+      JSON.stringify({ type: 'prompt', sessionId: sid, text: 'queued note', mode: 'queue' }),
+    );
+    const queued = (await c.waitForMsg(
+      (m) =>
+        m.type === 'session_event' &&
+        m.event.type === 'queue_updated' &&
+        m.event.prompts.length === 1,
+    )) as Extract<ServerWsMessage, { type: 'session_event' }>;
+    const messageId =
+      queued.event.type === 'queue_updated' ? queued.event.prompts[0]?.messageId : undefined;
+    if (!messageId) throw new Error('queued prompt is missing a messageId');
+
+    c.ws.send(JSON.stringify({ type: 'queue_remove', sessionId: sid, messageId }));
+    const removed = (await c.waitForMsg(
+      (m) =>
+        m.type === 'session_event' &&
+        m.event.type === 'queue_updated' &&
+        m.event.prompts.length === 0,
+    )) as Extract<ServerWsMessage, { type: 'session_event' }>;
+    expect(removed.event.type === 'queue_updated' && removed.event.prompts.length).toBe(0);
+
+    // A queue_remove without a messageId is rejected before it reaches the session.
+    c.ws.send(JSON.stringify({ type: 'queue_remove', sessionId: sid }));
+    const err = await c.waitForMsg((m) => m.type === 'error');
+    expect(err.type === 'error' && err.code).toBe('VALIDATION_ERROR');
+
+    c.ws.close();
+  });
 });
