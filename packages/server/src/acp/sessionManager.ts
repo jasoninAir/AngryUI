@@ -970,7 +970,9 @@ export class SessionManager {
         // A pending interrupt is the message the user wants the agent to see
         // next: a plain send may not jump ahead of it.
         if (worker.nextOverride) {
-          throw new ConflictError('当前会话有待发送的打断消息，请等待其发送完成');
+          throw new ConflictError(
+            '当前会话有待发送的打断消息，请用「排队发送」或「打断并发送」将其发出',
+          );
         }
         if (snapshot.status === 'error') {
           throw new ConflictError('当前会话处于异常状态，请先点击恢复会话');
@@ -1005,17 +1007,14 @@ export class SessionManager {
           try {
             await worker.adapter.cancel(sessionId);
           } catch (err) {
-            // The message stays queued: the running turn will still end and the
-            // override is dispatched then. The failure is reported through the
-            // normal error path instead of rejecting the request, which would
-            // lose the message the user just wrote.
-            const stderr = worker.adapter.getStderrLines();
-            this.hub.publish(sessionId, {
-              type: 'session_error',
-              message: err instanceof Error ? err.message : String(err),
-              isAuthError: isAuthFailure(err, stderr),
-              recoverable: true,
-            });
+            // The message stays queued: the running turn still ends and the
+            // override is dispatched then. The session must not be flipped into
+            // the error state — it is healthy, only busy — and a dead agent is
+            // already reported by the worker-exit handler.
+            console.warn(
+              '[SessionManager] Failed to cancel the running turn for an interrupt:',
+              err instanceof Error ? err.message : err,
+            );
           }
         } else {
           this.dispatchNext(worker, sessionId);

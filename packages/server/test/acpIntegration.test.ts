@@ -724,7 +724,7 @@ describe('ACP Adapter & SessionManager Integration (Mock ACP Server)', () => {
 
     // A plain send may not jump ahead of the pending correction.
     await expect(manager.sendPrompt(sessionId, { text: 'jump ahead' })).rejects.toThrow(
-      '当前会话有待发送的打断消息，请等待其发送完成',
+      '当前会话有待发送的打断消息，请用「排队发送」或「打断并发送」将其发出',
     );
   });
 
@@ -750,7 +750,7 @@ describe('ACP Adapter & SessionManager Integration (Mock ACP Server)', () => {
     };
 
     await expect(manager.sendPrompt(sessionId, { text: 'jump ahead' })).rejects.toThrow(
-      '当前会话有待发送的打断消息，请等待其发送完成',
+      '当前会话有待发送的打断消息，请用「排队发送」或「打断并发送」将其发出',
     );
   });
 
@@ -769,6 +769,70 @@ describe('ACP Adapter & SessionManager Integration (Mock ACP Server)', () => {
     await waitFor(
       () => agentTexts(hub.getSnapshot(sessionId)).some((t) => t.includes('after the error')),
       8000,
+    );
+    const after = hub.getSnapshot(sessionId)!;
+    expect(after.error).toBeNull();
+    expect(after.status).not.toBe('error');
+  });
+
+  it('delivers a message queued before the failure first once the session recovers', async () => {
+    const snap = await manager.createSession({ workspaceId });
+    const sessionId = snap.sessionId;
+
+    // The failing turn stays in flight long enough to queue a message behind it.
+    await manager.sendPrompt(sessionId, { text: 'trigger:error' });
+    await manager.sendPrompt(sessionId, { text: 'queued before the failure' }, 'queue');
+    expect(hub.getSnapshot(sessionId)?.queuedPrompts).toHaveLength(1);
+
+    await waitFor(() => (hub.getSnapshot(sessionId)?.status ?? '') === 'error', 8000);
+    // A prompt error must not strand the queue.
+    expect(hub.getSnapshot(sessionId)?.queuedPrompts).toHaveLength(1);
+
+    // A fresh message in the error state recovers the session.
+    await manager.sendPrompt(sessionId, { text: 'after the error' }, 'queue');
+
+    // The message that was queued before the failure is delivered first: the
+    // queue keeps its FIFO order across the failure.
+    const echoes = () =>
+      agentTexts(hub.getSnapshot(sessionId)).filter((t) => t.startsWith('Echo(text):'));
+    await waitFor(() => echoes().length >= 2, 15000);
+    expect(echoes()[0]).toContain('queued before the failure');
+    expect(echoes()[1]).toContain('after the error');
+  });
+
+  it('keeps the session healthy when the cancel of an interrupt fails', async () => {
+    const snap = await manager.createSession({ workspaceId });
+    const sessionId = snap.sessionId;
+    const events = createWsCollector();
+    hub.subscribeSession(sessionId, events.sink);
+
+    await manager.sendPrompt(sessionId, { text: 'trigger:slow' });
+    await waitFor(() => (hub.getSnapshot(sessionId)?.status ?? '') === 'running');
+
+    // White-box on purpose: `session/cancel` is a notification, so the agent
+    // cannot make the cancellation fail — the adapter's cancel is stubbed.
+    const internals = manager as unknown as {
+      workers: Map<string, { adapter: { cancel: (id: string) => Promise<void> } }>;
+    };
+    const worker = internals.workers.get(sessionId)!;
+    worker.adapter.cancel = async () => {
+      throw new Error('cancel failed');
+    };
+
+    await manager.sendPrompt(sessionId, { text: 'stop and redirect' }, 'interrupt');
+
+    // A failed cancel must not flip a healthy-but-busy session into the error
+    // state: the error banner has no stop button, so the live turn would be
+    // unstoppable.
+    const during = hub.getSnapshot(sessionId)!;
+    expect(during.status).not.toBe('error');
+    expect(during.error).toBeNull();
+    expect(hasSessionErrorEvent(events.messages)).toBe(false);
+
+    // The message stays queued and is dispatched when the running turn ends.
+    await waitFor(
+      () => agentTexts(hub.getSnapshot(sessionId)).some((t) => t.includes('stop and redirect')),
+      15000,
     );
     const after = hub.getSnapshot(sessionId)!;
     expect(after.error).toBeNull();

@@ -6,6 +6,7 @@ import {
   filterCommands,
   isImeComposingEvent,
   replaceTriggerToken,
+  resolveEnterSendMode,
 } from '../components/composer/composerUtils';
 
 describe('detectTrigger', () => {
@@ -382,5 +383,30 @@ describe('composerControls', () => {
       showInterrupt: true,
       inputDisabled: false,
     });
+  });
+});
+
+describe('resolveEnterSendMode', () => {
+  it('sends the draft immediately while the session is idle', () => {
+    expect(resolveEnterSendMode('idle', true)).toBe('now');
+  });
+
+  it('queues the draft while the agent is running', () => {
+    expect(resolveEnterSendMode('running', true)).toBe('queue');
+  });
+
+  it('queues the draft while an approval is pending', () => {
+    expect(resolveEnterSendMode('awaiting_permission', true)).toBe('queue');
+  });
+
+  it('queues the draft in the error state', () => {
+    expect(resolveEnterSendMode('error', true)).toBe('queue');
+  });
+
+  it('does nothing when there is no draft', () => {
+    expect(resolveEnterSendMode('idle', false)).toBeNull();
+    expect(resolveEnterSendMode('running', false)).toBeNull();
+    expect(resolveEnterSendMode('awaiting_permission', false)).toBeNull();
+    expect(resolveEnterSendMode('error', false)).toBeNull();
   });
 });

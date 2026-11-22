@@ -27,6 +27,7 @@ import {
   filterCommands,
   isImeComposingEvent,
   replaceTriggerToken,
+  resolveEnterSendMode,
 } from './composerUtils';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -505,7 +506,10 @@ export function Composer() {
     // Desktop convenience: Enter submits without Shift; mobile uses explicit Send button or Return cleanly
     if (e.key === 'Enter' && !e.shiftKey && (e.metaKey || e.ctrlKey || window.innerWidth >= 768)) {
       e.preventDefault();
-      handleSend();
+      // Enter always does something with the draft: send it now when the
+      // session allows it, queue it when the session is busy.
+      const mode = resolveEnterSendMode(snapshot.status, hasDraft);
+      if (mode) handleSend(mode);
     }
   };
 

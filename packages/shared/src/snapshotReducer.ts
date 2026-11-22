@@ -340,9 +340,13 @@ export function applyDomainEventToSnapshot(
       return { ...snapshot, messages, updatedAt: timestamp };
     }
 
-    default:
+    default: {
       // An event the reducer does not know about must never corrupt the
-      // snapshot: keep it as it is.
+      // snapshot: keep it as it is. The `never` assignment keeps the switch
+      // exhaustive, so a new event variant breaks the build instead of being
+      // silently ignored.
+      const _exhaustive: never = event;
       return snapshot;
+    }
   }
 }

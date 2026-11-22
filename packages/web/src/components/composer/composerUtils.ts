@@ -223,3 +223,19 @@ export function composerControls(status: SessionStatus): ComposerControls {
     inputDisabled: false,
   };
 }
+
+/**
+ * 回车键应该使用的发送模式。
+ *
+ * - 空闲会话：立即发送（`now`）。
+ * - 忙碌会话（运行中 / 等待审批 / 异常）：排队发送（`queue`），否则回车键会
+ *   静默失效，用户写下的纠正内容就丢了。
+ * - 没有草稿：不发送，返回 `null`。
+ */
+export function resolveEnterSendMode(
+  status: SessionStatus,
+  hasDraft: boolean,
+): 'now' | 'queue' | null {
+  if (!hasDraft) return null;
+  return composerControls(status).showSend ? 'now' : 'queue';
+}
