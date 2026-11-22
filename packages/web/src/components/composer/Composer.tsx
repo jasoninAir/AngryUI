@@ -349,8 +349,9 @@ export function Composer() {
   const isError = snapshot.status === 'error';
   const hasDraft = text.trim().length > 0 || files.length > 0 || images.length > 0;
   const canSend = !isRunning && !isAwaitingPermission && !isError && hasDraft;
-  // Queue and interrupt stay available in the error state: they are the way out
-  // of it (interrupt cancels and dispatches the queue head).
+  // The queue and interrupt controls only exist while a turn is running. In the
+  // error state the user recovers the session instead; the queue tray stays
+  // visible and removable until the recovery clears it.
   const canSendWhileBusy = hasDraft;
 
   const handleSelectCommand = (name: string) => {
@@ -647,7 +648,7 @@ export function Composer() {
           {snapshot.queuedPrompts.map((q) => (
             <div key={q.messageId} className="flex items-start gap-2 px-1 py-0.5">
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-              <span className="min-w-0 flex-1 truncate text-xs text-ink-2">{q.text}</span>
+              <span className="min-w-0 flex-1 truncate text-xs text-ink-2" title={q.text}>{q.text}</span>
               <button
                 type="button"
                 onClick={() => removeQueuedPrompt(snapshot.sessionId, q.messageId)}
@@ -774,6 +775,7 @@ export function Composer() {
             onClick={() => handleSend()}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent transition-colors hover:brightness-110 disabled:bg-track disabled:text-ink-3"
             aria-label={t('composer.send')}
+            title={t('composer.send')}
           >
             <Send className="h-4 w-4" />
           </button>
