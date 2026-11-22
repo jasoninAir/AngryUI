@@ -896,6 +896,9 @@ export class AcpAdapter {
   async cancel(sessionId: string): Promise<void> {
     if (!this.isRunning()) return;
     const conn = this.ensureConnected();
+    // ACP: when the client cancels, every pending permission request must be
+    // answered with `cancelled`, otherwise the agent waits for us forever.
+    this.cancelAllPendingPermissions();
     await conn.agent.notify(methods.agent.session.cancel, { sessionId });
   }
 

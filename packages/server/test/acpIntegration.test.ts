@@ -212,6 +212,25 @@ describe('ACP Adapter & SessionManager Integration (Mock ACP Server)', () => {
     expect(afterCancel.messages.at(-1)?.stopReason).toBe('cancelled');
   });
 
+  it('cancels a pending permission request when the turn is cancelled', async () => {
+    const snap = await manager.createSession({ workspaceId });
+    const sessionId = snap.sessionId;
+
+    await manager.sendPrompt(sessionId, { text: 'trigger:permission' });
+
+    await waitFor(() => {
+      const s = hub.getSnapshot(sessionId);
+      return (s?.pendingPermissions.length ?? 0) > 0;
+    });
+
+    await manager.cancel(sessionId);
+    await manager.waitForTurn(sessionId);
+
+    const after = hub.getSnapshot(sessionId)!;
+    expect(after.pendingPermissions).toHaveLength(0);
+    expect(after.messages.at(-1)?.stopReason).toBe('cancelled');
+  });
+
   it('degrades unknown sessionUpdate and ContentBlock types to unknown_event without dropping connection', async () => {
     const snap = await manager.createSession({ workspaceId });
     await manager.sendPrompt(snap.sessionId, { text: 'trigger:unknown' });
