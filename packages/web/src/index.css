@@ -234,26 +234,16 @@ textarea:focus-visible {
  * with a soft outer shadow and no inner rules, so the transition is felt
  * as elevation rather than a line.
  */
+/*
+ * The conversation is a tool surface, not a page of an article: there is no
+ * card, no paper edge and no floating sheet in the middle of the window.
+ * The whole right-hand column *is* the reading area and is painted with
+ * `--color-page`; only the text measure is capped so lines stay readable.
+ */
 .chat-page {
-  border-radius: 12px;
-  margin: 0 auto;
-  /* The page is the brightest surface: everything else recedes around it. */
-  max-width: 680px;
-  background-color: var(--color-page);
-  box-shadow:
-    0 1px 0 rgba(0, 0, 0, 0.12),
-    0 8px 32px rgba(0, 0, 0, 0.12);
-}
-html.light .chat-page {
-  background-color: var(--color-page);
-  box-shadow:
-    0 1px 0 rgba(0, 0, 0, 0.06),
-    0 6px 28px rgba(0, 0, 0, 0.09);
-}
-@media (min-width: 640px) {
-  .chat-page {
-    padding: 0 20px;
-  }
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
 }
 
 /*

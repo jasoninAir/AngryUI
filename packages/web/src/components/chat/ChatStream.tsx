@@ -640,9 +640,10 @@ export function ChatStream() {
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="chat-page flex-1 space-y-6 overflow-y-auto px-4 pt-20 pb-6 sm:px-6"
+        className="flex-1 overflow-y-auto px-4 pt-20 pb-6 sm:px-6"
         lang={locale}
       >
+        <div className="chat-page space-y-6">
         {hiddenCount > 0 && (
           <div className="flex justify-center pt-1 pb-2">
             <button
@@ -736,6 +737,7 @@ export function ChatStream() {
             </div>
           </div>
         )}
+        </div>
       </div>
 
       {/* Jump controls: appear only while the user is away from either end. */}
@@ -765,7 +767,9 @@ export function ChatStream() {
       </div>
 
       {snapshot.pendingPermission && (
-        <StickyPermissionCard permission={snapshot.pendingPermission} />
+        <div className="chat-page">
+          <StickyPermissionCard permission={snapshot.pendingPermission} />
+        </div>
       )}
     </div>
   );

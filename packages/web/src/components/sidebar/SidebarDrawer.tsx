@@ -1073,25 +1073,33 @@ export function SidebarDrawer() {
           one-tap shortcuts reachable without giving up the reading width */}
       {isWide && !sidebarPinned && (
         <aside className="glass-frame glass-edge relative hidden h-full w-20 shrink-0 flex-col items-center border-r border-[0.5px] border-line lg:flex">
-          <div className="flex w-full items-center gap-0.5 px-2 pt-3">
+          {/* The mark owns the top of the rail on its own; the menu sits
+              below it so the two never compete for the same row. */}
+          <button
+            type="button"
+            onClick={() => setSidebarPinned(true)}
+            className="mt-3 flex h-10 w-10 items-center justify-center rounded-xl transition-opacity hover:opacity-80"
+            aria-label={t('sidebar.pin')}
+            title={t('sidebar.pin')}
+          >
+            <img
+              src="/icon.png"
+              alt={t('sidebar.title')}
+              title={t('sidebar.title')}
+              className="h-8 w-8"
+            />
+          </button>
+
+          <div className="mt-3 flex flex-col items-center gap-1">
             <button
               type="button"
               onClick={() => setSidebarPinned(true)}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-veil hover:text-ink"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-veil hover:text-ink"
               aria-label={t('sidebar.pin')}
               title={t('sidebar.pin')}
             >
               <Menu className="h-5 w-5" />
             </button>
-            <img
-              src="/icon.png"
-              alt={t('sidebar.title')}
-              title={t('sidebar.title')}
-              className="h-7 w-7 shrink-0"
-            />
-          </div>
-
-          <div className="mt-3 flex flex-col items-center gap-1">
             {scopeIcon('all', t('sidebar.filterAll'), FolderTree)}
             {scopeIcon('starred', t('sidebar.filterStarred'), Star)}
             {scopeIcon('active', t('sidebar.filterActive'), Activity)}
