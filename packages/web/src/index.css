@@ -242,7 +242,12 @@ textarea:focus-visible {
  */
 .chat-page {
   width: 100%;
-  max-width: 760px;
+  /*
+   * The measure follows Apple's 45–75 characters-per-line guidance.
+   * `--reading-measure` is published by the store (28em / 34em / 42em ≈
+   * 52 / 64 / 78 characters) and can be changed in Settings.
+   */
+  max-width: var(--reading-measure, 34em);
   margin-inline: auto;
 }
 

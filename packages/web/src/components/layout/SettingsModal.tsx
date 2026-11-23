@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  BookOpen,
   Languages,
   Monitor,
   Moon,
@@ -13,7 +14,7 @@ import {
 } from 'lucide-react';
 import { LOCALES, useT, type MessageKey } from '../../i18n';
 import { useAppStore } from '../../stores/appStore';
-import type { ThemeMode } from '../../theme';
+import type { ReadingWidth, ThemeMode } from '../../theme';
 
 const THEME_OPTIONS: Array<{ value: ThemeMode; label: MessageKey; icon: LucideIcon }> = [
   { value: 'light', label: 'settings.themeLight', icon: Sun },
@@ -27,6 +28,8 @@ export function SettingsModal() {
   const setLocale = useAppStore((s) => s.setLocale);
   const theme = useAppStore((s) => s.theme);
   const setTheme = useAppStore((s) => s.setTheme);
+  const readingWidth = useAppStore((s) => s.readingWidth);
+  const setReadingWidth = useAppStore((s) => s.setReadingWidth);
   const settingsOpen = useAppStore((s) => s.settingsOpen);
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
   const health = useAppStore((s) => s.health);
@@ -144,6 +147,40 @@ export function SettingsModal() {
                   >
                     <themeOption.icon className="h-3.5 w-3.5 shrink-0" />
                     <span>{t(themeOption.label)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-line bg-canvas/40 p-3.5">
+            <div className="mb-2 flex items-center gap-1.5 text-ink">
+              <BookOpen className="h-3.5 w-3.5 text-accent" />
+              {t('settings.readingWidth')}
+            </div>
+            <div className="mb-2 text-[11px] leading-relaxed text-ink-3">
+              {t('settings.readingWidthHint')}
+            </div>
+            <div className="grid grid-cols-3 gap-1 rounded-lg bg-veil p-1">
+              {(
+                [
+                  { id: 'narrow', label: t('settings.readingWidthNarrow') },
+                  { id: 'default', label: t('settings.readingWidthDefault') },
+                  { id: 'wide', label: t('settings.readingWidthWide') },
+                ] as const
+              ).map((option) => {
+                const selected = readingWidth === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => setReadingWidth(option.id)}
+                    aria-pressed={selected}
+                    className={`flex min-h-[34px] items-center justify-center rounded-md px-2 text-[11px] transition-colors ${
+                      selected ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'
+                    }`}
+                  >
+                    {option.label}
                   </button>
                 );
               })}

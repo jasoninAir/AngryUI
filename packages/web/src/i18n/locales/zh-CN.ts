@@ -146,6 +146,11 @@ export const zhCN = {
 
   'settings.title': '设置',
   'settings.language': '语言',
+  'settings.readingWidth': '阅读宽度',
+  'settings.readingWidthHint': '行宽遵循苹果建议的每行 45\u201375 个字符。屏幕变宽时保持同样的行宽，每行字数不变，眼睛回行才不费力。',
+  'settings.readingWidthNarrow': '窄',
+  'settings.readingWidthDefault': '标准',
+  'settings.readingWidthWide': '宽',
   'settings.languageHint': '界面语言，切换后立即生效并会记住。',
   'settings.appearance': '外观',
   'settings.theme': '主题',

@@ -146,6 +146,11 @@ export const fr = {
 
   'settings.title': 'Réglages',
   'settings.language': 'Langue',
+  'settings.readingWidth': 'Largeur de lecture',
+  'settings.readingWidthHint': 'La longueur de ligne suit la recommandation Apple de 45\u201375 caract\u00e8res. Sur grand \u00e9cran la mesure reste identique pour ne pas perdre le fil.',
+  'settings.readingWidthNarrow': '\u00c9troit',
+  'settings.readingWidthDefault': 'Standard',
+  'settings.readingWidthWide': 'Large',
   'settings.languageHint': 'Langue de l’interface. Le changement s’applique immédiatement et est mémorisé.',
   'settings.appearance': 'Apparence',
   'settings.theme': 'Thème',

@@ -525,7 +525,7 @@ export function Composer() {
       }}
     >
       {/* Keep the composer on the same measure as the reading column. */}
-      <div className="relative mx-auto w-full max-w-[760px]">
+      <div className="relative mx-auto w-full max-w-[var(--reading-measure,34em)]">
       {/* / or @ Autocomplete Popover */}
       {showPopover && (
         <div className="glass glass-edge absolute right-2.5 bottom-full left-2.5 z-30 mb-1.5 max-h-60 overflow-y-auto rounded-2xl border border-line-strong/80 shadow-2xl sm:right-3 sm:left-3">

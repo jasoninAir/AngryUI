@@ -21,9 +21,13 @@ import { api } from '../services/api';
 import { wsClient, type WsConnectionStatus } from '../services/wsClient';
 import {
   applyTheme,
+  applyReadingWidth,
+  readStoredReadingWidth,
   readStoredTheme,
   watchSystemTheme,
+  writeStoredReadingWidth,
   writeStoredTheme,
+  type ReadingWidth,
   type ThemeMode,
 } from '../theme';
 
@@ -36,6 +40,7 @@ const initialLocale = getCurrentLocale();
 setCurrentLocale(initialLocale);
 
 const initialTheme = readStoredTheme();
+const initialReadingWidth = readStoredReadingWidth();
 applyTheme(initialTheme);
 
 function writeStoredLocale(locale: Locale): void {
@@ -128,6 +133,7 @@ interface AppState {
   globalError: string | null;
   locale: Locale;
   theme: ThemeMode;
+  readingWidth: ReadingWidth;
 
   init: () => Promise<void>;
   setSidebarOpen: (open: boolean) => void;
@@ -138,6 +144,7 @@ interface AppState {
   setSettingsOpen: (open: boolean) => void;
   setLocale: (locale: Locale) => void;
   setTheme: (theme: ThemeMode) => void;
+  setReadingWidth: (width: ReadingWidth) => void;
   clearError: () => void;
 
   refreshHealth: () => Promise<void>;
@@ -212,10 +219,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   globalError: null,
   locale: initialLocale,
   theme: initialTheme,
+  readingWidth: initialReadingWidth,
 
   async init() {
     if (get().initialized) return;
     set({ initialized: true });
+    applyReadingWidth(get().readingWidth);
 
     wsClient.start({
       onStatusChange: (wsStatus) => set({ wsStatus }),
@@ -272,6 +281,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     writeStoredTheme(theme);
     applyTheme(theme);
     set({ theme });
+  },
+  setReadingWidth: (readingWidth) => {
+    writeStoredReadingWidth(readingWidth);
+    applyReadingWidth(readingWidth);
+    set({ readingWidth });
   },
   clearError: () => set({ globalError: null }),
 

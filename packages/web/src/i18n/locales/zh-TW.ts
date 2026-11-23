@@ -145,6 +145,11 @@ export const zhTW = {
 
   'settings.title': '設定',
   'settings.language': '語言',
+  'settings.readingWidth': '閱讀寬度',
+  'settings.readingWidthHint': '行寬遵循蘋果建議的每行 45\u201375 個字元。螢幕變寬時保持同樣的行寬，每行字數不變，眼睛回行才不費力。',
+  'settings.readingWidthNarrow': '窄',
+  'settings.readingWidthDefault': '標準',
+  'settings.readingWidthWide': '寬',
   'settings.languageHint': '介面語言，切換後立即生效並會記住。',
   'settings.appearance': '外觀',
   'settings.theme': '主題',

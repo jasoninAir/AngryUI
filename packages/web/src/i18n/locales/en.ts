@@ -144,6 +144,11 @@ export const en = {
 
   'settings.title': 'Settings',
   'settings.language': 'Language',
+  'settings.readingWidth': 'Reading width',
+  'settings.readingWidthHint': 'Line length follows Apple\u2019s 45\u201375 characters per line. Wider screens keep the same measure so lines stay easy to track.',
+  'settings.readingWidthNarrow': 'Narrow',
+  'settings.readingWidthDefault': 'Default',
+  'settings.readingWidthWide': 'Wide',
   'settings.languageHint': 'Interface language. Changes apply immediately and are remembered.',
   'settings.appearance': 'Appearance',
   'settings.theme': 'Theme',

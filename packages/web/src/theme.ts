@@ -62,3 +62,50 @@ export function watchSystemTheme(onChange: () => void): () => void {
   media.addEventListener('change', handler);
   return () => media.removeEventListener('change', handler);
 }
+
+/**
+ * Reading measure. Apple's HIG recommends 45–75 characters per line; at the
+ * 16px body size that is roughly 22.5–37.5em, so the presets below land
+ * around 52 / 64 / 78 characters.
+ */
+export type ReadingWidth = 'narrow' | 'default' | 'wide';
+
+export const READING_WIDTH_MEASURE: Record<ReadingWidth, string> = {
+  narrow: '28em',
+  default: '34em',
+  wide: '42em',
+};
+
+const READING_WIDTH_STORAGE_KEY = 'agy_acp_reading_width';
+
+export function isReadingWidth(value: unknown): value is ReadingWidth {
+  return value === 'narrow' || value === 'default' || value === 'wide';
+}
+
+export function readStoredReadingWidth(): ReadingWidth {
+  if (typeof window === 'undefined') return 'default';
+  try {
+    const raw = window.localStorage.getItem(READING_WIDTH_STORAGE_KEY);
+    return isReadingWidth(raw) ? raw : 'default';
+  } catch {
+    return 'default';
+  }
+}
+
+export function writeStoredReadingWidth(width: ReadingWidth): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(READING_WIDTH_STORAGE_KEY, width);
+  } catch {
+    // Ignore storage error
+  }
+}
+
+/** Publishes the measure as a CSS variable so the layout follows it. */
+export function applyReadingWidth(width: ReadingWidth): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.style.setProperty(
+    '--reading-measure',
+    READING_WIDTH_MEASURE[width],
+  );
+}

@@ -1073,23 +1073,8 @@ export function SidebarDrawer() {
           one-tap shortcuts reachable without giving up the reading width */}
       {isWide && !sidebarPinned && (
         <aside className="glass-frame glass-edge relative hidden h-full w-20 shrink-0 flex-col items-center border-r border-[0.5px] border-line lg:flex">
-          {/* The mark owns the top of the rail on its own; the menu sits
-              below it so the two never compete for the same row. */}
-          <button
-            type="button"
-            onClick={() => setSidebarPinned(true)}
-            className="mt-3 flex h-10 w-10 items-center justify-center rounded-xl transition-opacity hover:opacity-80"
-            aria-label={t('sidebar.pin')}
-            title={t('sidebar.pin')}
-          >
-            <img
-              src="/icon.png"
-              alt={t('sidebar.title')}
-              title={t('sidebar.title')}
-              className="h-8 w-8"
-            />
-          </button>
-
+          {/* Collapsed rail: shortcuts only. The mark stays out of it — it
+              belongs to the open drawer, where it is the product identity. */}
           <div className="mt-3 flex flex-col items-center gap-1">
             <button
               type="button"

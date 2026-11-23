@@ -146,6 +146,11 @@ export const es = {
 
   'settings.title': 'Ajustes',
   'settings.language': 'Idioma',
+  'settings.readingWidth': 'Ancho de lectura',
+  'settings.readingWidthHint': 'La longitud de l\u00ednea sigue la recomendaci\u00f3n de Apple de 45\u201375 caracteres. En pantallas anchas se mantiene la misma medida para no perder el hilo al releer.',
+  'settings.readingWidthNarrow': 'Estrecho',
+  'settings.readingWidthDefault': 'Normal',
+  'settings.readingWidthWide': 'Ancho',
   'settings.languageHint': 'Idioma de la interfaz. El cambio se aplica al instante y se recuerda.',
   'settings.appearance': 'Apariencia',
   'settings.theme': 'Tema',
