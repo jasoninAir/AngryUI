@@ -682,8 +682,13 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
       const ext = path.extname(resolvedPath).toLowerCase();
       const mime = STATIC_MIME_MAP[ext] ?? 'application/octet-stream';
       const baseName = path.basename(resolvedPath);
+      // Unhashed files must be revalidated: a year-long immutable cache on
+      // `boot.js` pins every phone to the first version it ever downloaded.
       const cacheControl =
-        baseName === 'index.html' || baseName === 'sw.js' || baseName === 'manifest.webmanifest'
+        baseName === 'index.html' ||
+        baseName === 'sw.js' ||
+        baseName === 'manifest.webmanifest' ||
+        baseName === 'boot.js'
           ? 'no-cache'
           : 'public, max-age=31536000, immutable';
       return new Response(data, {
