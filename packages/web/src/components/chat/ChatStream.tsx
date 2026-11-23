@@ -104,7 +104,7 @@ function ToolCallCard({ block }: { block: Extract<MessageBlock, { type: 'tool_ca
           {block.title || t('chat.toolCallDefault')}
         </span>
         {summaryHint && (
-          <span className="hidden truncate font-mono text-[10px] text-ink-3 sm:inline">
+          <span className="hidden truncate font-mono text-[0.625rem] text-ink-3 sm:inline">
             {summaryHint}
           </span>
         )}
@@ -116,7 +116,7 @@ function ToolCallCard({ block }: { block: Extract<MessageBlock, { type: 'tool_ca
       </button>
 
       {expanded && (
-        <div className="mt-1.5 space-y-2 text-[11px]">
+        <div className="mt-1.5 space-y-2 text-[0.6875rem]">
           {summaryHint && (
             <div className="truncate font-mono text-ink-2">{t('chat.toolTarget', { path: summaryHint })}</div>
           )}
@@ -174,7 +174,7 @@ function UnknownEventBlock({
         {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
       </button>
       {open && (
-        <pre className="max-h-40 overflow-auto border-t border-warning/20 p-2 font-mono text-[11px] text-warning/80">
+        <pre className="max-h-40 overflow-auto border-t border-warning/20 p-2 font-mono text-[0.6875rem] text-warning/80">
           {JSON.stringify(block.payload, null, 2)}
         </pre>
       )}
@@ -255,7 +255,7 @@ function UserMessageActions({ text }: { text: string }) {
       <button
         type="button"
         onClick={() => void copyToClipboard(text).then(setCopied)}
-        className="inline-flex min-h-[26px] items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-ink-3 transition-colors hover:bg-veil hover:text-ink"
+        className="inline-flex min-h-[26px] items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.6875rem] text-ink-3 transition-colors hover:bg-veil hover:text-ink"
         aria-label={t('chat.copySent')}
         title={t('chat.copySent')}
       >
@@ -301,7 +301,7 @@ function ReplyActions({ text, modelId }: { text: string; modelId?: string }) {
         <button
           type="button"
           onClick={() => copyAs('markdown')}
-          className="inline-flex min-h-[28px] items-center gap-1 rounded-l-md px-1.5 py-0.5 text-[11px] text-ink-3 transition-colors hover:bg-veil hover:text-ink"
+          className="inline-flex min-h-[28px] items-center gap-1 rounded-l-md px-1.5 py-0.5 text-[0.6875rem] text-ink-3 transition-colors hover:bg-veil hover:text-ink"
           aria-label={t('chat.copyReply')}
           title={t('chat.copyReply')}
         >
@@ -327,7 +327,7 @@ function ReplyActions({ text, modelId }: { text: string; modelId?: string }) {
               type="button"
               role="menuitem"
               onClick={() => copyAs('markdown')}
-              className="flex min-h-[34px] w-full items-center px-3 text-left text-[11px] text-ink-2 hover:bg-veil hover:text-ink"
+              className="flex min-h-[34px] w-full items-center px-3 text-left text-[0.6875rem] text-ink-2 hover:bg-veil hover:text-ink"
             >
               {t('chat.copyMarkdown')}
             </button>
@@ -335,7 +335,7 @@ function ReplyActions({ text, modelId }: { text: string; modelId?: string }) {
               type="button"
               role="menuitem"
               onClick={() => copyAs('text')}
-              className="flex min-h-[34px] w-full items-center px-3 text-left text-[11px] text-ink-2 hover:bg-veil hover:text-ink"
+              className="flex min-h-[34px] w-full items-center px-3 text-left text-[0.6875rem] text-ink-2 hover:bg-veil hover:text-ink"
             >
               {t('chat.copyPlainText')}
             </button>
@@ -343,7 +343,7 @@ function ReplyActions({ text, modelId }: { text: string; modelId?: string }) {
         )}
       </div>
       {modelId && (
-        <span className="inline-flex min-h-[22px] items-center rounded border border-line bg-surface/60 px-1.5 font-mono text-[10px] text-ink-3">
+        <span className="inline-flex min-h-[22px] items-center rounded border border-line bg-surface/60 px-1.5 font-mono text-[0.625rem] text-ink-3">
           {modelId}
         </span>
       )}
@@ -392,7 +392,7 @@ function AssistantMessageView({
               <div className="mt-1.5">
                 <ReplyActions text={replyText} modelId={modelId} />
                 {!msg.modelId && modelId && (
-                  <div className="mt-1 text-[10px] text-ink-3">{t('chat.modelFallbackHint')}</div>
+                  <div className="mt-1 text-[0.625rem] text-ink-3">{t('chat.modelFallbackHint')}</div>
                 )}
               </div>
             )}
@@ -400,7 +400,7 @@ function AssistantMessageView({
         );
       })}
       {!isActiveTurn && msg.stopReason === 'cancelled' && (
-        <div className="text-[10px] text-ink-3">{t('chat.interrupted')}</div>
+        <div className="text-[0.625rem] text-ink-3">{t('chat.interrupted')}</div>
       )}
       {isActiveTurn && blocks.length === 0 && (
         <div className="flex items-center gap-2 py-2 text-xs text-ink-2">
@@ -463,12 +463,12 @@ function StickyPermissionCard({ permission }: { permission: PendingPermission })
             </div>
             <div className="mt-1 flex items-center gap-2">
               {pendingCount > 1 && (
-                <span className="rounded-full bg-danger/20 px-1.5 py-0.5 text-[10px] font-medium text-danger">
+                <span className="rounded-full bg-danger/20 px-1.5 py-0.5 text-[0.625rem] font-medium text-danger">
                   {t('chat.permissionPending', { i: 1, total: pendingCount })}
                 </span>
               )}
               {detailText && (
-                <span className="truncate text-[10px] text-ink-3">
+                <span className="truncate text-[0.625rem] text-ink-3">
                   {t('chat.permissionDetailHint')}
                 </span>
               )}
@@ -478,7 +478,7 @@ function StickyPermissionCard({ permission }: { permission: PendingPermission })
 
         {detailExcerpt && (
           <div className="min-h-0 flex-1 overflow-y-auto px-3.5 pt-2">
-            <pre className="max-h-32 overflow-auto rounded-lg bg-code-bg p-2 font-mono text-[11px] break-all text-code-ink">
+            <pre className="max-h-32 overflow-auto rounded-lg bg-code-bg p-2 font-mono text-[0.6875rem] break-all text-code-ink">
               {detailExcerpt}
             </pre>
           </div>
@@ -619,7 +619,7 @@ export function ChatStream() {
               <FileCode2 className="h-6 w-6" />
             </div>
             <div className="space-y-1.5">
-              <h2 className="text-[15px] font-medium tracking-tight text-ink">{t('app.emptyTitle')}</h2>
+              <h2 className="text-[0.9375rem] font-medium tracking-tight text-ink">{t('app.emptyTitle')}</h2>
               <p className="text-xs leading-relaxed text-ink-3">{t('app.emptyDescription')}</p>
             </div>
             <button
@@ -674,7 +674,7 @@ export function ChatStream() {
                       {msg.files.map((f) => (
                         <span
                           key={f.path}
-                          className="inline-flex items-center gap-1 rounded-md border border-card-line bg-canvas/40 px-2 py-0.5 font-mono text-[11px] text-ink-2"
+                          className="inline-flex items-center gap-1 rounded-md border border-card-line bg-canvas/40 px-2 py-0.5 font-mono text-[0.6875rem] text-ink-2"
                         >
                           @{f.name}
                         </span>

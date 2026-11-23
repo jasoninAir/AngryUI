@@ -231,7 +231,7 @@ function DirBrowserModal({
         </div>
 
         <div className="space-y-2 border-b border-line p-3">
-          <label className="block text-[11px] font-medium text-ink-2">{t('dirBrowser.pathLabel')}</label>
+          <label className="block text-[0.6875rem] font-medium text-ink-2">{t('dirBrowser.pathLabel')}</label>
           <div className="flex gap-2">
             <input
               type="text"
@@ -745,17 +745,17 @@ export function SidebarDrawer() {
                           {group.name}
                         </span>
                         {permCount > 0 && (
-                          <span className="shrink-0 rounded bg-danger/15 px-1.5 py-0.2 text-[9px] font-medium text-danger">
+                          <span className="shrink-0 rounded bg-danger/15 px-1.5 py-0.2 text-[0.5625rem] font-medium text-danger">
                             {t('sidebar.pendingBadge', { count: permCount })}
                           </span>
                         )}
                         {runningCount > 0 && (
-                          <span className="shrink-0 rounded bg-accent-soft px-1.5 py-0.2 text-[9px] font-medium text-accent">
+                          <span className="shrink-0 rounded bg-accent-soft px-1.5 py-0.2 text-[0.5625rem] font-medium text-accent">
                             {t('sidebar.runningBadge', { count: runningCount })}
                           </span>
                         )}
                         {unreadCount > 0 && (
-                          <span className="shrink-0 rounded bg-success/15 px-1.5 py-0.2 text-[9px] font-medium text-success">
+                          <span className="shrink-0 rounded bg-success/15 px-1.5 py-0.2 text-[0.5625rem] font-medium text-success">
                             {t('sidebar.unreadBadge', { count: unreadCount })}
                           </span>
                         )}
@@ -1006,7 +1006,7 @@ export function SidebarDrawer() {
                                     setBindingSessionId(null);
                                     void bindSessionWorkspace(s.sessionId, ws.id);
                                   }}
-                                  className="rounded-md border border-line-strong bg-fill px-2 py-1 text-[11px] text-ink hover:border-accent"
+                                  className="rounded-md border border-line-strong bg-fill px-2 py-1 text-[0.6875rem] text-ink hover:border-accent"
                                 >
                                   {ws.name}
                                 </button>

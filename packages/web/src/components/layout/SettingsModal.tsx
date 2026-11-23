@@ -151,7 +151,7 @@ export function SettingsModal() {
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
           <div className="flex items-center gap-2">
             <Server className="h-4 w-4 text-accent" />
-            <h3 className="text-[13px] font-medium tracking-tight text-ink">{t('settings.healthTitle')}</h3>
+            <h3 className="text-[0.8125rem] font-medium tracking-tight text-ink">{t('settings.healthTitle')}</h3>
           </div>
           <button
             type="button"
@@ -169,7 +169,7 @@ export function SettingsModal() {
               <Palette className="h-3.5 w-3.5 text-accent" />
               {t('settings.appearance')}
             </div>
-            <div className="mb-2 text-[11px] leading-relaxed text-ink-3">
+            <div className="mb-2 text-[0.6875rem] leading-relaxed text-ink-3">
               {t('settings.themeHint')}
             </div>
             <div className="grid grid-cols-3 gap-1 rounded-lg bg-veil p-1">
@@ -181,7 +181,7 @@ export function SettingsModal() {
                     type="button"
                     onClick={() => setTheme(themeOption.value)}
                     aria-pressed={selected}
-                    className={`flex min-h-[34px] items-center justify-center gap-1 rounded-md px-2 text-[11px] transition-colors ${
+                    className={`flex min-h-[34px] items-center justify-center gap-1 rounded-md px-2 text-[0.6875rem] transition-colors ${
                       selected
                         ? 'bg-surface text-ink shadow-sm'
                         : 'text-ink-2 hover:bg-veil hover:text-ink'
@@ -200,7 +200,7 @@ export function SettingsModal() {
               <BookOpen className="h-3.5 w-3.5 text-accent" />
               {t('settings.readingWidth')}
             </div>
-            <div className="mb-2 text-[11px] leading-relaxed text-ink-3">
+            <div className="mb-2 text-[0.6875rem] leading-relaxed text-ink-3">
               {t('settings.readingWidthHint')}
             </div>
             <div className="grid grid-cols-3 gap-1 rounded-lg bg-veil p-1">
@@ -218,7 +218,7 @@ export function SettingsModal() {
                     type="button"
                     onClick={() => setReadingWidth(option.id)}
                     aria-pressed={selected}
-                    className={`flex min-h-[34px] items-center justify-center rounded-md px-2 text-[11px] transition-colors ${
+                    className={`flex min-h-[34px] items-center justify-center rounded-md px-2 text-[0.6875rem] transition-colors ${
                       selected ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'
                     }`}
                   >
@@ -238,7 +238,7 @@ export function SettingsModal() {
               <button
                 type="button"
                 onClick={() => void loadSkills()}
-                className="inline-flex min-h-[26px] items-center gap-1 rounded-md px-1.5 text-[11px] text-ink-3 transition-colors hover:bg-veil hover:text-ink"
+                className="inline-flex min-h-[26px] items-center gap-1 rounded-md px-1.5 text-[0.6875rem] text-ink-3 transition-colors hover:bg-veil hover:text-ink"
                 aria-label={t('common.refresh')}
                 title={t('common.refresh')}
               >
@@ -246,17 +246,17 @@ export function SettingsModal() {
                 {t('common.refresh')}
               </button>
             </div>
-            <div className="mb-2 text-[11px] leading-relaxed text-ink-3">
+            <div className="mb-2 text-[0.6875rem] leading-relaxed text-ink-3">
               {t('settings.skillsHint')}
             </div>
-            {skillError && <div className="mb-2 text-[11px] text-danger">{skillError}</div>}
+            {skillError && <div className="mb-2 text-[0.6875rem] text-danger">{skillError}</div>}
             {skills === null ? (
-              <div className="flex items-center gap-2 py-2 text-[11px] text-ink-3">
+              <div className="flex items-center gap-2 py-2 text-[0.6875rem] text-ink-3">
                 <RefreshCw className="h-3 w-3 animate-spin" />
                 {t('settings.skillsLoading')}
               </div>
             ) : skills.length === 0 ? (
-              <div className="py-2 text-[11px] text-ink-3">{t('settings.skillsEmpty')}</div>
+              <div className="py-2 text-[0.6875rem] text-ink-3">{t('settings.skillsEmpty')}</div>
             ) : (
               <div className="space-y-1">
                 {skills.map((skill) => {
@@ -268,21 +268,21 @@ export function SettingsModal() {
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <span className="truncate text-[12px] font-medium text-ink">
+                          <span className="truncate text-[0.75rem] font-medium text-ink">
                             {skill.name}
                           </span>
-                          <span className="shrink-0 rounded-full bg-fill px-1.5 py-px text-[9px] font-medium text-ink-3">
+                          <span className="shrink-0 rounded-full bg-fill px-1.5 py-px text-[0.5625rem] font-medium text-ink-3">
                             {skill.scope === 'workspace'
                               ? t('settings.skillsScopeWorkspace')
                               : t('settings.skillsScopeGlobal')}
                           </span>
                         </div>
                         {skill.description && (
-                          <div className="mt-0.5 line-clamp-2 text-[10px] leading-relaxed text-ink-3">
+                          <div className="mt-0.5 line-clamp-2 text-[0.625rem] leading-relaxed text-ink-3">
                             {skill.description}
                           </div>
                         )}
-                        <div className="mt-0.5 truncate font-mono text-[9px] text-ink-3/70">
+                        <div className="mt-0.5 truncate font-mono text-[0.5625rem] text-ink-3/70">
                           {skill.source}
                         </div>
                       </div>
@@ -319,7 +319,7 @@ export function SettingsModal() {
               value={locale}
               onChange={(e) => setLocale(e.target.value as typeof locale)}
               aria-label={t('settings.language')}
-              className="w-full rounded-md border border-line bg-surface px-2 py-1.5 text-[12px] text-ink outline-none"
+              className="w-full rounded-md border border-line bg-surface px-2 py-1.5 text-[0.75rem] text-ink outline-none"
             >
               {LOCALES.map((item) => (
                 <option key={item.code} value={item.code}>
@@ -327,7 +327,7 @@ export function SettingsModal() {
                 </option>
               ))}
             </select>
-            <div className="mt-1.5 text-[11px] leading-relaxed text-ink-3">
+            <div className="mt-1.5 text-[0.6875rem] leading-relaxed text-ink-3">
               {t('settings.languageHint')}
             </div>
           </div>
@@ -368,7 +368,7 @@ export function SettingsModal() {
                   <ShieldOff className="h-3.5 w-3.5 text-warning" />
                   {t('settings.skipAll')}
                 </div>
-                <div className="mt-1 text-[11px] leading-relaxed text-ink-3">
+                <div className="mt-1 text-[0.6875rem] leading-relaxed text-ink-3">
                   {t('settings.skipAllHint')}
                 </div>
               </div>
@@ -390,21 +390,21 @@ export function SettingsModal() {
                 />
               </button>
             </div>
-            <div className="mt-2 text-[11px] text-ink-3">
+            <div className="mt-2 text-[0.6875rem] text-ink-3">
               {skipPermissions ? t('settings.skipOn') : t('settings.skipOff')}
             </div>
-            {error && <div className="mt-1 text-[11px] text-danger">{error}</div>}
+            {error && <div className="mt-1 text-[0.6875rem] text-danger">{error}</div>}
           </div>
 
           <div className="rounded-xl border border-line bg-canvas/40 p-3.5">
             <div className="mb-2 text-ink">{t('settings.defaultsTitle')}</div>
-            <div className="mb-2 text-[11px] leading-relaxed text-ink-3">
+            <div className="mb-2 text-[0.6875rem] leading-relaxed text-ink-3">
               {t('settings.defaultsHint')}
             </div>
             <div className="space-y-2">
               {catalogOptions.map((option) => (
                 <div key={option.id} className="flex items-center justify-between gap-3">
-                  <span className="shrink-0 text-[11px] text-ink-3">
+                  <span className="shrink-0 text-[0.6875rem] text-ink-3">
                     {defaultOptionLabel(option.id, option.name)}
                   </span>
                   <select
@@ -412,7 +412,7 @@ export function SettingsModal() {
                     onChange={(e) =>
                       setDraftDefaults((prev) => ({ ...prev, [option.id]: e.target.value }))
                     }
-                    className="min-w-0 flex-1 rounded-md border border-line bg-surface px-2 py-1.5 text-[11px] text-ink outline-none"
+                    className="min-w-0 flex-1 rounded-md border border-line bg-surface px-2 py-1.5 text-[0.6875rem] text-ink outline-none"
                   >
                     <option value="">{t('settings.followCli')}</option>
                     {option.options.map((opt) => (
@@ -424,18 +424,18 @@ export function SettingsModal() {
                 </div>
               ))}
               {catalogOptions.length === 0 && (
-                <div className="text-[11px] text-ink-3">
+                <div className="text-[0.6875rem] text-ink-3">
                   {t('settings.noCatalog')}
                 </div>
               )}
             </div>
             <div className="mt-3 flex items-center justify-end gap-2">
-              {savedHint && <span className="text-[11px] text-success">{savedHint}</span>}
+              {savedHint && <span className="text-[0.6875rem] text-success">{savedHint}</span>}
               <button
                 type="button"
                 disabled={savingDefaults}
                 onClick={() => void saveDefaults()}
-                className="rounded-md border border-line px-2.5 py-1 text-[11px] text-ink-2 transition-colors hover:bg-veil hover:text-ink disabled:opacity-50"
+                className="rounded-md border border-line px-2.5 py-1 text-[0.6875rem] text-ink-2 transition-colors hover:bg-veil hover:text-ink disabled:opacity-50"
               >
                 {t('settings.saveDefaults')}
               </button>
@@ -445,7 +445,7 @@ export function SettingsModal() {
           {health?.agyBinPath && (
             <div className="rounded-xl border border-line bg-canvas/40 p-3.5">
               <div className="mb-1 text-ink-3">{t('settings.agyPath')}</div>
-              <div className="break-all font-mono text-[11px] text-ink-2">
+              <div className="break-all font-mono text-[0.6875rem] text-ink-2">
                 {health.agyBinPath}
               </div>
             </div>
@@ -454,7 +454,7 @@ export function SettingsModal() {
           {health?.agentCapabilities && (
             <div className="rounded-xl border border-line bg-canvas/40 p-3.5">
               <div className="mb-1 text-ink-3">{t('settings.capabilities')}</div>
-              <pre className="max-h-48 overflow-auto font-mono text-[11px] text-ink-2">
+              <pre className="max-h-48 overflow-auto font-mono text-[0.6875rem] text-ink-2">
                 {JSON.stringify(health.agentCapabilities, null, 2)}
               </pre>
             </div>

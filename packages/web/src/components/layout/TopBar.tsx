@@ -67,7 +67,7 @@ export function TopBar() {
         >
           <Menu className="h-5 w-5" />
           {totalPendingPermissions > 0 && (
-            <span className="absolute top-1.5 right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white shadow-sm">
+            <span className="absolute top-1.5 right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-danger px-1 text-[0.625rem] font-bold text-white shadow-sm">
               {totalPendingPermissions}
             </span>
           )}
@@ -107,7 +107,7 @@ export function TopBar() {
             >
               <FileDiff className="h-5 w-5" />
               {changedFileCount > 0 && (
-                <span className="absolute top-1.5 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-on-accent">
+                <span className="absolute top-1.5 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-[0.625rem] font-bold text-on-accent">
                   {changedFileCount}
                 </span>
               )}

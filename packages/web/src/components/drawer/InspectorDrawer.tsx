@@ -106,7 +106,7 @@ function ArtifactTree({
               <span className="truncate font-mono">{entry.name}</span>
             </div>
             {entry.size !== undefined && (
-              <span className="shrink-0 text-[10px] text-ink-3">
+              <span className="shrink-0 text-[0.625rem] text-ink-3">
                 {entry.size < 1024 ? `${entry.size}B` : `${Math.round(entry.size / 1024)}KB`}
               </span>
             )}
@@ -161,7 +161,7 @@ function ProjectDirTree({
                 <div className="ml-4 border-l border-line pl-2">
                   {entriesByDir[entry.relativePath] &&
                   entriesByDir[entry.relativePath]!.length === 0 ? (
-                    <div className="px-2 py-1 text-[11px] text-ink-3">{t('inspector.emptySubDir')}</div>
+                    <div className="px-2 py-1 text-[0.6875rem] text-ink-3">{t('inspector.emptySubDir')}</div>
                   ) : (
                     <ProjectDirTree
                       entriesByDir={entriesByDir}
@@ -195,7 +195,7 @@ function ProjectDirTree({
               <span className="truncate font-mono">{entry.name}</span>
             </div>
             {entry.size !== undefined && (
-              <span className="shrink-0 text-[10px] text-ink-3">
+              <span className="shrink-0 text-[0.625rem] text-ink-3">
                 {entry.size < 1024 ? `${entry.size}B` : `${Math.round(entry.size / 1024)}KB`}
               </span>
             )}
@@ -543,13 +543,13 @@ export function InspectorDrawer() {
                         >
                           <div className="flex min-w-0 items-center gap-2">
                             <span
-                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded font-mono text-[11px] font-bold ${badge.cls}`}
+                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded font-mono text-[0.6875rem] font-bold ${badge.cls}`}
                             >
                               {badge.label}
                             </span>
                             <span className="truncate font-mono text-ink">{f.path}</span>
                           </div>
-                          <div className="flex shrink-0 items-center gap-1.5 font-mono text-[11px]">
+                          <div className="flex shrink-0 items-center gap-1.5 font-mono text-[0.6875rem]">
                             {f.isBinary ? (
                               <span className="text-ink-3">binary</span>
                             ) : (
@@ -585,7 +585,7 @@ export function InspectorDrawer() {
                     <ArrowLeft className="h-3.5 w-3.5" />
                     {t('inspector.backToTree')}
                   </button>
-                  <span className="text-[11px] text-ink-3">
+                  <span className="text-[0.6875rem] text-ink-3">
                     {selectedProjectFile.size < 1024
                       ? `${selectedProjectFile.size} B`
                       : `${Math.round(selectedProjectFile.size / 1024)} KB`}
@@ -618,7 +618,7 @@ export function InspectorDrawer() {
                           setTreeEntriesByDir({});
                           setSelectedProjectFile(null);
                         }}
-                        className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                        className={`rounded-lg px-2.5 py-1 text-[0.6875rem] font-medium transition-colors ${
                           treeRootIndex === root.index
                             ? 'bg-accent text-on-accent'
                             : 'border border-line bg-surface text-ink-2 hover:bg-veil'
@@ -631,7 +631,7 @@ export function InspectorDrawer() {
                 )}
 
                 {treeRoots[treeRootIndex] && (
-                  <div className="truncate rounded-xl border border-line bg-surface/50 px-3 py-1.5 font-mono text-[11px] text-ink-2">
+                  <div className="truncate rounded-xl border border-line bg-surface/50 px-3 py-1.5 font-mono text-[0.6875rem] text-ink-2">
                     {treeRoots[treeRootIndex]!.path}
                   </div>
                 )}

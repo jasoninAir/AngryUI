@@ -186,7 +186,7 @@ function ConfigPickerPopover({
           <div className="min-w-0 pr-2">
             <h3 className="truncate text-xs font-semibold text-ink">{option.name}</h3>
             {option.description && (
-              <p className="truncate text-[11px] text-ink-2">{option.description}</p>
+              <p className="truncate text-[0.6875rem] text-ink-2">{option.description}</p>
             )}
           </div>
           <button
@@ -203,7 +203,7 @@ function ConfigPickerPopover({
           {grouped.map(([groupName, items]) => (
             <div key={groupName || '__default'} className="space-y-1">
               {groupName && (
-                <div className="px-2 py-0.5 text-[10px] font-semibold tracking-wider text-ink-2 uppercase">
+                <div className="px-2 py-0.5 text-[0.625rem] font-semibold tracking-wider text-ink-2 uppercase">
                   {groupName}
                 </div>
               )}
@@ -226,7 +226,7 @@ function ConfigPickerPopover({
                     <div className="min-w-0 pr-3">
                       <div className="truncate text-xs font-medium">{item.name}</div>
                       {item.description && (
-                        <div className="line-clamp-2 text-[11px] text-ink-2">
+                        <div className="line-clamp-2 text-[0.6875rem] text-ink-2">
                           {item.description}
                         </div>
                       )}
@@ -547,10 +547,10 @@ export function Composer() {
                       /{cmd.name}
                     </span>
                     {cmd.inputHint && (
-                      <span className="text-[11px] text-ink-3">{cmd.inputHint}</span>
+                      <span className="text-[0.6875rem] text-ink-3">{cmd.inputHint}</span>
                     )}
                   </div>
-                  <div className="line-clamp-1 text-[11px] text-ink-2">{cmd.description}</div>
+                  <div className="line-clamp-1 text-[0.6875rem] text-ink-2">{cmd.description}</div>
                 </button>
               ))
             )
@@ -575,12 +575,12 @@ export function Composer() {
                   <div className="truncate font-mono text-xs font-medium text-ink">
                     {f.name}
                   </div>
-                  <div className="truncate font-mono text-[10px] text-ink-2">
+                  <div className="truncate font-mono text-[0.625rem] text-ink-2">
                     {f.relativePath}
                   </div>
                 </div>
                 {f.rootIndex > 0 && (
-                  <span className="shrink-0 rounded bg-fill px-1.5 py-0.5 text-[10px] text-ink-2">
+                  <span className="shrink-0 rounded bg-fill px-1.5 py-0.5 text-[0.625rem] text-ink-2">
                     {t('composer.extraDir')}
                   </span>
                 )}
@@ -642,11 +642,11 @@ export function Composer() {
       {snapshot.queuedPrompts.length > 0 && (
         <div className="mb-2 rounded-xl border border-line bg-veil/50 px-2 py-1.5">
           <div className="flex items-center justify-between px-1 pb-1">
-            <span className="text-[11px] text-ink-3">{t('composer.queueTray')}</span>
+            <span className="text-[0.6875rem] text-ink-3">{t('composer.queueTray')}</span>
             <button
               type="button"
               onClick={() => clearQueuedPrompts(snapshot.sessionId)}
-              className="text-[11px] text-ink-3 transition-colors hover:text-ink"
+              className="text-[0.6875rem] text-ink-3 transition-colors hover:text-ink"
             >
               {t('composer.queueClear')}
             </button>
@@ -698,7 +698,7 @@ export function Composer() {
                 }}
                 aria-label={`${shortLabel}: ${currentLabel}`}
                 title={`${shortLabel}: ${currentLabel}`}
-                className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[12px] transition-colors sm:gap-1.5 ${
+                className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[0.75rem] transition-colors sm:gap-1.5 ${
                   editing?.option.id === opt.id
                     ? 'bg-veil-strong text-ink'
                     : 'text-ink-2 hover:bg-veil hover:text-ink'
@@ -717,7 +717,7 @@ export function Composer() {
 
         <div className="flex shrink-0 items-center gap-2">
           {snapshot.usage && (
-            <div className="flex shrink-0 items-center gap-2 text-[11px] text-ink-3">
+            <div className="flex shrink-0 items-center gap-2 text-[0.6875rem] text-ink-3">
               <div className="hidden h-1 w-10 overflow-hidden rounded-full bg-track sm:block">
                 <div
                   className={`h-full transition-all ${
@@ -815,7 +815,7 @@ export function Composer() {
             }
           }}
           onKeyDown={handleKeyDown}
-          className="max-h-40 min-h-[44px] min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-[16px] leading-relaxed text-ink placeholder:text-ink-3 outline-none disabled:opacity-50"
+          className="max-h-40 min-h-[44px] min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-[1rem] leading-relaxed text-ink placeholder:text-ink-3 outline-none disabled:opacity-50"
         />
 
         {controls.showSend ? (

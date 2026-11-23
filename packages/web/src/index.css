@@ -70,14 +70,14 @@
    *   Large Title 34 · Headline 17 · Subhead 15 · Body 16 · Footnote 13
    *   Caption 1 12 · Caption 2 11 · Caption 3 10
    */
-  --text-large-title: 34px;
-  --text-title: 17px;
-  --text-subhead: 15px;
-  --text-body: 16px;
-  --text-footnote: 13px;
-  --text-caption: 12px;
-  --text-caption-2: 11px;
-  --text-caption-3: 10px;
+  --text-large-title: 2.125rem;
+  --text-title: 1.0625rem;
+  --text-subhead: 0.9375rem;
+  --text-body: 1rem;
+  --text-footnote: 0.8125rem;
+  --text-caption: 0.75rem;
+  --text-caption-2: 0.6875rem;
+  --text-caption-3: 0.625rem;
 }
 
 /*
@@ -156,7 +156,7 @@ body,
 body {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 16px;
+  /* No font-size: inherit the browser default so OS text scaling applies. */
   line-height: 1.6;
   letter-spacing: -0.005em;
   color: var(--color-ink);
@@ -263,7 +263,7 @@ textarea:focus-visible {
 }
 
 .kicker {
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -296,6 +296,17 @@ textarea:focus-visible {
   .hover-fade {
     display: none;
   }
+}
+
+/*
+ * iOS Safari zooms into a form control whose font-size is under 16px. Zoom is
+ * now available to users, so keep controls at the base size to avoid that
+ * involuntary jump while typing.
+ */
+input,
+select,
+textarea {
+  font-size: max(1rem, 16px);
 }
 
 .safe-top {

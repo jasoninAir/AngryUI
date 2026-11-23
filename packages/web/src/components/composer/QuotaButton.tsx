@@ -123,7 +123,7 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
           <div className="flex items-center justify-between gap-2 border-b border-line px-3.5 py-2.5">
             <div className="min-w-0">
               <div className="text-xs font-medium text-ink">{t('quota.panel')}</div>
-              <div className="truncate text-[10px] text-ink-3">
+              <div className="truncate text-[0.625rem] text-ink-3">
                 {quota?.updatedAt
                   ? `${sourceLabel(t, quota)} · ${new Date(quota.updatedAt).toLocaleString(locale, { hour12: false })}`
                   : quotaLoading
@@ -159,7 +159,7 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
 
           <div className="max-h-72 overflow-y-auto px-3.5 py-3">
             {available && quota?.stale ? (
-              <div className="mb-3 rounded-lg border border-warning/25 bg-warning/10 px-2.5 py-2 text-[11px] leading-relaxed text-warning/90">
+              <div className="mb-3 rounded-lg border border-warning/25 bg-warning/10 px-2.5 py-2 text-[0.6875rem] leading-relaxed text-warning/90">
                 {t('quota.staleNotice', {
                   time: quota.updatedAt
                     ? new Date(quota.updatedAt).toLocaleString(locale, { hour12: false })
@@ -168,14 +168,14 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
               </div>
             ) : null}
             {available && quota?.source === 'cli' ? (
-              <div className="mb-3 rounded-lg border border-warning/25 bg-warning/10 px-2.5 py-2 text-[11px] leading-relaxed text-warning/90">
+              <div className="mb-3 rounded-lg border border-warning/25 bg-warning/10 px-2.5 py-2 text-[0.6875rem] leading-relaxed text-warning/90">
                 {t('quota.cliFallback')}
               </div>
             ) : null}
             {!available ? (
               <div className="space-y-1.5">
                 <div className="text-xs text-ink-2">{quota?.message ?? t('quota.unavailable')}</div>
-                <div className="text-[11px] leading-relaxed text-ink-3">{t('quota.loginHint')}</div>
+                <div className="text-[0.6875rem] leading-relaxed text-ink-3">{t('quota.loginHint')}</div>
               </div>
             ) : (
               <div className="space-y-3">
@@ -184,17 +184,17 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
                   return (
                     <div key={group.id} className="space-y-1.5">
                       <div className="flex items-center gap-1.5">
-                        <span className={`text-[11px] font-medium ${active ? 'text-accent' : 'text-ink'}`}>
+                        <span className={`text-[0.6875rem] font-medium ${active ? 'text-accent' : 'text-ink'}`}>
                           {group.name}
                         </span>
                         {active && (
-                          <span className="rounded bg-accent-soft px-1 py-px text-[9px] font-medium text-accent">
+                          <span className="rounded bg-accent-soft px-1 py-px text-[0.5625rem] font-medium text-accent">
                             {t('quota.currentModel')}
                           </span>
                         )}
                       </div>
                       {group.description && (
-                        <div className="line-clamp-2 text-[10px] leading-relaxed text-ink-3">
+                        <div className="line-clamp-2 text-[0.625rem] leading-relaxed text-ink-3">
                           {group.description}
                         </div>
                       )}
@@ -204,10 +204,10 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
                         return (
                           <div key={bucket.id} className="space-y-1">
                             <div className="flex items-baseline justify-between gap-2">
-                              <span className="truncate text-[11px] text-ink-2">
+                              <span className="truncate text-[0.6875rem] text-ink-2">
                                 {windowLabel(t, bucket)}
                               </span>
-                              <span className={`shrink-0 text-[11px] font-medium tabular-nums ${textColor(value)}`}>
+                              <span className={`shrink-0 text-[0.6875rem] font-medium tabular-nums ${textColor(value)}`}>
                                 {value === null ? '--' : `${value}%`}
                               </span>
                             </div>
@@ -218,8 +218,8 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
                               />
                             </div>
                             <div className="flex items-baseline justify-between gap-2">
-                              <span className="truncate text-[10px] text-ink-3">{bucket.label}</span>
-                              <span className="shrink-0 text-[10px] text-ink-3">
+                              <span className="truncate text-[0.625rem] text-ink-3">{bucket.label}</span>
+                              <span className="shrink-0 text-[0.625rem] text-ink-3">
                                 {bucket.disabled ? t('quota.disabled') : countdown}
                               </span>
                             </div>
@@ -238,7 +238,7 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className={`inline-flex min-h-[28px] items-center gap-1.5 rounded-md px-2 py-1 text-[11px] transition-colors ${
+        className={`inline-flex min-h-[28px] items-center gap-1.5 rounded-md px-2 py-1 text-[0.6875rem] transition-colors ${
           open ? 'bg-veil-strong text-ink' : 'text-ink-2 hover:bg-veil hover:text-ink'
         }`}
         aria-label={t('quota.panel')}

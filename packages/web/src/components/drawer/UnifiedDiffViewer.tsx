@@ -47,7 +47,7 @@ export function UnifiedDiffViewer({
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-code-line bg-code-bg font-mono text-[11px] leading-5">
+      <div className="overflow-x-auto rounded-xl border border-code-line bg-code-bg font-mono text-[0.6875rem] leading-5">
         <div className="min-w-max">
           {rows.map((row, idx) => {
             if (row.type === 'meta') {
