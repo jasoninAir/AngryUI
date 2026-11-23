@@ -28,12 +28,33 @@
    *    designed for the on-screen keyboard and reacts sluggishly to the
    *    toolbar animation on some WebKit builds, so we read the visual
    *    viewport directly and publish it as `--vhp`.
+   *
+   *    `--vhp` is also what keeps the composer above the keyboard: the shell
+   *    is exactly one visual viewport tall, so its bottom edge sits on the
+   *    keyboard's top edge.
    */
   function applyHeight() {
     var vh =
       (window.visualViewport && window.visualViewport.height) || window.innerHeight;
     root.style.setProperty('--vhp', String(vh) + 'px');
+    resetDocumentScroll();
   }
+
+  /* 3. Keep the document itself unscrolled.
+   *
+   *    The app scrolls its own panes, never the document. But Safari scrolls
+   *    the document to reveal the caret when the keyboard opens, and that
+   *    scroll shifts the whole shell: the composer ends up in the middle of
+   *    the screen (or clipped away). Any document scroll is therefore a
+   *    leftover of that reveal, and putting it back to 0 restores the
+   *    layout the app draws.
+   */
+  function resetDocumentScroll() {
+    if (window.scrollY || window.scrollX) {
+      window.scrollTo(0, 0);
+    }
+  }
+
   applyHeight();
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', applyHeight);
@@ -43,4 +64,9 @@
     setTimeout(applyHeight, 100);
   });
   window.addEventListener('resize', applyHeight);
+  // Safari reveals the caret after the keyboard animation, so reset again
+  // once the field has been focused for a moment.
+  document.addEventListener('focusin', function () {
+    setTimeout(resetDocumentScroll, 350);
+  });
 })();
