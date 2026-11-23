@@ -13,7 +13,6 @@ export function TopBar() {
   const overviewBySession = useAppStore((s) => s.overviewBySession);
   const diffSummary = useAppStore((s) => s.diffSummary);
   const globalError = useAppStore((s) => s.globalError);
-  const sidebarPinned = useAppStore((s) => s.sidebarPinned);
   const setSidebarOpen = useAppStore((s) => s.setSidebarOpen);
   const setInspectorOpen = useAppStore((s) => s.setInspectorOpen);
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
@@ -58,13 +57,12 @@ export function TopBar() {
   return (
     <header className="safe-top glass glass-edge absolute inset-x-0 top-0 z-30 border-b border-[0.5px] border-line">
       <div className="flex h-14 items-center justify-between gap-3 px-3 sm:px-5">
-        {/* Left: Sidebar trigger */}
+        {/* Left: Sidebar trigger — on wide screens the drawer (or its icon
+            rail) carries its own button, so the top bar stays out of the way. */}
         <button
           type="button"
           onClick={() => setSidebarOpen(true)}
-          className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-veil hover:text-ink ${
-            sidebarPinned ? 'lg:hidden' : ''
-          }`}
+          className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-veil hover:text-ink lg:hidden"
           aria-label={t('topbar.menu')}
         >
           <Menu className="h-5 w-5" />

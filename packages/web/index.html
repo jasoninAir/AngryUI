@@ -2,22 +2,7 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <script>
-      // Apply the saved theme before first paint to avoid a flash of the wrong colours.
-      (function () {
-        try {
-          var mode = localStorage.getItem('agy_acp_theme') || 'system';
-          var light =
-            mode === 'light' ||
-            (mode !== 'dark' &&
-              window.matchMedia('(prefers-color-scheme: light)').matches);
-          document.documentElement.classList.toggle('light', light);
-          document.documentElement.style.colorScheme = light ? 'light' : 'dark';
-        } catch (e) {
-          /* ignore */
-        }
-      })();
-    </script>
+    <script src="/boot.js"></script>
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
@@ -32,38 +17,6 @@
     <title>AngryUI · Antigravity Remote</title>
   </head>
   <body class="antialiased">
-<script>
-/*
- * Dynamic viewport height via Visual Viewport API.
- *
- * On iPad and iPhone Safari the address bar can collapse when you scroll down,
- * expanding the visible area by ~60–80px. The CSS dvh unit accounts for this,
- * but on some WebKit versions dvh reacts sluggishly or overshoots during the
- * animation (it was primarily designed to account for the on-screen keyboard).
- * By reading visualViewport.height synchronously on every resize and writing
- * it to a CSS custom property we get a snappier, pixel-perfect result with
- * no animation stutter.
- *
- * Fallback: if the API isn't available, fall back to window.innerHeight which
- * Safari reports correctly without the keyboard being open.
- */
-(function () {
-  const root = document.documentElement;
-  function applyHeight() {
-    const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
-    root.style.setProperty('--vhp', str(vh) + 'px');
-  }
-  // Initial read
-  applyHeight();
-  if (window.visualViewport) {
-    // iOS 13+ exposes visualViewport.resize; Chrome fires it too.
-    window.visualViewport.addEventListener('resize', applyHeight);
-    window.visualViewport.addEventListener('scroll', applyHeight);
-  }
-  // Also listen for orientation change and full-screen transitions
-  window.addEventListener('orientationchange', () => setTimeout(applyHeight, 100));
-})();
-</script>
 
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

@@ -640,7 +640,7 @@ export function ChatStream() {
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="flex-1 space-y-6 overflow-y-auto px-4 pt-20 pb-6 sm:px-6"
+        className="chat-page flex-1 space-y-6 overflow-y-auto px-4 pt-20 pb-6 sm:px-6"
         lang={locale}
       >
         {hiddenCount > 0 && (

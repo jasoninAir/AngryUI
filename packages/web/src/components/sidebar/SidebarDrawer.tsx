@@ -15,6 +15,7 @@ import {
   FolderTree,
   Github,
   Loader2,
+  Menu,
   Pencil,
   Pin,
   PinOff,
@@ -28,6 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import { useT, type Locale } from '../../i18n';
+import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useResizableWidth } from '../../lib/useResizableWidth';
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
@@ -459,6 +461,9 @@ export function SidebarDrawer() {
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const [editingSessionTitle, setEditingSessionTitle] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  /** Wide layout: the drawer either sits pinned beside the page or collapses
+   *  into a narrow icon rail. Narrow layout: it slides over the page. */
+  const isWide = useMediaQuery('(min-width: 1024px)');
   const sidebarResize = useResizableWidth({
     storageKey: 'agy_acp_sidebar_width',
     initial: 320,
@@ -553,92 +558,75 @@ export function SidebarDrawer() {
     }
   };
 
+  /**
+   * The scope icons (tree / starred / active) are shared by the full drawer and
+   * the collapsed rail, so both offer the same one-tap shortcuts.
+   */
+  const scopeIcon = (
+    id: 'all' | 'starred' | 'active',
+    label: string,
+    Icon: typeof FolderTree,
+    extra?: 'ml-auto',
+  ) => {
+    const selected = sessionFilter === id;
+    return (
+      <button
+        key={id}
+        type="button"
+        onClick={() => {
+          setSessionFilter(id);
+          if (extra === 'ml-auto') return;
+          // The rail only shows the icon; open the drawer so the list is visible.
+          if (!sidebarPinned && isWide) setSidebarPinned(true);
+          else if (!isWide) setSidebarOpen(true);
+        }}
+        className={`${extra ?? ''} flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
+          selected ? 'bg-accent-soft text-accent' : 'text-ink-3 hover:bg-veil hover:text-ink'
+        }`}
+        aria-label={label}
+        title={label}
+        aria-pressed={selected}
+      >
+        <Icon className="h-[18px] w-[18px]" />
+      </button>
+    );
+  };
+
+  const toggleSidebar = () => {
+    if (isWide) {
+      setSidebarPinned(!sidebarPinned);
+      setSidebarOpen(false);
+    } else {
+      setSidebarOpen(true);
+    }
+  };
+
   const sidebarBody = (
     <>
-      {/* Header: the mark anchors the top, the actions sit bottom-right */}
-      <div className="flex min-h-[80px] items-end justify-between gap-3 px-4 pb-3">
+      {/* Row 1 — the menu button and the mark, nothing else */}
+      <div className="flex items-center gap-2 px-3.5 pt-3">
+        <button
+          type="button"
+          onClick={toggleSidebar}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-veil hover:text-ink"
+          aria-label={sidebarPinned ? t('sidebar.unpin') : t('sidebar.pin')}
+          title={sidebarPinned ? t('sidebar.unpin') : t('sidebar.pin')}
+        >
+          <Menu className="h-5 w-5" />
+        </button>
         <img
           src="/icon.png"
           alt={t('sidebar.title')}
           title={t('sidebar.title')}
-          className="h-12 w-12 shrink-0 -translate-y-[2.5px]"
+          className="h-9 w-9 shrink-0"
         />
-        <div className="flex shrink-0 items-center gap-0.5">
-          <button
-            type="button"
-            onClick={() => void handleRefresh()}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink"
-            aria-label={t('sidebar.refresh')}
-          >
-            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setAddWsOpen(true)}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-accent transition-colors hover:bg-accent-soft"
-            aria-label={t('sidebar.addWorkspace')}
-            title={t('sidebar.addWorkspace')}
-          >
-            <FolderPlus className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              const nextPinned = !sidebarPinned;
-              setSidebarPinned(nextPinned);
-              if (nextPinned) {
-                setSidebarOpen(false);
-              }
-            }}
-            className={`hidden h-9 w-9 items-center justify-center rounded-lg transition-colors lg:flex ${
-              sidebarPinned
-                ? 'bg-accent-soft text-accent'
-                : 'text-ink-3 hover:bg-veil hover:text-ink'
-            }`}
-            title={sidebarPinned ? t('sidebar.unpin') : t('sidebar.pin')}
-            aria-label={sidebarPinned ? t('sidebar.unpin') : t('sidebar.pin')}
-          >
-            {sidebarPinned ? <Pin className="h-4 w-4" /> : <PinOff className="h-4 w-4" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(false)}
-            className={`flex h-9 w-9 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink ${
-              sidebarPinned ? 'lg:hidden' : ''
-            }`}
-            aria-label={t('sidebar.close')}
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
       </div>
 
-      {/* Scope row: projects / starred / active / archived, icon only */}
-      <div className="flex items-center gap-1 px-3.5 pb-2">
-        {(
-          [
-            { id: 'all', label: t('sidebar.filterAll'), Icon: FolderTree },
-            { id: 'starred', label: t('sidebar.filterStarred'), Icon: Star },
-            { id: 'active', label: t('sidebar.filterActive'), Icon: Activity },
-          ] as const
-        ).map((item) => {
-          const selected = sessionFilter === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setSessionFilter(item.id)}
-              className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
-                selected ? 'bg-accent-soft text-accent' : 'text-ink-3 hover:bg-veil hover:text-ink'
-              }`}
-              aria-label={item.label}
-              title={item.label}
-              aria-pressed={selected}
-            >
-              <item.Icon className="h-[18px] w-[18px]" />
-            </button>
-          );
-        })}
+      {/* Row 2 — scope filters on the left, the new-workspace button on the right */}
+      <div className="flex items-center gap-0.5 px-3.5 pt-2 pb-2">
+        {scopeIcon('all', t('sidebar.filterAll'), FolderTree)}
+        {scopeIcon('starred', t('sidebar.filterStarred'), Star)}
+        {scopeIcon('active', t('sidebar.filterActive'), Activity)}
         <button
           type="button"
           onClick={() => setShowArchived(!showArchived)}
@@ -657,11 +645,24 @@ export function SidebarDrawer() {
         >
           <Archive className="h-[18px] w-[18px]" />
         </button>
-        {sessionFilter !== 'all' && (
-          <span className="ml-auto truncate text-caption-2 text-ink-3">
-            {sessionFilter === 'starred' ? t('sidebar.filterStarredHint') : t('sidebar.filterActiveHint')}
-          </span>
-        )}
+        <button
+          type="button"
+          onClick={() => void handleRefresh()}
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink"
+          aria-label={t('sidebar.refresh')}
+          title={t('sidebar.refresh')}
+        >
+          <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+        </button>
+        <button
+          type="button"
+          onClick={() => setAddWsOpen(true)}
+          className="ml-auto flex h-9 w-9 items-center justify-center rounded-lg text-accent transition-colors hover:bg-accent-soft"
+          aria-label={t('sidebar.addWorkspace')}
+          title={t('sidebar.addWorkspace')}
+        >
+          <FolderPlus className="h-4 w-4" />
+        </button>
       </div>
 
       {/* Workspace -> Sessions tree */}
@@ -1050,7 +1051,8 @@ export function SidebarDrawer() {
 
   return (
     <>
-      {sidebarPinned && (
+      {/* Wide layout, drawer open: a resizable column beside the page */}
+      {isWide && sidebarPinned && (
         <aside
           className="glass-frame glass-edge relative hidden h-full shrink-0 flex-col border-r border-[0.5px] border-line lg:flex"
           style={{ width: sidebarResize.width }}
@@ -1067,8 +1069,63 @@ export function SidebarDrawer() {
         </aside>
       )}
 
+      {/* Wide layout, drawer collapsed: a narrow icon rail that keeps the
+          one-tap shortcuts reachable without giving up the reading width */}
+      {isWide && !sidebarPinned && (
+        <aside className="glass-frame glass-edge relative hidden h-full w-20 shrink-0 flex-col items-center border-r border-[0.5px] border-line lg:flex">
+          <div className="flex w-full items-center gap-0.5 px-2 pt-3">
+            <button
+              type="button"
+              onClick={() => setSidebarPinned(true)}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-veil hover:text-ink"
+              aria-label={t('sidebar.pin')}
+              title={t('sidebar.pin')}
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <img
+              src="/icon.png"
+              alt={t('sidebar.title')}
+              title={t('sidebar.title')}
+              className="h-7 w-7 shrink-0"
+            />
+          </div>
+
+          <div className="mt-3 flex flex-col items-center gap-1">
+            {scopeIcon('all', t('sidebar.filterAll'), FolderTree)}
+            {scopeIcon('starred', t('sidebar.filterStarred'), Star)}
+            {scopeIcon('active', t('sidebar.filterActive'), Activity)}
+          </div>
+
+          <div className="flex-1" />
+
+          <div className="flex flex-col items-center gap-1 pb-3">
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink"
+              aria-label={t('sidebar.settings')}
+              title={t('sidebar.settings')}
+            >
+              <Settings className="h-4 w-4" />
+            </button>
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink"
+              title={GITHUB_REPO_URL}
+              aria-label="GitHub"
+            >
+              <Github className="h-4 w-4" />
+            </a>
+          </div>
+        </aside>
+      )}
+
+      {/* Narrow layout: the drawer slides over the page */}
       {sidebarOpen && (
-        <div className={`fixed inset-0 z-40 ${sidebarPinned ? 'lg:hidden' : ''}`}>
+        <div className="fixed inset-0 z-40 lg:hidden">
           <div
             className="fixed inset-0 bg-canvas/85 backdrop-blur-2xl"
             onClick={() => setSidebarOpen(false)}
