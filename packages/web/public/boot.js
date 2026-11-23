@@ -59,23 +59,36 @@
   }
 
   /* TEMP DIAGNOSTIC — remove once the iOS keyboard layout is settled.
-   * Prints the live viewport numbers in the corner so a phone screenshot
-   * shows what the browser actually does when the keyboard opens. */
-  var samples = [];
-  function probe() {
+   * Reports what the browser actually does when the keyboard opens: the
+   * live numbers go to the screen (top-left corner) and to the server
+   * (`POST /api/debug`), so a phone screenshot or the server log tells us
+   * whether Safari pans the visual viewport, scrolls the document, or
+   * neither. */
+  var seq = 0;
+  var lastSent = 0;
+  function probe(ev) {
     try {
       var vv = window.visualViewport;
+      var shell = document.querySelector('.app-shell');
       var ta = document.querySelector('textarea');
-      var rect = ta ? ta.getBoundingClientRect() : null;
-      var line =
-        'h=' + Math.round(vv ? vv.height : window.innerHeight) +
-        ' top=' + Math.round(vv ? vv.offsetTop : 0) +
-        ' sy=' + Math.round(window.scrollY);
-      var last = samples[samples.length - 1];
-      if (last !== line) {
-        samples.push(line);
-        if (samples.length > 6) samples.shift();
-      }
+      var s = shell ? shell.getBoundingClientRect() : null;
+      var t = ta ? ta.getBoundingClientRect() : null;
+      var sample = {
+        ev: ev,
+        seq: seq++,
+        innerH: Math.round(window.innerHeight),
+        vvH: vv ? Math.round(vv.height) : null,
+        vvTop: vv ? Math.round(vv.offsetTop) : null,
+        vvLeft: vv ? Math.round(vv.offsetLeft) : null,
+        vvScale: vv ? Math.round(vv.scale * 100) / 100 : null,
+        pageTop: vv ? Math.round(vv.pageTop) : null,
+        scrollY: Math.round(window.scrollY),
+        scrollX: Math.round(window.scrollX),
+        vhp: getComputedStyle(root).getPropertyValue('--vhp').trim(),
+        varTop: getComputedStyle(root).getPropertyValue('--vv-top').trim(),
+        shell: s ? Math.round(s.top) + '→' + Math.round(s.bottom) : null,
+        ta: t ? Math.round(t.top) + '→' + Math.round(t.bottom) : null,
+      };
       var el = document.getElementById('vv-probe');
       if (!el) {
         el = document.createElement('pre');
@@ -87,31 +100,93 @@
         document.body.appendChild(el);
       }
       el.textContent =
-        'inner=' + window.innerHeight + ' ' + line +
-        (rect ? '\nta ' + Math.round(rect.top) + '→' + Math.round(rect.bottom) : '') +
-        '\n' + samples.join('\n');
+        'h=' + sample.vvH + ' top=' + sample.vvTop + ' sy=' + sample.scrollY +
+        ' shell=' + sample.shell + ' ta=' + sample.ta;
+      var now = Date.now();
+      if (now - lastSent > 40) {
+        lastSent = now;
+        try {
+          fetch('/api/debug', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(sample),
+            keepalive: true,
+          }).catch(function () {});
+        } catch (e) {
+          /* ignore */
+        }
+      }
     } catch (e) {
       /* ignore */
     }
   }
 
+  var pollTimer = null;
+  function startPolling() {
+    if (pollTimer) return;
+    pollTimer = setInterval(function () {
+      probe('poll');
+    }, 200);
+  }
+  function stopPolling() {
+    if (!pollTimer) return;
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+
   applyViewport();
+  function probeWhenReady() {
+    probe('init');
+    setTimeout(function () {
+      probe('init+300');
+    }, 300);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', probeWhenReady);
+  } else {
+    probeWhenReady();
+  }
   if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', applyViewport);
-    window.visualViewport.addEventListener('scroll', applyViewport);
+    window.visualViewport.addEventListener('resize', function () {
+      applyViewport();
+      probe('vvresize');
+    });
+    window.visualViewport.addEventListener('scroll', function () {
+      applyViewport();
+      probe('vvscroll');
+    });
   }
   window.addEventListener('orientationchange', function () {
     setTimeout(applyViewport, 100);
   });
-  window.addEventListener('resize', applyViewport);
-  window.addEventListener('scroll', applyViewport);
+  window.addEventListener('resize', function () {
+    applyViewport();
+    probe('resize');
+  });
+  window.addEventListener('scroll', function () {
+    applyViewport();
+    probe('scroll');
+  });
   // Safari reveals the caret after the keyboard animation, so re-check once
   // the field has been focused for a moment.
   document.addEventListener('focusin', function () {
-    setTimeout(applyViewport, 350);
-    setTimeout(applyViewport, 900);
+    probe('focusin');
+    startPolling();
+    setTimeout(function () {
+      applyViewport();
+      probe('focusin+350');
+    }, 350);
+    setTimeout(function () {
+      applyViewport();
+      probe('focusin+900');
+    }, 900);
   });
   document.addEventListener('focusout', function () {
-    setTimeout(applyViewport, 350);
+    probe('focusout');
+    setTimeout(function () {
+      applyViewport();
+      probe('focusout+350');
+    }, 350);
+    setTimeout(stopPolling, 1200);
   });
 })();

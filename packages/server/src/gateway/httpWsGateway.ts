@@ -332,6 +332,27 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
     return c.json(health);
   });
 
+  // 1a. TEMP DEBUG — viewport telemetry from the web client.
+  // Appended to a log file so a phone can report what the browser actually
+  // does when the keyboard opens. Remove once the iOS keyboard layout is done.
+  app.post('/api/debug', async (c) => {
+    const body = await c.req.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return c.json({ ok: false }, 400);
+    }
+    const line = `${JSON.stringify({ ts: Date.now(), ...(body as object) })}\n`;
+    try {
+      await fs.mkdir(path.join(os.homedir(), 'usrlogs', 'agy-acp'), { recursive: true });
+      await fs.appendFile(
+        path.join(os.homedir(), 'usrlogs', 'agy-acp', 'ui-debug.log'),
+        line,
+      );
+    } catch {
+      /* telemetry is best effort */
+    }
+    return c.json({ ok: true });
+  });
+
   // 1b. Account quota (Antigravity account API, cached server-side)
   app.get('/api/quota', async (c) => {
     if (!deps.quotaService) {
