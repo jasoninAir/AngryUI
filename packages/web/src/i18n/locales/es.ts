@@ -146,6 +146,13 @@ export const es = {
 
   'settings.title': 'Ajustes',
   'settings.language': 'Idioma',
+  'settings.skills': 'Habilidades',
+  'settings.skillsHint': 'Habilidades que el agente carga para este espacio de trabajo. Al desactivar una, su directorio pasa a .disabled y deja de cargarse.',
+  'settings.skillsLoading': 'Leyendo los directorios de habilidades…',
+  'settings.skillsEmpty': 'No se encontraron habilidades en ~/.agents/skills ni en el espacio de trabajo.',
+  'settings.skillsFailed': 'No se pudieron leer las habilidades',
+  'settings.skillsScopeGlobal': 'Global',
+  'settings.skillsScopeWorkspace': 'Espacio de trabajo',
   'settings.readingWidth': 'Ancho de lectura',
   'settings.readingWidthHint': 'La longitud de l\u00ednea sigue la recomendaci\u00f3n de Apple de 45\u201375 caracteres. En pantallas anchas se mantiene la misma medida para no perder el hilo al releer.',
   'settings.readingWidthNarrow': 'Estrecho',

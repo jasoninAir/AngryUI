@@ -11,6 +11,7 @@ import { DiffArtifactService } from './diff/diffArtifactService.js';
 import { createHttpWsGateway } from './gateway/httpWsGateway.js';
 import { SessionEventHub } from './hub/sessionEventHub.js';
 import { QuotaService } from './quota/quotaService.js';
+import { SkillRegistry } from './skills/skillRegistry.js';
 import { WorkspaceRegistry } from './workspace/workspaceRegistry.js';
 
 function collectAccessibleUrls(host: string, port: number): string[] {
@@ -67,6 +68,7 @@ async function main(): Promise<void> {
     },
   });
 
+  const skillRegistry = new SkillRegistry(workspaceRegistry);
   const gateway = createHttpWsGateway({
     runtimeConfig,
     configStore,
@@ -75,6 +77,7 @@ async function main(): Promise<void> {
     sessionManager,
     hub,
     quotaService,
+    skillRegistry,
   });
 
   // The Antigravity CLI refreshes its credential into the macOS keychain and

@@ -144,6 +144,13 @@ export const en = {
 
   'settings.title': 'Settings',
   'settings.language': 'Language',
+  'settings.skills': 'Skills',
+  'settings.skillsHint': 'Skills the agent loads for this workspace. Turn one off to park its directory (.disabled) so it stops loading and stops consuming context.',
+  'settings.skillsLoading': 'Reading skill directories…',
+  'settings.skillsEmpty': 'No skills found in ~/.agents/skills or the workspace.',
+  'settings.skillsFailed': 'Could not read skills',
+  'settings.skillsScopeGlobal': 'Global',
+  'settings.skillsScopeWorkspace': 'Workspace',
   'settings.readingWidth': 'Reading width',
   'settings.readingWidthHint': 'Line length follows Apple\u2019s 45\u201375 characters per line. Wider screens keep the same measure so lines stay easy to track.',
   'settings.readingWidthNarrow': 'Narrow',

@@ -146,6 +146,13 @@ export const zhCN = {
 
   'settings.title': '设置',
   'settings.language': '语言',
+  'settings.skills': '技能',
+  'settings.skillsHint': '当前工作区可用的技能。关掉一个会把它的目录改名为 .disabled，Agent 就不会再加载它，也不会再占用上下文。',
+  'settings.skillsLoading': '正在读取技能目录…',
+  'settings.skillsEmpty': '在 ~/.agents/skills 或工作区里没有找到技能。',
+  'settings.skillsFailed': '读取技能失败',
+  'settings.skillsScopeGlobal': '全局',
+  'settings.skillsScopeWorkspace': '工作区',
   'settings.readingWidth': '阅读宽度',
   'settings.readingWidthHint': '行宽遵循苹果建议的每行 45\u201375 个字符。屏幕变宽时保持同样的行宽，每行字数不变，眼睛回行才不费力。',
   'settings.readingWidthNarrow': '窄',

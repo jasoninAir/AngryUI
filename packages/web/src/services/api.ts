@@ -10,6 +10,8 @@ import type {
   SessionActionResponse,
   SessionSnapshot,
   SessionsListResponse,
+  SkillToggleResponse,
+  SkillsListResponse,
   Workspace,
   WorkspaceFilePreviewResponse,
   WorkspaceTreeResponse,
@@ -111,6 +113,18 @@ export const api = {
     return requestJson<SearchFilesResponse>(
       `/api/sessions/${encodeURIComponent(sessionId)}/files?${params.toString()}`,
     );
+  },
+
+  listSkills(workspaceId?: string): Promise<SkillsListResponse> {
+    const query = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : '';
+    return requestJson<SkillsListResponse>(`/api/skills${query}`);
+  },
+
+  toggleSkill(path: string, enabled: boolean, workspaceId?: string): Promise<SkillToggleResponse> {
+    return requestJson<SkillToggleResponse>('/api/skills/toggle', {
+      method: 'POST',
+      body: JSON.stringify({ path, enabled, workspaceId }),
+    });
   },
 
   fetchSessions(): Promise<SessionsListResponse> {

@@ -20,6 +20,7 @@ import type { DiffArtifactService } from '../diff/diffArtifactService.js';
 import { AppError, NotFoundError, SecurityError, ValidationError } from '../errors.js';
 import type { SessionEventHub, WsClientSink } from '../hub/sessionEventHub.js';
 import type { QuotaService } from '../quota/quotaService.js';
+import { SkillRegistry } from '../skills/skillRegistry.js';
 import { assertPathWithinRoots, validateSessionId } from '../security/pathGuard.js';
 import type { WorkspaceRegistry } from '../workspace/workspaceRegistry.js';
 
@@ -31,6 +32,8 @@ export interface HttpWsGatewayDeps {
   sessionManager: SessionManager;
   hub: SessionEventHub;
   quotaService?: QuotaService;
+  /** Optional: a registry is created from workspaceRegistry when absent. */
+  skillRegistry?: SkillRegistry;
   staticDir?: string;
 }
 
@@ -285,6 +288,7 @@ const PWA_CSP =
 /** Creates the Hono HTTP server, WebSocket gateway on `/ws`, and static PWA host. */
 export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
   const app = new Hono();
+  const skillRegistry = deps.skillRegistry ?? new SkillRegistry(deps.workspaceRegistry);
   const staticDir =
     deps.staticDir ?? path.resolve(CURRENT_DIR, '..', '..', '..', 'web', 'dist');
 
@@ -347,6 +351,31 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
   app.get('/api/workspaces', async (c) => {
     const workspaces = await deps.workspaceRegistry.listWorkspaces();
     return c.json({ workspaces, homeDir: os.homedir() });
+  });
+
+  // Skills: ACP only reports which commands an agent exposes, so the console
+  // manages the skill directories on disk (park a skill by renaming it).
+  app.get('/api/skills', async (c) => {
+    const workspaceId = c.req.query('workspaceId') || undefined;
+    const skills = await skillRegistry.list(workspaceId);
+    return c.json({ skills });
+  });
+
+  app.post('/api/skills/toggle', async (c) => {
+    const body = await readJsonBody<{
+      path?: unknown;
+      enabled?: unknown;
+      workspaceId?: unknown;
+    }>(c.req);
+    if (typeof body.path !== 'string') {
+      throw new ValidationError('path must be a string');
+    }
+    const skill = await skillRegistry.setEnabled(
+      body.path,
+      body.enabled !== false,
+      typeof body.workspaceId === 'string' ? body.workspaceId : undefined,
+    );
+    return c.json({ skill });
   });
 
   app.post('/api/workspaces', async (c) => {

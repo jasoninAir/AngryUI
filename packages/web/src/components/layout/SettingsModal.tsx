@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Languages,
+  Sparkles,
   Monitor,
   Moon,
   Palette,
@@ -13,7 +14,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { LOCALES, useT, type MessageKey } from '../../i18n';
+import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
+import type { SkillEntry } from '@agy-acp/shared';
 import type { ReadingWidth, ThemeMode } from '../../theme';
 
 const THEME_OPTIONS: Array<{ value: ThemeMode; label: MessageKey; icon: LucideIcon }> = [
@@ -44,6 +47,45 @@ export function SettingsModal() {
   const [draftDefaults, setDraftDefaults] = useState<Record<string, string>>(
     () => health?.sessionDefaults ?? {},
   );
+
+  const activeSessionId = useAppStore((s) => s.activeSessionId);
+  const snapshots = useAppStore((s) => s.snapshots);
+  const [skills, setSkills] = useState<SkillEntry[] | null>(null);
+  const [skillError, setSkillError] = useState<string | null>(null);
+  const [skillBusy, setSkillBusy] = useState<string | null>(null);
+
+  const workspaceId = activeSessionId
+    ? snapshots[activeSessionId]?.workspaceId ?? undefined
+    : undefined;
+
+  const loadSkills = useCallback(async () => {
+    setSkillError(null);
+    try {
+      const res = await api.listSkills(workspaceId);
+      setSkills(res.skills);
+    } catch (err) {
+      setSkillError(err instanceof Error ? err.message : t('settings.skillsFailed'));
+      setSkills([]);
+    }
+  }, [workspaceId, t]);
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    void loadSkills();
+  }, [settingsOpen, loadSkills]);
+
+  const toggleSkill = async (skill: SkillEntry) => {
+    setSkillBusy(skill.id);
+    setSkillError(null);
+    try {
+      await api.toggleSkill(skill.path, !skill.enabled, workspaceId);
+      await loadSkills();
+    } catch (err) {
+      setSkillError(err instanceof Error ? err.message : t('settings.skillsFailed'));
+    } finally {
+      setSkillBusy(null);
+    }
+  };
 
   const defaultOptionLabel = (id: string, fallback: string): string => {
     if (id === 'model') return t('settings.defaultModel');
@@ -185,6 +227,87 @@ export function SettingsModal() {
                 );
               })}
             </div>
+          </div>
+
+          <div className="rounded-xl border border-line bg-canvas/40 p-3.5">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-ink">
+                <Sparkles className="h-3.5 w-3.5 text-accent" />
+                {t('settings.skills')}
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadSkills()}
+                className="inline-flex min-h-[26px] items-center gap-1 rounded-md px-1.5 text-[11px] text-ink-3 transition-colors hover:bg-veil hover:text-ink"
+                aria-label={t('common.refresh')}
+                title={t('common.refresh')}
+              >
+                <RefreshCw className="h-3 w-3" />
+                {t('common.refresh')}
+              </button>
+            </div>
+            <div className="mb-2 text-[11px] leading-relaxed text-ink-3">
+              {t('settings.skillsHint')}
+            </div>
+            {skillError && <div className="mb-2 text-[11px] text-danger">{skillError}</div>}
+            {skills === null ? (
+              <div className="flex items-center gap-2 py-2 text-[11px] text-ink-3">
+                <RefreshCw className="h-3 w-3 animate-spin" />
+                {t('settings.skillsLoading')}
+              </div>
+            ) : skills.length === 0 ? (
+              <div className="py-2 text-[11px] text-ink-3">{t('settings.skillsEmpty')}</div>
+            ) : (
+              <div className="space-y-1">
+                {skills.map((skill) => {
+                  const busy = skillBusy === skill.id;
+                  return (
+                    <div
+                      key={skill.id}
+                      className="flex items-start justify-between gap-2 rounded-lg px-1.5 py-1.5 hover:bg-veil/60"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-[12px] font-medium text-ink">
+                            {skill.name}
+                          </span>
+                          <span className="shrink-0 rounded-full bg-fill px-1.5 py-px text-[9px] font-medium text-ink-3">
+                            {skill.scope === 'workspace'
+                              ? t('settings.skillsScopeWorkspace')
+                              : t('settings.skillsScopeGlobal')}
+                          </span>
+                        </div>
+                        {skill.description && (
+                          <div className="mt-0.5 line-clamp-2 text-[10px] leading-relaxed text-ink-3">
+                            {skill.description}
+                          </div>
+                        )}
+                        <div className="mt-0.5 truncate font-mono text-[9px] text-ink-3/70">
+                          {skill.source}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={skill.enabled}
+                        aria-label={skill.name}
+                        disabled={busy}
+                        onClick={() => void toggleSkill(skill)}
+                        className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-50 ${
+                          skill.enabled ? 'bg-accent' : 'bg-track'
+                        }`}
+                      >
+                        <span
+                          className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${
+                            skill.enabled ? 'left-[18px]' : 'left-0.5'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div className="rounded-xl border border-line bg-canvas/40 p-3.5">

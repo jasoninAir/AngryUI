@@ -145,6 +145,13 @@ export const zhTW = {
 
   'settings.title': '設定',
   'settings.language': '語言',
+  'settings.skills': '技能',
+  'settings.skillsHint': '目前工作區可用的技能。關閉一個會把它的目錄改名為 .disabled，Agent 就不會再載入它，也不會再佔用上下文。',
+  'settings.skillsLoading': '正在讀取技能目錄…',
+  'settings.skillsEmpty': '在 ~/.agents/skills 或工作區裡沒有找到技能。',
+  'settings.skillsFailed': '讀取技能失敗',
+  'settings.skillsScopeGlobal': '全域',
+  'settings.skillsScopeWorkspace': '工作區',
   'settings.readingWidth': '閱讀寬度',
   'settings.readingWidthHint': '行寬遵循蘋果建議的每行 45\u201375 個字元。螢幕變寬時保持同樣的行寬，每行字數不變，眼睛回行才不費力。',
   'settings.readingWidthNarrow': '窄',

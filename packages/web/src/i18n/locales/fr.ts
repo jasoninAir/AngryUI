@@ -146,6 +146,13 @@ export const fr = {
 
   'settings.title': 'Réglages',
   'settings.language': 'Langue',
+  'settings.skills': 'Compétences',
+  'settings.skillsHint': "Compétences chargées par l'agent pour cet espace de travail. Désactiver une compétence renomme son dossier en .disabled : elle n'est plus chargée.",
+  'settings.skillsLoading': 'Lecture des dossiers de compétences…',
+  'settings.skillsEmpty': 'Aucune compétence trouvée dans ~/.agents/skills ou dans l’espace de travail.',
+  'settings.skillsFailed': 'Impossible de lire les compétences',
+  'settings.skillsScopeGlobal': 'Global',
+  'settings.skillsScopeWorkspace': 'Espace de travail',
   'settings.readingWidth': 'Largeur de lecture',
   'settings.readingWidthHint': 'La longueur de ligne suit la recommandation Apple de 45\u201375 caract\u00e8res. Sur grand \u00e9cran la mesure reste identique pour ne pas perdre le fil.',
   'settings.readingWidthNarrow': '\u00c9troit',

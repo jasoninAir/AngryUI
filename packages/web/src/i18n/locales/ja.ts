@@ -146,6 +146,13 @@ export const ja = {
 
   'settings.title': '設定',
   'settings.language': '言語',
+  'settings.skills': 'スキル',
+  'settings.skillsHint': 'このワークスペースで読み込まれるスキルです。オフにするとディレクトリ名が .disabled になり、読み込まれなくなります。',
+  'settings.skillsLoading': 'スキルディレクトリを読み込み中…',
+  'settings.skillsEmpty': '~/.agents/skills またはワークスペースにスキルが見つかりません。',
+  'settings.skillsFailed': 'スキルを読み込めませんでした',
+  'settings.skillsScopeGlobal': 'グローバル',
+  'settings.skillsScopeWorkspace': 'ワークスペース',
   'settings.readingWidth': 'reading width',
   'settings.readingWidthHint': '\u884c\u306e\u9577\u3055\u306f Apple \u304c\u63a8\u5968\u3059\u308b 45\u201375 \u6587\u5b57\u3068\u3057\u307e\u3059\u3002\u753b\u9762\u304c\u5e45\u3067\u3082\u884c\u306e\u9577\u3055\u306f\u5909\u308f\u308a\u307e\u305b\u3093\u3002',
   'settings.readingWidthNarrow': '\u7d5e\u3044',
