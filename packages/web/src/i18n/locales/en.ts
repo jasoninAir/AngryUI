@@ -327,6 +327,8 @@ export const en = {
   'outline.reply': 'Reply',
   'outline.pinToDrawer': 'Open in drawer',
   'outline.streaming': 'Generating',
+  'md.codeBlockRegion': 'Code block ({lang})',
+  'app.loading': 'Loading…',
 } as const;
 
 export type MessageKey = keyof typeof en;

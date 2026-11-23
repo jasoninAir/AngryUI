@@ -16,3 +16,12 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 );
+
+// Fade the HTML boot splash once React has painted its first frame. The app
+// renders the same mark while it is loading, so the handover is invisible.
+requestAnimationFrame(() => {
+  const splash = document.getElementById('boot-splash');
+  if (!splash) return;
+  splash.classList.add('is-done');
+  window.setTimeout(() => splash.remove(), 400);
+});

@@ -22,6 +22,9 @@ import {
   type ActivityBlock,
 } from './activityGroups';
 import { MarkdownRenderer } from '../markdown/MarkdownRenderer';
+import { ScrollablePre } from '../markdown/ScrollablePre';
+import { LogoLoader } from '../common/LogoLoader';
+import { SafeImage } from '../common/SafeImage';
 import { MinimapTicks } from '../outline/MinimapTicks';
 import { ReadingBreadcrumb } from '../outline/ReadingBreadcrumb';
 import { copyToClipboard, toPlainText } from '../../lib/copyText';
@@ -126,31 +129,40 @@ function ToolCallCard({ block }: { block: Extract<MessageBlock, { type: 'tool_ca
           {block.rawInput !== undefined && (
             <div>
               <div className="mb-1 text-ink-3">{t('chat.toolInput')}</div>
-              <pre className="max-h-40 overflow-auto rounded-lg bg-code-bg p-2 font-mono text-code-ink">
+              <ScrollablePre
+                label={t('md.codeBlockRegion', { lang: 'json' })}
+                className="max-h-40 overflow-auto rounded-lg bg-code-bg p-2 font-mono text-code-ink"
+              >
                 {typeof block.rawInput === 'string'
                   ? block.rawInput
                   : JSON.stringify(block.rawInput, null, 2)}
-              </pre>
+              </ScrollablePre>
             </div>
           )}
           {block.rawOutput !== undefined && (
             <div>
               <div className="mb-1 text-ink-3">{t('chat.toolOutput')}</div>
-              <pre className="max-h-48 overflow-auto rounded-lg bg-code-bg p-2 font-mono text-code-ink">
+              <ScrollablePre
+                label={t('md.codeBlockRegion', { lang: 'json' })}
+                className="max-h-48 overflow-auto rounded-lg bg-code-bg p-2 font-mono text-code-ink"
+              >
                 {typeof block.rawOutput === 'string'
                   ? block.rawOutput
                   : JSON.stringify(block.rawOutput, null, 2)}
-              </pre>
+              </ScrollablePre>
             </div>
           )}
           {block.content !== undefined && (
             <div>
               <div className="mb-1 text-ink-3">{t('chat.toolContent')}</div>
-              <pre className="max-h-48 overflow-auto rounded-lg bg-code-bg p-2 font-mono text-code-ink">
+              <ScrollablePre
+                label={t('md.codeBlockRegion', { lang: 'json' })}
+                className="max-h-48 overflow-auto rounded-lg bg-code-bg p-2 font-mono text-code-ink"
+              >
                 {typeof block.content === 'string'
                   ? block.content
                   : JSON.stringify(block.content, null, 2)}
-              </pre>
+              </ScrollablePre>
             </div>
           )}
         </div>
@@ -177,9 +189,12 @@ function UnknownEventBlock({
         {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
       </button>
       {open && (
-        <pre className="max-h-40 overflow-auto border-t border-warning/20 p-2 font-mono text-[0.6875rem] text-warning/80">
+        <ScrollablePre
+          label={t('md.codeBlockRegion', { lang: 'json' })}
+          className="max-h-40 overflow-auto border-t border-warning/20 p-2 font-mono text-[0.6875rem] text-warning/80"
+        >
           {JSON.stringify(block.payload, null, 2)}
-        </pre>
+        </ScrollablePre>
       )}
     </div>
   );
@@ -274,33 +289,44 @@ function ReplyActions({ text, modelId }: { text: string; modelId?: string }) {
   const t = useT();
   const [copied, setCopied] = useCopiedFlag();
   const [menuOpen, setMenuOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
 
+  // The menu is a native popover: the browser dismisses it on Esc and on a
+  // click outside, and keeps it in the top layer so nothing clips it.
   useEffect(() => {
-    if (!menuOpen) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) setMenuOpen(false);
+    const el = menuRef.current;
+    if (!el) return;
+    const onToggle = (event: Event) => {
+      setMenuOpen((event as ToggleEvent).newState === 'open');
     };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuOpen(false);
-    };
-    document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [menuOpen]);
+    el.addEventListener('toggle', onToggle);
+    return () => el.removeEventListener('toggle', onToggle);
+  }, []);
+
+  const toggleMenu = () => {
+    const el = menuRef.current;
+    const trigger = triggerRef.current;
+    if (!el || !trigger) return;
+    if (el.matches(':popover-open')) {
+      el.hidePopover();
+      return;
+    }
+    const rect = trigger.getBoundingClientRect();
+    el.style.left = `${rect.left}px`;
+    el.style.top = `${rect.bottom + 4}px`;
+    el.showPopover();
+  };
 
   const copyAs = (format: 'markdown' | 'text') => {
-    setMenuOpen(false);
+    menuRef.current?.hidePopover();
     const payload = format === 'text' ? toPlainText(text) : text;
     void copyToClipboard(payload).then(setCopied);
   };
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <div ref={containerRef} className="relative inline-flex items-center">
+      <div className="relative inline-flex items-center">
         <button
           type="button"
           onClick={() => copyAs('markdown')}
@@ -313,37 +339,35 @@ function ReplyActions({ text, modelId }: { text: string; modelId?: string }) {
         </button>
         <button
           type="button"
-          onClick={() => setMenuOpen((v) => !v)}
+          ref={triggerRef}
+          onClick={toggleMenu}
           className="inline-flex min-h-[28px] items-center justify-center rounded-r-md px-1 py-0.5 text-ink-3 transition-colors hover:bg-veil hover:text-ink"
           aria-label={t('chat.copyReply')}
-          aria-haspopup="menu"
+          aria-haspopup="true"
           aria-expanded={menuOpen}
         >
           <ChevronDown className="h-3 w-3" />
         </button>
-        {menuOpen && (
-          <div
-            role="menu"
-            className="absolute top-full left-0 z-30 mt-1 min-w-[10.5rem] overflow-hidden rounded-lg border border-line bg-raised py-1 shadow-xl shadow-black/40"
+        <div
+          ref={menuRef}
+          popover="auto"
+          className="popover-anchored z-30 min-w-[10.5rem] overflow-hidden rounded-lg border border-line bg-raised py-1 shadow-xl shadow-black/40"
+        >
+          <button
+            type="button"
+            onClick={() => copyAs('markdown')}
+            className="flex min-h-[34px] w-full items-center px-3 text-left text-[0.6875rem] text-ink-2 hover:bg-veil hover:text-ink"
           >
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => copyAs('markdown')}
-              className="flex min-h-[34px] w-full items-center px-3 text-left text-[0.6875rem] text-ink-2 hover:bg-veil hover:text-ink"
-            >
-              {t('chat.copyMarkdown')}
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => copyAs('text')}
-              className="flex min-h-[34px] w-full items-center px-3 text-left text-[0.6875rem] text-ink-2 hover:bg-veil hover:text-ink"
-            >
-              {t('chat.copyPlainText')}
-            </button>
-          </div>
-        )}
+            {t('chat.copyMarkdown')}
+          </button>
+          <button
+            type="button"
+            onClick={() => copyAs('text')}
+            className="flex min-h-[34px] w-full items-center px-3 text-left text-[0.6875rem] text-ink-2 hover:bg-veil hover:text-ink"
+          >
+            {t('chat.copyPlainText')}
+          </button>
+        </div>
       </div>
       {modelId && (
         <span className="inline-flex min-h-[22px] items-center rounded border border-line bg-surface/60 px-1.5 font-mono text-[0.625rem] text-ink-3">
@@ -481,9 +505,12 @@ function StickyPermissionCard({ permission }: { permission: PendingPermission })
 
         {detailExcerpt && (
           <div className="min-h-0 flex-1 overflow-y-auto px-3.5 pt-2">
-            <pre className="max-h-32 overflow-auto rounded-lg bg-code-bg p-2 font-mono text-[0.6875rem] break-all text-code-ink">
+            <ScrollablePre
+              label={t('md.codeBlockRegion', { lang: 'json' })}
+              className="max-h-32 overflow-auto rounded-lg bg-code-bg p-2 font-mono text-[0.6875rem] break-all text-code-ink"
+            >
               {detailExcerpt}
-            </pre>
+            </ScrollablePre>
           </div>
         )}
 
@@ -629,10 +656,7 @@ export function ChatStream() {
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
         {loadingSessionId ? (
-          <div className="flex items-center gap-2 text-sm text-ink-2">
-            <Loader2 className="h-5 w-5 animate-spin text-accent" />
-            <span>{t('app.restoring')}</span>
-          </div>
+          <LogoLoader label={t('app.restoring')} size={44} />
         ) : (
           <div className="max-w-sm space-y-4">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-surface text-accent">
@@ -714,7 +738,7 @@ export function ChatStream() {
                   {msg.images && msg.images.length > 0 && (
                     <div className="flex flex-wrap gap-2">
                       {msg.images.map((img, i) => (
-                        <img
+                        <SafeImage
                           key={i}
                           src={`data:${img.mimeType};base64,${img.data}`}
                           alt={img.name || 'attachment'}

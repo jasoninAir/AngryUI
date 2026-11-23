@@ -28,6 +28,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { SafeImage } from '../common/SafeImage';
 import { useT, type Locale } from '../../i18n';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useModalDialog } from '../../lib/useModalDialog';
@@ -638,10 +639,12 @@ export function SidebarDrawer() {
         >
           <Menu className="h-5 w-5" />
         </button>
-        <img
+        <SafeImage
           src="/icon.png"
           alt={t('sidebar.title')}
           title={t('sidebar.title')}
+          width={36}
+          height={36}
           className="h-9 w-9 shrink-0"
         />
       </div>

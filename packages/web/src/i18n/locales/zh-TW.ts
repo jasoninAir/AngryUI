@@ -327,4 +327,6 @@ export const zhTW = {
   'outline.reply': '回覆',
   'outline.pinToDrawer': '在抽屜中開啟',
   'outline.streaming': '生成中',
+  'md.codeBlockRegion': '程式碼區塊（{lang}）',
+  'app.loading': '載入中…',
 } satisfies Record<MessageKey, string>;

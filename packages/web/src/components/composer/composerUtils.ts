@@ -148,9 +148,10 @@ export function filterCommands<T extends CommandLike>(commands: T[], query: stri
     scored.push({ command, score, index });
   });
 
-  scored.sort((a, b) => (a.score === b.score ? a.index - b.index : a.score - b.score));
-
-  return scored.map((entry) => entry.command);
+  // `toSorted` keeps the scoring pass free of in-place mutation.
+  return scored
+    .toSorted((a, b) => (a.score === b.score ? a.index - b.index : a.score - b.score))
+    .map((entry) => entry.command);
 }
 
 /**

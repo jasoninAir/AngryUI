@@ -6,6 +6,7 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import { Check, Copy } from 'lucide-react';
 import { useT } from '../../i18n';
+import { ScrollablePre } from './ScrollablePre';
 import { useAppStore } from '../../stores/appStore';
 import { resolveTheme } from '../../theme';
 
@@ -76,7 +77,12 @@ function MermaidDiagram({ chart }: { chart: string }) {
     return (
       <div className="my-2 rounded-lg border border-warning/30 bg-code-bg p-3 text-xs">
         <div className="mb-1 text-warning">{t('md.mermaidFailed')}</div>
-        <pre className="overflow-x-auto font-mono text-code-ink">{chart}</pre>
+        <ScrollablePre
+          label={t('md.codeBlockRegion', { lang: 'mermaid' })}
+          className="overflow-x-auto font-mono text-code-ink"
+        >
+          {chart}
+        </ScrollablePre>
       </div>
     );
   }
@@ -152,8 +158,13 @@ function CodeBlockWithCopy({
           <span>{copied ? t('md.copied') : t('md.copy')}</span>
         </button>
       </div>
-      <div className="overflow-x-auto p-3 text-xs leading-relaxed">
-        <pre className="font-mono">{children}</pre>
+      <div className="overflow-hidden p-3 text-xs leading-relaxed">
+        <ScrollablePre
+          label={t('md.codeBlockRegion', { lang: language || 'code' })}
+          className="overflow-x-auto font-mono"
+        >
+          {children}
+        </ScrollablePre>
       </div>
     </div>
   );
@@ -168,6 +179,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
   content,
   className = '',
 }: MarkdownRendererProps) {
+  const t = useT();
   return (
     <div className={`markdown-body min-w-0 break-words text-sm leading-relaxed text-ink ${className}`}>
       <Markdown
@@ -200,9 +212,12 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
                   key={rawText}
                   fallback={
                     <div className="code-block">
-                      <pre className="my-2 overflow-x-auto rounded-lg border border-code-line bg-code-bg p-3 text-xs text-code-ink">
+                      <ScrollablePre
+                        label={t('md.codeBlockRegion', { lang: 'mermaid' })}
+                        className="my-2 overflow-x-auto rounded-lg border border-code-line bg-code-bg p-3 text-xs text-code-ink"
+                      >
                         {rawText}
-                      </pre>
+                      </ScrollablePre>
                     </div>
                   }
                 >

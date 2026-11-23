@@ -18,6 +18,7 @@ import {
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
 import { useT } from '../../i18n';
+import { SafeImage } from '../common/SafeImage';
 import { QuotaButton } from './QuotaButton';
 import { SkipPermissionsToggle } from './SkipPermissionsToggle';
 import {
@@ -277,6 +278,9 @@ export function Composer() {
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  /** The row the autocomplete is anchored to. */
+  const composerAnchorRef = useRef<HTMLDivElement | null>(null);
+  const autocompleteRef = useRef<HTMLDivElement | null>(null);
   const lastCompositionEndAtRef = useRef(0);
 
   // Reset draft attachments when switching sessions cleanly
@@ -343,6 +347,34 @@ export function Composer() {
     if (!snapshot || trigger?.trigger !== '/') return [];
     return filterCommands(snapshot.availableCommands, trigger.query).slice(0, 30);
   }, [snapshot, trigger]);
+
+  // Declared before the early return below so the hook order stays stable
+  // whether or not a session is loaded.
+  const showPopover =
+    !!snapshot &&
+    !isComposing &&
+    trigger !== null &&
+    ((trigger.trigger === '/' && snapshot.availableCommands.length > 0) ||
+      trigger.trigger === '@');
+
+  // The autocomplete is a native popover: the browser dismisses it on Esc
+  // and on a click outside, and keeps it in the top layer. It still has to
+  // be placed by hand, because a popover is positioned against the viewport.
+  useEffect(() => {
+    const el = autocompleteRef.current;
+    const anchor = composerAnchorRef.current;
+    if (!el || !anchor) return;
+    if (!showPopover) {
+      if (el.matches(':popover-open')) el.hidePopover();
+      return;
+    }
+    const rect = anchor.getBoundingClientRect();
+    el.style.left = `${rect.left + 10}px`;
+    el.style.width = `${Math.max(180, rect.width - 20)}px`;
+    el.style.bottom = `${window.innerHeight - rect.top + 6}px`;
+    el.style.maxHeight = `${Math.max(160, Math.min(240, rect.top - 100))}px`;
+    if (!el.matches(':popover-open')) el.showPopover();
+  }, [showPopover]);
 
   if (!snapshot) return null;
 
@@ -457,11 +489,6 @@ export function Composer() {
     void sendPrompt(currentText, currentFiles, currentImages, mode);
   };
 
-  const showPopover =
-    !isComposing &&
-    trigger !== null &&
-    ((trigger.trigger === '/' && snapshot.availableCommands.length > 0) ||
-      trigger.trigger === '@');
 
   const activeListLength =
     trigger?.trigger === '/' ? commandResults.length : fileResults.length;
@@ -525,10 +552,15 @@ export function Composer() {
       }}
     >
       {/* Keep the composer on the same measure as the reading column. */}
-      <div className="relative w-full">
-      {/* / or @ Autocomplete Popover */}
-      {showPopover && (
-        <div className="glass glass-edge absolute right-2.5 bottom-full left-2.5 z-30 mb-1.5 max-h-60 overflow-y-auto rounded-2xl border border-line-strong/80 shadow-2xl sm:right-3 sm:left-3">
+      <div className="relative w-full" ref={composerAnchorRef}>
+      {/* / or @ Autocomplete — a native popover, so Esc and click-outside are
+          the browser's job and the panel is never clipped by its ancestors. */}
+      {(
+        <div
+          ref={autocompleteRef}
+          popover="auto"
+          className="glass glass-edge popover-anchored z-30 overflow-y-auto rounded-2xl border border-line-strong/80 shadow-2xl"
+        >
           {trigger?.trigger === '/' ? (
             commandResults.length === 0 ? (
               <div className="px-3 py-3 text-xs text-ink-2">{t('composer.noCommands')}</div>
@@ -590,8 +622,7 @@ export function Composer() {
         </div>
       )}
 
-      {/* Attached file chips & image previews */}
-      {(files.length > 0 || images.length > 0 || localError) && (
+      {/* Attached file chips & image previews */}      {(files.length > 0 || images.length > 0 || localError) && (
         <div className="mb-2 space-y-1.5">
           {localError && <div className="text-xs text-danger">{localError}</div>}
           {(files.length > 0 || images.length > 0) && (
@@ -618,9 +649,11 @@ export function Composer() {
                   key={img.id}
                   className="relative overflow-hidden rounded-lg border border-line-strong bg-surface"
                 >
-                  <img
+                  <SafeImage
                     src={img.previewUrl}
                     alt={img.name}
+                    width={48}
+                    height={48}
                     className="h-12 w-12 object-cover"
                   />
                   <button

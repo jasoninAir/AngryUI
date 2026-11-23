@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { LOCALES, useT, type MessageKey } from '../../i18n';
 import { useModalDialog } from '../../lib/useModalDialog';
+import { ScrollablePre } from '../markdown/ScrollablePre';
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
 import type { SkillEntry } from '@agy-acp/shared';
@@ -457,9 +458,12 @@ export function SettingsModal() {
           {health?.agentCapabilities && (
             <div className="rounded-xl border border-line bg-canvas/40 p-3.5">
               <div className="mb-1 text-ink-3">{t('settings.capabilities')}</div>
-              <pre className="max-h-48 overflow-auto font-mono text-[0.6875rem] text-ink-2">
+              <ScrollablePre
+                label={t('md.codeBlockRegion', { lang: 'json' })}
+                className="max-h-48 overflow-auto font-mono text-[0.6875rem] text-ink-2"
+              >
                 {JSON.stringify(health.agentCapabilities, null, 2)}
-              </pre>
+              </ScrollablePre>
             </div>
           )}
         </div>

@@ -328,4 +328,6 @@ export const zhCN = {
   'outline.reply': '回复',
   'outline.pinToDrawer': '在抽屉中打开',
   'outline.streaming': '生成中',
+  'md.codeBlockRegion': '代码块（{lang}）',
+  'app.loading': '加载中…',
 } satisfies Record<MessageKey, string>;

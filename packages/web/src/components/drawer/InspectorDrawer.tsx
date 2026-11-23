@@ -31,7 +31,9 @@ import { useModalDialog } from '../../lib/useModalDialog';
 import { useResizableWidth } from '../../lib/useResizableWidth';
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
+import { SafeImage } from '../common/SafeImage';
 import { MarkdownRenderer } from '../markdown/MarkdownRenderer';
+import { ScrollablePre } from '../markdown/ScrollablePre';
 import { OutlinePanel } from '../outline/OutlinePanel';
 import { UnifiedDiffViewer } from './UnifiedDiffViewer';
 
@@ -617,9 +619,12 @@ export function InspectorDrawer() {
                     <MarkdownRenderer content={selectedProjectFile.content} />
                   </div>
                 ) : (
-                  <pre className="overflow-x-auto rounded-xl border border-line bg-canvas p-3 font-mono text-xs text-ink">
+                  <ScrollablePre
+                    label={t('md.codeBlockRegion', { lang: 'text' })}
+                    className="overflow-x-auto rounded-xl border border-line bg-canvas p-3 font-mono text-xs text-ink"
+                  >
                     {selectedProjectFile.content}
-                  </pre>
+                  </ScrollablePre>
                 )}
               </div>
             ) : (
@@ -727,25 +732,30 @@ export function InspectorDrawer() {
               ) : selectedArtifact.mimeType.startsWith('image/') ? (
                 <div className="overflow-auto rounded-xl border border-line bg-surface/60 p-3 text-center">
                   {selectedArtifact.encoding === 'base64' ? (
-                    <img
+                    <SafeImage
                       src={`data:${selectedArtifact.mimeType};base64,${selectedArtifact.content}`}
                       alt={selectedArtifact.relativePath}
+                      lazy
                       style={{ transform: `scale(${imageZoom})`, transformOrigin: 'top center' }}
                       className="mx-auto max-w-full rounded transition-transform"
                     />
                   ) : (
-                    <img
+                    <SafeImage
                       src={`/api/sessions/${encodeURIComponent(activeSessionId)}/artifacts/content?path=${encodeURIComponent(selectedArtifact.relativePath)}&raw=1`}
                       alt={selectedArtifact.relativePath}
+                      lazy
                       style={{ transform: `scale(${imageZoom})`, transformOrigin: 'top center' }}
                       className="mx-auto max-w-full rounded transition-transform"
                     />
                   )}
                 </div>
               ) : selectedArtifact.encoding === 'utf-8' ? (
-                <pre className="overflow-x-auto rounded-xl border border-line bg-canvas p-3 font-mono text-xs text-ink">
+                <ScrollablePre
+                  label={t('md.codeBlockRegion', { lang: 'text' })}
+                  className="overflow-x-auto rounded-xl border border-line bg-canvas p-3 font-mono text-xs text-ink"
+                >
                   {selectedArtifact.content}
-                </pre>
+                </ScrollablePre>
               ) : (
                 <div className="rounded-xl border border-line bg-surface/60 p-4 text-xs text-ink-2">
                   {t('inspector.binaryArtifact', {

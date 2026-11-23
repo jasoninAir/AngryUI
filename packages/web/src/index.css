@@ -50,6 +50,9 @@
   --color-track: rgba(235, 235, 245, 0.16);
   /* The frosted material used by the top bar, composer and sheets. */
   --color-glass: rgba(28, 28, 30, 0.72);
+  /* Scrollbar thumb and track: the thumb keeps 3:1 against the surface. */
+  --scrollbar-thumb: rgba(203, 213, 225, 0.38);
+  --scrollbar-track: transparent;
   --color-glass-line: rgba(255, 255, 255, 0.16);
   /* Panels that sit over static content get a denser, softer wash. */
   --color-glass-frame: rgba(28, 28, 30, 0.9);
@@ -114,6 +117,7 @@ html.light {
   --color-track: rgba(60, 60, 67, 0.12);
   --color-glass: rgba(255, 255, 255, 0.72);
   --color-glass-line: rgba(255, 255, 255, 0.9);
+  --scrollbar-thumb: rgba(60, 60, 67, 0.34);
   --color-glass-frame: rgba(255, 255, 255, 0.9);
   /*
    * Code surfaces flip to a light matte palette: the dark defaults above read
@@ -398,19 +402,68 @@ dialog.canvas-backdrop::backdrop {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
 }
 
-/* Scrollbar subtlety on mobile & desktop */
+/*
+ * Scrollbars
+ *
+ * The standard properties come first: `scrollbar-color` paints the thumb and
+ * the track, `scrollbar-width` sets the thickness. The WebKit pseudo
+ * elements stay as a fallback for engines without `scrollbar-color`.
+ */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.22);
+  background: var(--scrollbar-thumb);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: var(--scrollbar-track);
+}
+
+/* Engines that know `scrollbar-width` but not `scrollbar-color` would
+   otherwise drop the custom thumb; let them keep the WebKit rules. */
+@supports not (scrollbar-color: auto) {
+  * {
+    scrollbar-width: auto;
+  }
+}
+
+/*
+ * Native popovers
+ *
+ * The UA sheet places every popover in the centre of the viewport
+ * (`inset: 0; margin: auto`). Menus and autocomplete panels are placed by
+ * script instead, so those defaults have to go.
+ */
+.popover-anchored {
+  margin: 0;
+  inset: auto;
+  position: fixed;
+}
+
+/*
+ * Motion
+ *
+ * Users who ask the system for less motion get none: transitions and
+ * keyframe animations are cut short everywhere, spinners included.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /*
@@ -445,6 +498,59 @@ html.light .code-block .hljs-literal,
 html.light .code-block .hljs-name,
 html.light .code-block .hljs-params {
   color: #3d6a8a !important;
+}
+
+/*
+ * Loading mark — kept in sync with the boot splash in index.html.
+ *
+ * The logo breathes while a thin accent arc turns around it: the mark stays
+ * recognisable, and the motion says "working" without a spinner cut-out.
+ */
+.logo-loader {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+
+.logo-loader-mark {
+  width: 100%;
+  height: 100%;
+  animation: logo-breathe 1.8s ease-in-out infinite;
+}
+
+.logo-loader-arc {
+  position: absolute;
+  inset: -7px;
+  border: 1.5px solid transparent;
+  border-top-color: var(--color-accent);
+  border-right-color: color-mix(in oklab, var(--color-accent) 35%, transparent);
+  border-radius: 9999px;
+  animation: logo-arc 1.4s linear infinite;
+}
+
+@keyframes logo-breathe {
+  0%,
+  100% {
+    transform: scale(0.94);
+    opacity: 0.82;
+  }
+  50% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes logo-arc {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes logo-fade {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
 }
 
 /*

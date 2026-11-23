@@ -19,6 +19,77 @@
     <title>AngryUI · Antigravity Remote</title>
   </head>
   <body class="antialiased">
+    <!--
+      Boot splash: paints before the JS bundle runs, then App fades it out.
+      The visuals mirror `.logo-loader` in index.css — keep the two in sync.
+    -->
+    <div id="boot-splash" aria-hidden="true">
+      <span class="boot-loader">
+        <img src="/icon.png" alt="" width="56" height="56" />
+        <span class="boot-arc"></span>
+      </span>
+    </div>
+    <style>
+      #boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: grid;
+        place-items: center;
+        background: #0b0b0d;
+        transition: opacity 0.25s ease;
+      }
+      html.light #boot-splash {
+        background: #e8e8ec;
+      }
+      #boot-splash .boot-loader {
+        position: relative;
+        display: inline-grid;
+        place-items: center;
+        width: 56px;
+        height: 56px;
+      }
+      #boot-splash img {
+        width: 100%;
+        height: 100%;
+        animation: boot-breathe 1.8s ease-in-out infinite;
+      }
+      #boot-splash .boot-arc {
+        position: absolute;
+        inset: -7px;
+        border: 1.5px solid transparent;
+        border-top-color: #be5754;
+        border-right-color: rgba(190, 87, 84, 0.35);
+        border-radius: 9999px;
+        animation: boot-arc 1.4s linear infinite;
+      }
+      #boot-splash.is-done {
+        opacity: 0;
+        pointer-events: none;
+      }
+      @keyframes boot-breathe {
+        0%,
+        100% {
+          transform: scale(0.94);
+          opacity: 0.82;
+        }
+        50% {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+      @keyframes boot-arc {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot-splash img,
+        #boot-splash .boot-arc {
+          animation: none;
+        }
+      }
+    </style>
 
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

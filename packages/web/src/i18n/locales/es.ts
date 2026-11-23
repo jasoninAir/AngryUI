@@ -329,4 +329,6 @@ export const es = {
   'outline.reply': 'Respuesta',
   'outline.pinToDrawer': 'Abrir en el panel',
   'outline.streaming': 'Generando',
+  'md.codeBlockRegion': 'Bloque de código ({lang})',
+  'app.loading': 'Cargando…',
 } satisfies Record<MessageKey, string>;
