@@ -15,7 +15,7 @@ export function App() {
   }, [init]);
 
   return (
-    <div className="flex h-[var(--vhp)] w-full max-w-full overflow-hidden bg-transparent text-ink">
+    <div className="app-shell flex w-full max-w-full overflow-hidden bg-transparent text-ink">
       <SidebarDrawer />
       <div className="flex min-w-0 flex-1 overflow-hidden">
         <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-page">
