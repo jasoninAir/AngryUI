@@ -4,6 +4,9 @@ import { useOutlineStore, type OutlineTurn } from '../stores/outlineStore';
 
 /** How far below the top of the viewport a heading counts as "current". */
 const ACTIVE_PROBE_OFFSET = 120;
+/** Prefix of the DOM id of a turn in the conversation. */
+const TURN_ID_PREFIX = 'outline-turn-';
+
 /** Delay before the outline is re-extracted while the agent is streaming. */
 const EXTRACT_DEBOUNCE_MS = 250;
 
@@ -43,11 +46,14 @@ export function useReadingOutline({
   const jump = useOutlineStore((s) => s.jump);
 
   const turnsRef = useRef<OutlineTurn[]>([]);
+  /** The turns that are currently rendered, in document order. */
+  const renderedTurnsRef = useRef<OutlineTurn[]>([]);
   const frameRef = useRef<number | null>(null);
   const extractTimerRef = useRef<number | null>(null);
   const pendingJumpRef = useRef<string | null>(null);
   const ensureMessageRef = useRef(onEnsureMessage);
   ensureMessageRef.current = onEnsureMessage;
+  const updateActiveRef = useRef<() => void>(() => {});
 
   const labelFor = useCallback(
     (msg: ChatMessage): string => {
@@ -77,7 +83,7 @@ export function useReadingOutline({
     if (!el) return;
     const base = el.getBoundingClientRect().top - el.scrollTop;
     const labels = new Map(messages.map((msg) => [msg.id, labelFor(msg)]));
-    const turns: OutlineTurn[] = [];
+    const rendered = new Map<string, OutlineTurn>();
 
     el.querySelectorAll<HTMLElement>('[data-outline-msg]').forEach((node) => {
       const id = node.dataset.outlineMsg;
@@ -98,7 +104,7 @@ export function useReadingOutline({
       const domLabel = firstLine(
         headings[0]?.text || node.textContent || '',
       );
-      turns.push({
+      rendered.set(id, {
         id,
         role,
         label: labels.get(id) || domLabel,
@@ -107,8 +113,25 @@ export function useReadingOutline({
       });
     });
 
+    // The turn axis covers the whole conversation, not only the window that
+    // happens to be rendered: older turns carry their label but no headings
+    // until they are pulled into the window.
+    const turns: OutlineTurn[] = messages.map((msg) => {
+      const known = rendered.get(msg.id);
+      if (known) return known;
+      return {
+        id: msg.id,
+        role: msg.role === 'user' ? 'user' : 'assistant',
+        label: labelFor(msg),
+        top: Number.POSITIVE_INFINITY,
+        headings: [],
+      };
+    });
+
+    renderedTurnsRef.current = [...rendered.values()];
     turnsRef.current = turns;
     setTurns(turns);
+    updateActiveRef.current();
 
     // A jump that was waiting for the message to be rendered can go out now.
     if (pendingJumpRef.current) {
@@ -137,7 +160,7 @@ export function useReadingOutline({
     const el = scrollRef.current;
     if (!el) return;
     const probe = el.scrollTop + ACTIVE_PROBE_OFFSET;
-    const turns = turnsRef.current;
+    const turns = renderedTurnsRef.current;
     let activeTurn: OutlineTurn | null = null;
     let activeHeadingId: string | null = null;
     for (const turn of turns) {
@@ -150,6 +173,8 @@ export function useReadingOutline({
     }
     setActive(activeTurn?.id ?? null, activeHeadingId);
   }, [scrollRef, setActive]);
+
+  updateActiveRef.current = updateActive;
 
   const handleScroll = useCallback(() => {
     if (frameRef.current !== null) return;
@@ -204,7 +229,9 @@ export function useReadingOutline({
     }
     // The message is not rendered yet: open the window that contains it and
     // try again once the DOM catches up.
-    const messageId = target.replace(/-h\d+$/, '');
+    const messageId = target.startsWith(TURN_ID_PREFIX)
+      ? target.slice(TURN_ID_PREFIX.length)
+      : target.replace(/-h\d+$/, '');
     const index = messages.findIndex((msg) => msg.id === messageId);
     if (index < 0) return;
     pendingJumpRef.current = target;

@@ -65,6 +65,8 @@ export function MinimapTicks() {
 
   const ticks: Tick[] = [];
   for (const turn of turns) {
+    // Turns outside the rendered window have no position to draw at.
+    if (!Number.isFinite(turn.top)) continue;
     ticks.push({
       id: turn.id,
       top: turn.top,
