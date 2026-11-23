@@ -309,6 +309,35 @@ textarea {
   font-size: max(1rem, 16px);
 }
 
+/*
+ * Native modal dialogs. The panel styles itself, so the UA box is reset; the
+ * top layer, focus trap and inert background come from showModal().
+ */
+dialog {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  background: transparent;
+  color: inherit;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* Side panels blur the page into a canvas-toned wash instead of darkening it. */
+dialog.canvas-backdrop::backdrop {
+  background: color-mix(in oklab, var(--color-canvas) 85%, transparent);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+}
+
 .safe-top {
   padding-top: env(safe-area-inset-top, 0px);
 }

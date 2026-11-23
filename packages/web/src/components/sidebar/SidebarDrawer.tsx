@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { useT, type Locale } from '../../i18n';
 import { useMediaQuery } from '../../lib/useMediaQuery';
+import { useModalDialog } from '../../lib/useModalDialog';
 import { useResizableWidth } from '../../lib/useResizableWidth';
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
@@ -183,6 +184,7 @@ function DirBrowserModal({
   const [manualPath, setManualPath] = useState(initialPath || '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dirDialogRef = useModalDialog<HTMLDialogElement>(true);
 
   const loadDir = async (target?: string) => {
     setLoading(true);
@@ -217,7 +219,17 @@ function DirBrowserModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-xs sm:items-center">
+    <dialog
+      ref={dirDialogRef}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === dirDialogRef.current) onClose();
+      }}
+      className="fixed inset-0 m-0 flex h-full max-h-none w-full max-w-none items-end justify-center bg-transparent p-0 sm:items-center"
+    >
       <div className="safe-bottom flex max-h-[85dvh] w-full max-w-lg flex-col rounded-t-2xl border border-line bg-surface shadow-2xl sm:rounded-2xl">
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <h3 className="text-sm font-semibold text-ink">{title}</h3>
@@ -302,7 +314,7 @@ function DirBrowserModal({
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 
@@ -321,6 +333,7 @@ function AddWorkspaceModal({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const addWsDialogRef = useModalDialog<HTMLDialogElement>(true);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -341,7 +354,17 @@ function AddWorkspaceModal({
 
   return (
     <>
-      <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-xs sm:items-center">
+      <dialog
+        ref={addWsDialogRef}
+        onCancel={(e) => {
+          e.preventDefault();
+          onClose();
+        }}
+        onClick={(e) => {
+          if (e.target === addWsDialogRef.current) onClose();
+        }}
+        className="fixed inset-0 m-0 flex h-full max-h-none w-full max-w-none items-end justify-center bg-transparent p-0 sm:items-center"
+      >
         <form
           onSubmit={(e) => void handleSubmit(e)}
           className="safe-bottom w-full max-w-md space-y-4 rounded-t-2xl border border-line bg-surface p-4 shadow-2xl sm:rounded-2xl"
@@ -407,7 +430,7 @@ function AddWorkspaceModal({
             </button>
           </div>
         </form>
-      </div>
+      </dialog>
 
       {pickerOpen && (
         <DirBrowserModal
@@ -464,6 +487,7 @@ export function SidebarDrawer() {
   /** Wide layout: the drawer either sits pinned beside the page or collapses
    *  into a narrow icon rail. Narrow layout: it slides over the page. */
   const isWide = useMediaQuery('(min-width: 1024px)');
+  const drawerDialogRef = useModalDialog<HTMLDialogElement>(sidebarOpen && !isWide);
   const sidebarResize = useResizableWidth({
     storageKey: 'agy_acp_sidebar_width',
     initial: 320,
@@ -1116,17 +1140,24 @@ export function SidebarDrawer() {
         </aside>
       )}
 
-      {/* Narrow layout: the drawer slides over the page */}
-      {sidebarOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div
-            className="fixed inset-0 bg-canvas/85 backdrop-blur-2xl"
-            onClick={() => setSidebarOpen(false)}
-          />
-          <aside className="safe-top safe-bottom glass-frame glass-edge relative z-10 flex h-full w-[86vw] max-w-sm flex-col overflow-hidden rounded-r-2xl border-r border-[0.5px] border-line shadow-2xl">
+      {/* Narrow layout: the drawer slides over the page as a modal dialog, so
+          the page behind it is inert and focus stays inside the drawer. */}
+      {sidebarOpen && !isWide && (
+        <dialog
+          ref={drawerDialogRef}
+          onCancel={(e) => {
+            e.preventDefault();
+            setSidebarOpen(false);
+          }}
+          onClick={(e) => {
+            if (e.target === drawerDialogRef.current) setSidebarOpen(false);
+          }}
+          className="canvas-backdrop fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0"
+        >
+          <aside className="safe-top safe-bottom glass-frame glass-edge relative flex h-full w-[86vw] max-w-sm flex-col overflow-hidden rounded-r-2xl border-r border-[0.5px] border-line shadow-2xl">
             {sidebarBody}
           </aside>
-        </div>
+        </dialog>
       )}
 
       {addWsOpen && (

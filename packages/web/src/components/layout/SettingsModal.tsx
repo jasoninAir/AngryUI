@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { LOCALES, useT, type MessageKey } from '../../i18n';
+import { useModalDialog } from '../../lib/useModalDialog';
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
 import type { SkillEntry } from '@agy-acp/shared';
@@ -47,6 +48,7 @@ export function SettingsModal() {
   const [draftDefaults, setDraftDefaults] = useState<Record<string, string>>(
     () => health?.sessionDefaults ?? {},
   );
+  const dialogRef = useModalDialog<HTMLDialogElement>(settingsOpen);
 
   const activeSessionId = useAppStore((s) => s.activeSessionId);
   const snapshots = useAppStore((s) => s.snapshots);
@@ -119,15 +121,6 @@ export function SettingsModal() {
     }
   };
 
-  useEffect(() => {
-    if (!settingsOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSettingsOpen(false);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [settingsOpen, setSettingsOpen]);
-
   if (!settingsOpen) return null;
 
   const skipPermissions = health?.dangerouslySkipPermissions ?? true;
@@ -146,7 +139,17 @@ export function SettingsModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center">
+    <dialog
+      ref={dialogRef}
+      onCancel={(e) => {
+        e.preventDefault();
+        setSettingsOpen(false);
+      }}
+      onClick={(e) => {
+        if (e.target === dialogRef.current) setSettingsOpen(false);
+      }}
+      className="fixed inset-0 m-0 flex h-full max-h-none w-full max-w-none items-end justify-center bg-transparent p-0 sm:items-center"
+    >
       <div className="safe-bottom flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-2xl shadow-black/50 sm:rounded-2xl">
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
           <div className="flex items-center gap-2">
@@ -472,6 +475,6 @@ export function SettingsModal() {
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useMediaQuery } from '../../lib/useMediaQuery';
+import { useModalDialog } from '../../lib/useModalDialog';
 import { useResizableWidth } from '../../lib/useResizableWidth';
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
@@ -214,6 +215,7 @@ export function InspectorDrawer() {
   const inspectorPinned = useAppStore((s) => s.inspectorPinned);
   const setInspectorPinned = useAppStore((s) => s.setInspectorPinned);
   const isWide = useMediaQuery('(min-width: 1024px)');
+  const inspectorDialogRef = useModalDialog<HTMLDialogElement>(inspectorOpen);
   const inspectorResize = useResizableWidth({
     storageKey: 'agy_acp_inspector_width',
     initial: 560,
@@ -777,14 +779,20 @@ export function InspectorDrawer() {
   }
 
   return (
-    <div className="fixed inset-0 z-40">
-      <div
-        className="fixed inset-0 bg-canvas/85 backdrop-blur-2xl"
-        onClick={() => setInspectorOpen(false)}
-      />
+    <dialog
+      ref={inspectorDialogRef}
+      onCancel={(e) => {
+        e.preventDefault();
+        setInspectorOpen(false);
+      }}
+      onClick={(e) => {
+        if (e.target === inspectorDialogRef.current) setInspectorOpen(false);
+      }}
+      className="canvas-backdrop fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0"
+    >
       <div className="relative ml-auto h-full w-full max-w-2xl overflow-hidden rounded-l-2xl">
         {panel}
       </div>
-    </div>
+    </dialog>
   );
 }
