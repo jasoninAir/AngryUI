@@ -740,13 +740,19 @@ export function ChatStream() {
         </div>
       </div>
 
-      {/* Jump controls: appear only while the user is away from either end. */}
+      {/* Jump controls: appear only while the user is away from either end.
+          While hidden they are `inert` and `invisible`, so they stay out of the
+          tab order and the accessibility tree instead of being tabbable
+          ghosts; `visibility` flips at the end of the transition. */}
       <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center gap-2 px-3">
         <button
           type="button"
           onClick={() => scrollToTop()}
-          className={`glass glass-edge pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition-all duration-200 hover:text-ink ${
-            distanceFromTop > 240 ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-2 opacity-0'
+          inert={distanceFromTop <= 240}
+          className={`glass glass-edge pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition-[opacity,translate,visibility] duration-200 hover:text-ink ${
+            distanceFromTop > 240
+              ? 'visible translate-y-0 opacity-100'
+              : 'invisible translate-y-2 opacity-0'
           }`}
           aria-label={t('chat.jumpToOldest')}
           title={t('chat.jumpToOldest')}
@@ -756,8 +762,11 @@ export function ChatStream() {
         <button
           type="button"
           onClick={() => scrollToBottom()}
-          className={`glass glass-edge pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition-all duration-200 hover:text-ink ${
-            distanceFromBottom > 240 ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-2 opacity-0'
+          inert={distanceFromBottom <= 240}
+          className={`glass glass-edge pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition-[opacity,translate,visibility] duration-200 hover:text-ink ${
+            distanceFromBottom > 240
+              ? 'visible translate-y-0 opacity-100'
+              : 'invisible translate-y-2 opacity-0'
           }`}
           aria-label={t('chat.jumpToLatest')}
           title={t('chat.jumpToLatest')}
