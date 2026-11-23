@@ -186,7 +186,7 @@ export function SettingsModal() {
             <div className="text-ink-3">{t('settings.authHealth')}</div>
             <div
               className={`text-right font-medium ${
-                health?.authHealthy ? 'text-emerald-400' : 'text-amber-400'
+                health?.authHealthy ? 'text-success' : 'text-warning'
               }`}
             >
               {health?.authHealthy ? t('settings.authHealthy') : t('settings.authUnhealthy')}
@@ -205,7 +205,7 @@ export function SettingsModal() {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-ink">
-                  <ShieldOff className="h-3.5 w-3.5 text-amber-300" />
+                  <ShieldOff className="h-3.5 w-3.5 text-warning" />
                   {t('settings.skipAll')}
                 </div>
                 <div className="mt-1 text-[11px] leading-relaxed text-ink-3">
@@ -220,7 +220,7 @@ export function SettingsModal() {
                 disabled={saving}
                 onClick={() => void toggleSkipPermissions()}
                 className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${
-                  skipPermissions ? 'bg-sky-500' : 'bg-slate-700'
+                  skipPermissions ? 'bg-accent' : 'bg-raised'
                 }`}
               >
                 <span
@@ -233,7 +233,7 @@ export function SettingsModal() {
             <div className="mt-2 text-[11px] text-ink-3">
               {skipPermissions ? t('settings.skipOn') : t('settings.skipOff')}
             </div>
-            {error && <div className="mt-1 text-[11px] text-rose-400">{error}</div>}
+            {error && <div className="mt-1 text-[11px] text-danger">{error}</div>}
           </div>
 
           <div className="rounded-xl border border-line bg-canvas/40 p-3.5">
@@ -270,7 +270,7 @@ export function SettingsModal() {
               )}
             </div>
             <div className="mt-3 flex items-center justify-end gap-2">
-              {savedHint && <span className="text-[11px] text-emerald-400">{savedHint}</span>}
+              {savedHint && <span className="text-[11px] text-success">{savedHint}</span>}
               <button
                 type="button"
                 disabled={savingDefaults}

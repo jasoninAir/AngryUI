@@ -4,9 +4,9 @@
   "description": "基于 Antigravity ACP 协议的本机单端口移动端遥控台",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0a0b0e",
-  "theme_color": "#0a0b0e",
-  "orientation": "portrait-primary",
+  "background_color": "#1c1c1e",
+  "theme_color": "#1c1c1e",
+  "orientation": "any",
   "icons": [
     {
       "src": "/pwa-192.png",

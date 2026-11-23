@@ -1,9 +1,19 @@
-const CACHE_NAME = 'agy-acp-shell-v1';
+const CACHE_NAME = 'agy-acp-shell-v2';
+const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/icon.png'];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(['/manifest.webmanifest', '/icon.svg'])),
+    caches.open(CACHE_NAME).then((cache) =>
+      // addAll() rejects as a whole if any URL 404s, so add them one by one.
+      Promise.all(
+        SHELL_ASSETS.map((url) =>
+          cache.add(url).catch(() => {
+            /* a missing shell asset must not abort the install */
+          }),
+        ),
+      ),
+    ),
   );
 });
 

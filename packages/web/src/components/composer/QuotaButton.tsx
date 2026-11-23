@@ -41,18 +41,18 @@ function countdownLabel(t: Translate, resetAt: string | null | undefined): strin
 
 function barColor(percent: number | null): string {
   if (percent === null) return 'bg-track';
-  if (percent <= 5) return 'bg-rose-500';
-  if (percent <= 20) return 'bg-amber-500';
+  if (percent <= 5) return 'bg-danger';
+  if (percent <= 20) return 'bg-warning';
   if (percent <= 50) return 'bg-accent';
-  return 'bg-emerald-500';
+  return 'bg-success';
 }
 
 function textColor(percent: number | null): string {
   if (percent === null) return 'text-ink-3';
-  if (percent <= 5) return 'text-rose-400';
-  if (percent <= 20) return 'text-amber-400';
+  if (percent <= 5) return 'text-danger';
+  if (percent <= 20) return 'text-warning';
   if (percent <= 50) return 'text-accent';
-  return 'text-emerald-400';
+  return 'text-success';
 }
 
 function lowestPercent(groups: QuotaGroup[]): number | null {
@@ -159,7 +159,7 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
 
           <div className="max-h-72 overflow-y-auto px-3.5 py-3">
             {available && quota?.stale ? (
-              <div className="mb-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-200/90">
+              <div className="mb-3 rounded-lg border border-warning/25 bg-warning/10 px-2.5 py-2 text-[11px] leading-relaxed text-warning/90">
                 {t('quota.staleNotice', {
                   time: quota.updatedAt
                     ? new Date(quota.updatedAt).toLocaleString(locale, { hour12: false })
@@ -168,7 +168,7 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
               </div>
             ) : null}
             {available && quota?.source === 'cli' ? (
-              <div className="mb-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-200/90">
+              <div className="mb-3 rounded-lg border border-warning/25 bg-warning/10 px-2.5 py-2 text-[11px] leading-relaxed text-warning/90">
                 {t('quota.cliFallback')}
               </div>
             ) : null}

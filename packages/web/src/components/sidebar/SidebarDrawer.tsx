@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SessionListItem, Workspace } from '@agy-acp/shared';
 import {
+  Activity,
   AlertCircle,
   Archive,
   ArchiveRestore,
@@ -11,6 +12,7 @@ import {
   Folder,
   FolderOpen,
   FolderPlus,
+  FolderTree,
   Github,
   Loader2,
   Pencil,
@@ -58,7 +60,7 @@ function SessionStatusIcon({
   if (session.status === 'awaiting_permission' || session.pendingPermissionCount > 0) {
     return (
       <ShieldAlert
-        className="h-3.5 w-3.5 shrink-0 animate-pulse text-rose-400"
+        className="h-3.5 w-3.5 shrink-0 animate-pulse text-danger"
         aria-label={t('status.iconAwaiting')}
       />
     );
@@ -66,23 +68,23 @@ function SessionStatusIcon({
   if (session.status === 'running') {
     return (
       <Loader2
-        className="h-3.5 w-3.5 shrink-0 animate-spin text-sky-400"
+        className="h-3.5 w-3.5 shrink-0 animate-spin text-accent"
         aria-label={t('status.iconWorking')}
       />
     );
   }
   if (session.status === 'error') {
-    return <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-label={t('status.iconError')} />;
+    return <AlertCircle className="h-3.5 w-3.5 shrink-0 text-warning" aria-label={t('status.iconError')} />;
   }
   if (unread || session.hasCompletedWork) {
     return (
       <span className="relative flex shrink-0 items-center justify-center">
         <CheckCircle2
-          className={`h-3.5 w-3.5 ${unread ? 'text-emerald-400' : 'text-emerald-500/85'}`}
+          className={`h-3.5 w-3.5 ${unread ? 'text-success' : 'text-success/85'}`}
           aria-label={t('status.iconCompleted')}
         />
         {unread && (
-          <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-slate-950" />
+          <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-success ring-2 ring-canvas" />
         )}
       </span>
     );
@@ -90,17 +92,17 @@ function SessionStatusIcon({
   if (session.isLoaded) {
     return (
       <span
-        className="inline-block h-2 w-2 shrink-0 rounded-full bg-sky-400/80"
+        className="inline-block h-2 w-2 shrink-0 rounded-full bg-accent/80"
         aria-label={t('status.iconLoaded')}
       />
     );
   }
   if (session.archived) {
-    return <Archive className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-label={t('status.archived')} />;
+    return <Archive className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-label={t('status.archived')} />;
   }
   return (
     <CheckCircle2
-      className="h-3.5 w-3.5 shrink-0 text-slate-500/75"
+      className="h-3.5 w-3.5 shrink-0 text-ink-3/75"
       aria-label={t('status.iconHistory')}
     />
   );
@@ -110,50 +112,50 @@ function StatusBadge({ session, unread }: { session: SessionListItem; unread: bo
   const t = useT();
   if (session.status === 'awaiting_permission' || session.pendingPermissionCount > 0) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-medium text-rose-300">
-        <span className="h-1.5 w-1.5 animate-ping rounded-full bg-rose-400" />
+      <span className="inline-flex items-center gap-1 rounded-full bg-danger/20 px-1.5 py-0.5 text-caption-3 font-medium text-danger">
+        <span className="h-1.5 w-1.5 animate-ping rounded-full bg-danger" />
         {t('status.awaitingPermission')}
       </span>
     );
   }
   if (session.status === 'running') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-medium text-sky-300">
+      <span className="inline-flex items-center gap-1 rounded-full bg-accent/20 px-1.5 py-0.5 text-caption-3 font-medium text-accent">
         {t('status.running')}
       </span>
     );
   }
   if (session.status === 'error') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+      <span className="inline-flex items-center gap-1 rounded-full bg-warning/20 px-1.5 py-0.5 text-caption-3 font-medium text-warning">
         {t('status.error')}
       </span>
     );
   }
   if (unread) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
+      <span className="inline-flex items-center gap-1 rounded-full bg-success/20 px-1.5 py-0.5 text-caption-3 font-medium text-success">
         {t('status.newResult')}
       </span>
     );
   }
   if (session.hasCompletedWork) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
+      <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-1.5 py-0.5 text-caption-3 font-medium text-success">
         {t('status.completed')}
       </span>
     );
   }
   if (session.isLoaded) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium text-sky-300">
+      <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-1.5 py-0.5 text-caption-3 font-medium text-accent">
         {t('status.standby')}
       </span>
     );
   }
   if (session.archived) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">
+      <span className="inline-flex items-center gap-1 rounded-full bg-fill px-1.5 py-0.5 text-caption-3 font-medium text-ink-2">
         {t('status.archived')}
       </span>
     );
@@ -214,37 +216,37 @@ function DirBrowserModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-xs sm:items-center">
-      <div className="safe-bottom flex max-h-[85dvh] w-full max-w-lg flex-col rounded-t-2xl border border-slate-800 bg-slate-900 shadow-2xl sm:rounded-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-          <h3 className="text-sm font-semibold text-white">{title}</h3>
+      <div className="safe-bottom flex max-h-[85dvh] w-full max-w-lg flex-col rounded-t-2xl border border-line bg-surface shadow-2xl sm:rounded-2xl">
+        <div className="flex items-center justify-between border-b border-line px-4 py-3">
+          <h3 className="text-sm font-semibold text-ink">{title}</h3>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-slate-400 hover:bg-slate-800"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-ink-2 hover:bg-fill"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="space-y-2 border-b border-slate-800 p-3">
-          <label className="block text-[11px] font-medium text-slate-400">{t('dirBrowser.pathLabel')}</label>
+        <div className="space-y-2 border-b border-line p-3">
+          <label className="block text-[11px] font-medium text-ink-2">{t('dirBrowser.pathLabel')}</label>
           <div className="flex gap-2">
             <input
               type="text"
               value={manualPath}
               onChange={(e) => setManualPath(e.target.value)}
               placeholder="/Users/..."
-              className="min-h-[40px] flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-slate-100 outline-none focus:border-sky-500"
+              className="min-h-[40px] flex-1 rounded-lg border border-line-strong bg-fill px-3 text-xs text-ink outline-none focus:border-accent"
             />
             <button
               type="button"
               onClick={() => void loadDir(manualPath)}
-              className="min-h-[40px] rounded-lg border border-slate-700 bg-slate-800 px-3 text-xs text-slate-200 hover:bg-slate-700"
+              className="min-h-[40px] rounded-lg border border-line-strong bg-fill px-3 text-xs text-ink hover:bg-raised"
             >
               {t('dirBrowser.go')}
             </button>
           </div>
-          {error && <div className="text-xs text-rose-400">{error}</div>}
+          {error && <div className="text-xs text-danger">{error}</div>}
         </div>
 
         <div className="flex-1 overflow-y-auto p-2 space-y-1">
@@ -252,39 +254,39 @@ function DirBrowserModal({
             <button
               type="button"
               onClick={() => void loadDir(parentPath)}
-              className="flex min-h-[44px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs text-sky-300 hover:bg-slate-800"
+              className="flex min-h-[44px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs text-accent hover:bg-fill"
             >
               <FolderOpen className="h-4 w-4 shrink-0" />
               <span>{t('dirBrowser.parent')}</span>
             </button>
           )}
           {loading ? (
-            <div className="flex items-center justify-center py-8 text-xs text-slate-400">
+            <div className="flex items-center justify-center py-8 text-xs text-ink-2">
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               {t('dirBrowser.loading')}
             </div>
           ) : dirs.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-500">{t('dirBrowser.empty')}</div>
+            <div className="py-8 text-center text-xs text-ink-3">{t('dirBrowser.empty')}</div>
           ) : (
             dirs.map((dir) => (
               <button
                 key={dir.path}
                 type="button"
                 onClick={() => void loadDir(dir.path)}
-                className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-slate-200 hover:bg-slate-800 active:bg-slate-700"
+                className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-ink hover:bg-fill active:bg-raised"
               >
-                <Folder className="h-4 w-4 shrink-0 text-amber-400/80" />
+                <Folder className="h-4 w-4 shrink-0 text-warning/80" />
                 <span className="truncate">{dir.name}</span>
               </button>
             ))
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-slate-800 p-3">
+        <div className="flex items-center justify-end gap-2 border-t border-line p-3">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] rounded-xl px-4 text-xs font-medium text-slate-300 hover:bg-slate-800"
+            className="min-h-[44px] rounded-xl px-4 text-xs font-medium text-ink-2 hover:bg-fill"
           >
             {t('common.cancel')}
           </button>
@@ -292,7 +294,7 @@ function DirBrowserModal({
             type="button"
             disabled={loading}
             onClick={() => void handleConfirm()}
-            className="min-h-[44px] rounded-xl bg-sky-500 px-4 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-50"
+            className="min-h-[44px] rounded-xl bg-accent px-4 text-xs font-semibold text-on-accent hover:bg-accent/85 disabled:opacity-50"
           >
             {t('dirBrowser.select')}
           </button>
@@ -340,33 +342,33 @@ function AddWorkspaceModal({
       <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-xs sm:items-center">
         <form
           onSubmit={(e) => void handleSubmit(e)}
-          className="safe-bottom w-full max-w-md space-y-4 rounded-t-2xl border border-slate-800 bg-slate-900 p-4 shadow-2xl sm:rounded-2xl"
+          className="safe-bottom w-full max-w-md space-y-4 rounded-t-2xl border border-line bg-surface p-4 shadow-2xl sm:rounded-2xl"
         >
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-white">{t('addWs.title')}</h3>
+            <h3 className="text-sm font-semibold text-ink">{t('addWs.title')}</h3>
             <button
               type="button"
               onClick={onClose}
-              className="flex h-10 w-10 items-center justify-center rounded-full text-slate-400 hover:bg-slate-800"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-ink-2 hover:bg-fill"
             >
               <X className="h-5 w-5" />
             </button>
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-slate-300">{t('addWs.pathLabel')}</label>
+            <label className="block text-xs font-medium text-ink-2">{t('addWs.pathLabel')}</label>
             <div className="flex gap-2">
               <input
                 type="text"
                 value={selectedPath}
                 onChange={(e) => setSelectedPath(e.target.value)}
                 placeholder="/Users/jason/myprojects/..."
-                className="min-h-[44px] flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 text-xs text-slate-100 outline-none focus:border-sky-500"
+                className="min-h-[44px] flex-1 rounded-xl border border-line-strong bg-fill px-3 text-xs text-ink outline-none focus:border-accent"
               />
               <button
                 type="button"
                 onClick={() => setPickerOpen(true)}
-                className="min-h-[44px] shrink-0 rounded-xl border border-slate-700 bg-slate-800 px-3 text-xs font-medium text-slate-200 hover:bg-slate-700"
+                className="min-h-[44px] shrink-0 rounded-xl border border-line-strong bg-fill px-3 text-xs font-medium text-ink hover:bg-raised"
               >
                 {t('addWs.browse')}
               </button>
@@ -374,30 +376,30 @@ function AddWorkspaceModal({
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-slate-300">{t('addWs.aliasLabel')}</label>
+            <label className="block text-xs font-medium text-ink-2">{t('addWs.aliasLabel')}</label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t('addWs.aliasPlaceholder')}
-              className="min-h-[44px] w-full rounded-xl border border-slate-700 bg-slate-950 px-3 text-xs text-slate-100 outline-none focus:border-sky-500"
+              className="min-h-[44px] w-full rounded-xl border border-line-strong bg-fill px-3 text-xs text-ink outline-none focus:border-accent"
             />
           </div>
 
-          {error && <div className="text-xs text-rose-400">{error}</div>}
+          {error && <div className="text-xs text-danger">{error}</div>}
 
           <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[44px] rounded-xl px-4 text-xs text-slate-300 hover:bg-slate-800"
+              className="min-h-[44px] rounded-xl px-4 text-xs text-ink-2 hover:bg-fill"
             >
               {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="min-h-[44px] rounded-xl bg-sky-500 px-5 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-50"
+              className="min-h-[44px] rounded-xl bg-accent px-5 text-xs font-semibold text-on-accent hover:bg-accent/85 disabled:opacity-50"
             >
               {submitting ? t('addWs.adding') : t('addWs.confirm')}
             </button>
@@ -553,40 +555,19 @@ export function SidebarDrawer() {
 
   const sidebarBody = (
     <>
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-line px-3.5 py-3">
-        <div className="flex shrink-0 items-center gap-2">
-          <img
-            src="/icon.png"
-            alt={t('sidebar.title')}
-            title={t('sidebar.title')}
-            className="h-8 w-8 shrink-0"
-          />
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setShowArchived(!showArchived)}
-            className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
-              showArchived
-                ? 'bg-amber-500/15 text-amber-200'
-                : 'text-ink-3 hover:bg-veil hover:text-ink-2'
-            }`}
-            aria-label={showArchived ? t('sidebar.active') : t('sidebar.archived')}
-            title={
-              showArchived
-                ? t('sidebar.active')
-                : totalArchivedCount > 0
-                  ? t('sidebar.archivedCount', { count: totalArchivedCount })
-                  : t('sidebar.archived')
-            }
-          >
-            <Archive className="h-3.5 w-3.5" />
-          </button>
+      {/* Header: the mark anchors the top, the actions sit bottom-right */}
+      <div className="flex min-h-[80px] items-end justify-between gap-3 px-4 pb-3">
+        <img
+          src="/icon.png"
+          alt={t('sidebar.title')}
+          title={t('sidebar.title')}
+          className="h-12 w-12 shrink-0 -translate-y-[2.5px]"
+        />
+        <div className="flex shrink-0 items-center gap-0.5">
           <button
             type="button"
             onClick={() => void handleRefresh()}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-veil hover:text-ink"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink"
             aria-label={t('sidebar.refresh')}
           >
             <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
@@ -594,7 +575,7 @@ export function SidebarDrawer() {
           <button
             type="button"
             onClick={() => setAddWsOpen(true)}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-accent transition-colors hover:bg-accent-soft"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-accent transition-colors hover:bg-accent-soft"
             aria-label={t('sidebar.addWorkspace')}
             title={t('sidebar.addWorkspace')}
           >
@@ -609,7 +590,7 @@ export function SidebarDrawer() {
                 setSidebarOpen(false);
               }
             }}
-            className={`hidden h-8 w-8 items-center justify-center rounded-md transition-colors lg:flex ${
+            className={`hidden h-9 w-9 items-center justify-center rounded-lg transition-colors lg:flex ${
               sidebarPinned
                 ? 'bg-accent-soft text-accent'
                 : 'text-ink-3 hover:bg-veil hover:text-ink'
@@ -622,7 +603,7 @@ export function SidebarDrawer() {
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className={`flex h-8 w-8 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-veil hover:text-ink ${
+            className={`flex h-9 w-9 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink ${
               sidebarPinned ? 'lg:hidden' : ''
             }`}
             aria-label={t('sidebar.close')}
@@ -632,38 +613,56 @@ export function SidebarDrawer() {
         </div>
       </div>
 
-      {/* Filter row */}
-      {!showArchived && (
-        <div className="flex items-center gap-1 border-b border-line px-3.5 py-2">
-          {(
-            [
-              { id: 'all', label: t('sidebar.filterAll') },
-              { id: 'starred', label: t('sidebar.filterStarred') },
-              { id: 'active', label: t('sidebar.filterActive') },
-            ] as const
-          ).map((item) => {
-            const selected = sessionFilter === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setSessionFilter(item.id)}
-                className={`rounded-md px-2 py-1 text-[11px] transition-colors ${
-                  selected ? 'bg-veil-strong text-ink' : 'text-ink-3 hover:text-ink-2'
-                }`}
-                aria-pressed={selected}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-          {sessionFilter !== 'all' && (
-            <span className="ml-auto text-[10px] text-ink-3">
-              {sessionFilter === 'starred' ? t('sidebar.filterStarredHint') : t('sidebar.filterActiveHint')}
-            </span>
-          )}
-        </div>
-      )}
+      {/* Scope row: projects / starred / active / archived, icon only */}
+      <div className="flex items-center gap-1 px-3.5 pb-2">
+        {(
+          [
+            { id: 'all', label: t('sidebar.filterAll'), Icon: FolderTree },
+            { id: 'starred', label: t('sidebar.filterStarred'), Icon: Star },
+            { id: 'active', label: t('sidebar.filterActive'), Icon: Activity },
+          ] as const
+        ).map((item) => {
+          const selected = sessionFilter === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setSessionFilter(item.id)}
+              className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
+                selected ? 'bg-accent-soft text-accent' : 'text-ink-3 hover:bg-veil hover:text-ink'
+              }`}
+              aria-label={item.label}
+              title={item.label}
+              aria-pressed={selected}
+            >
+              <item.Icon className="h-[18px] w-[18px]" />
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setShowArchived(!showArchived)}
+          className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
+            showArchived ? 'bg-accent-soft text-accent' : 'text-ink-3 hover:bg-veil hover:text-ink'
+          }`}
+          aria-label={showArchived ? t('sidebar.active') : t('sidebar.archived')}
+          title={
+            showArchived
+              ? t('sidebar.active')
+              : totalArchivedCount > 0
+                ? t('sidebar.archivedCount', { count: totalArchivedCount })
+                : t('sidebar.archived')
+          }
+          aria-pressed={showArchived}
+        >
+          <Archive className="h-[18px] w-[18px]" />
+        </button>
+        {sessionFilter !== 'all' && (
+          <span className="ml-auto truncate text-caption-2 text-ink-3">
+            {sessionFilter === 'starred' ? t('sidebar.filterStarredHint') : t('sidebar.filterActiveHint')}
+          </span>
+        )}
+      </div>
 
       {/* Workspace -> Sessions tree */}
       <div className="flex-1 space-y-5 overflow-y-auto px-3.5 py-4">
@@ -671,14 +670,14 @@ export function SidebarDrawer() {
           <button
             type="button"
             onClick={() => setAddWsOpen(true)}
-            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-dashed border-sky-500/40 bg-sky-500/5 px-3 py-3 text-xs font-medium text-sky-300 hover:bg-sky-500/15"
+            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-dashed border-accent/40 bg-accent/5 px-3 py-3 text-xs font-medium text-accent hover:bg-accent/15"
           >
             <FolderPlus className="h-4 w-4" />
             {t('sidebar.addFirstWorkspace')}
           </button>
         )}
         {showArchived && visibleGroups.length === 0 && (
-          <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-6 text-center text-xs text-slate-500">
+          <div className="rounded-xl border border-line bg-surface/40 p-6 text-center text-xs text-ink-3">
             {t('sidebar.noArchived')}
           </div>
         )}
@@ -692,7 +691,7 @@ export function SidebarDrawer() {
 
           return (
             <div key={group.id} className="overflow-hidden">
-              <div className="flex items-center justify-between gap-1 px-0.5 pb-1.5">
+              <div className="group/ws relative flex items-center justify-between gap-1 overflow-hidden px-0.5 pb-1.5">
                 {editingWorkspaceId === group.id ? (
                   <form
                     className="flex min-w-0 flex-1 items-center gap-1"
@@ -709,12 +708,12 @@ export function SidebarDrawer() {
                       onKeyDown={(e) => {
                         if (e.key === 'Escape') setEditingWorkspaceId(null);
                       }}
-                      className="min-w-0 flex-1 rounded-lg border border-sky-500/60 bg-slate-950 px-2 py-1 text-xs text-white outline-none"
+                      className="min-w-0 flex-1 rounded-lg border border-accent/60 bg-fill px-2 py-1 text-xs text-ink outline-none"
                       aria-label={t('sidebar.newWorkspaceName')}
                     />
                     <button
                       type="submit"
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500 text-slate-950"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent"
                       aria-label={t('sidebar.saveWorkspaceName')}
                     >
                       <Check className="h-3.5 w-3.5" />
@@ -722,7 +721,7 @@ export function SidebarDrawer() {
                     <button
                       type="button"
                       onClick={() => setEditingWorkspaceId(null)}
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-2 hover:bg-fill"
                       aria-label={t('sidebar.cancelRename')}
                     >
                       <X className="h-3.5 w-3.5" />
@@ -735,17 +734,17 @@ export function SidebarDrawer() {
                     className="flex min-h-[36px] min-w-0 flex-1 items-center gap-1.5 text-left"
                   >
                     {collapsed ? (
-                      <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+                      <ChevronRight className="h-4 w-4 shrink-0 text-ink-2" />
                     ) : (
-                      <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+                      <ChevronDown className="h-4 w-4 shrink-0 text-ink-2" />
                     )}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <span className="truncate text-[13px] font-medium tracking-tight text-ink">
+                        <span className="truncate text-subhead font-semibold tracking-tight text-ink">
                           {group.name}
                         </span>
                         {permCount > 0 && (
-                          <span className="shrink-0 rounded bg-rose-500/15 px-1.5 py-0.2 text-[9px] font-medium text-rose-300">
+                          <span className="shrink-0 rounded bg-danger/15 px-1.5 py-0.2 text-[9px] font-medium text-danger">
                             {t('sidebar.pendingBadge', { count: permCount })}
                           </span>
                         )}
@@ -755,13 +754,13 @@ export function SidebarDrawer() {
                           </span>
                         )}
                         {unreadCount > 0 && (
-                          <span className="shrink-0 rounded bg-emerald-500/15 px-1.5 py-0.2 text-[9px] font-medium text-emerald-300">
+                          <span className="shrink-0 rounded bg-success/15 px-1.5 py-0.2 text-[9px] font-medium text-success">
                             {t('sidebar.unreadBadge', { count: unreadCount })}
                           </span>
                         )}
                       </div>
                       {group.path && (
-                        <div className="truncate text-right font-mono text-[10px] text-ink-3">
+                        <div className="truncate font-mono text-caption-2 text-ink-3">
                           {displayPath(group.path)}
                         </div>
                       )}
@@ -770,7 +769,8 @@ export function SidebarDrawer() {
                 )}
 
                 {!group.isUnassigned && !showArchived && editingWorkspaceId !== group.id && (
-                  <div className="flex shrink-0 items-center gap-0.5">
+                  <div className="hover-actions absolute inset-y-0 right-0 flex items-center gap-0.5 pl-2 translate-x-[calc(100%-1.75rem)] group-hover/ws:translate-x-0 [@media(hover:none)]:static [@media(hover:none)]:translate-x-0">
+                    <div className="hover-fade pointer-events-none absolute inset-y-0 right-0 -left-14 bg-linear bg-linear-to-l from-surface to-transparent group-hover/ws:opacity-100" />
                     <button
                       type="button"
                       disabled={loadingSessionId === '__new__'}
@@ -809,7 +809,7 @@ export function SidebarDrawer() {
                           void removeWorkspace(group.id).catch(() => {});
                         }
                       }}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-800 hover:text-rose-400"
+                      className="flex h-7 w-7 items-center justify-center rounded-md text-ink-3 hover:bg-fill hover:text-danger"
                       title={t('sidebar.removeWorkspace')}
                       aria-label={t('sidebar.removeWorkspaceAria', { name: group.name })}
                     >
@@ -820,9 +820,9 @@ export function SidebarDrawer() {
               </div>
 
               {!collapsed && (
-                <div className="space-y-1 border-t border-slate-800/70 p-1.5">
+                <div className="mt-1 ml-1.5 space-y-0.5">
                   {group.sessions.length === 0 ? (
-                    <div className="px-2 py-2 text-center text-[11px] text-slate-500">
+                    <div className="px-2 py-2 text-center text-caption text-ink-3">
                       {t('sidebar.noSessions')}
                     </div>
                   ) : (
@@ -837,8 +837,8 @@ export function SidebarDrawer() {
                           key={s.sessionId}
                           className={`rounded-lg p-1.5 transition-colors ${
                             isActive
-                              ? 'border border-sky-500/40 bg-sky-500/15'
-                              : 'border border-transparent hover:bg-slate-800/60'
+                              ? 'border border-accent/40 bg-accent/15'
+                              : 'border border-transparent hover:bg-fill/60'
                           }`}
                         >
                           {editingSessionId === s.sessionId ? (
@@ -857,12 +857,12 @@ export function SidebarDrawer() {
                                 onKeyDown={(e) => {
                                   if (e.key === 'Escape') setEditingSessionId(null);
                                 }}
-                                className="min-w-0 flex-1 rounded-lg border border-sky-500/60 bg-slate-950 px-2 py-1 text-xs text-white outline-none"
+                                className="min-w-0 flex-1 rounded-lg border border-accent/60 bg-fill px-2 py-1 text-xs text-ink outline-none"
                                 aria-label={t('sidebar.sessionTitle')}
                               />
                               <button
                                 type="submit"
-                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500 text-slate-950"
+                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent"
                                 aria-label={t('sidebar.saveSessionTitle')}
                               >
                                 <Check className="h-3.5 w-3.5" />
@@ -870,14 +870,14 @@ export function SidebarDrawer() {
                               <button
                                 type="button"
                                 onClick={() => setEditingSessionId(null)}
-                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800"
+                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-2 hover:bg-fill"
                                 aria-label={t('sidebar.cancelRename')}
                               >
                                 <X className="h-3.5 w-3.5" />
                               </button>
                             </form>
                           ) : (
-                            <div className="flex items-start justify-between gap-1.5">
+                            <div className="group/sess relative flex items-start justify-between gap-1.5 overflow-hidden">
                               <button
                                 type="button"
                                 onClick={() => {
@@ -887,31 +887,34 @@ export function SidebarDrawer() {
                               >
                                 <div className="flex items-center gap-1.5">
                                   {isLoading ? (
-                                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-sky-400" />
+                                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-accent" />
                                   ) : (
                                     <SessionStatusIcon session={s} unread={isUnread} />
                                   )}
-                                  <span className="truncate text-[13px] font-medium text-ink">
+                                  <span className="truncate text-subhead text-ink">
                                     {s.title || t('chat.newSession')}
                                   </span>
                                 </div>
                                 <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-5">
                                   <StatusBadge session={s} unread={isUnread} />
-                                  <span className="text-[10px] text-ink-3">
+                                  <span className="text-caption text-ink-3">
                                     {formatSessionTime(t, locale, s.updatedAt)}
                                   </span>
                                   {s.skipPermissions && (
-                                    <span className="text-[10px] text-amber-300/90">{t('sidebar.skipPermissions')}</span>
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-warning/15 px-1.5 py-0.5 text-caption-3 font-medium text-warning">
+                                      {t('sidebar.skipPermissions')}
+                                    </span>
                                   )}
                                   {extraDirs.length > 0 && (
-                                    <span className="text-[10px] text-ink-3">
+                                    <span className="text-caption text-ink-3">
                                       {t('sidebar.dirsCount', { count: extraDirs.length })}
                                     </span>
                                   )}
                                 </div>
                               </button>
 
-                              <div className="flex shrink-0 items-center gap-0.5">
+                              <div className="hover-actions absolute inset-y-0 right-0 flex items-center gap-0.5 pl-2 translate-x-full group-hover/sess:translate-x-0 [@media(hover:none)]:static [@media(hover:none)]:translate-x-0">
+                                <div className="hover-fade pointer-events-none absolute inset-y-0 right-0 -left-20 bg-linear bg-linear-to-l from-surface to-transparent group-hover/sess:opacity-100" />
                                 {group.isUnassigned && !s.archived && workspaces.length > 0 && (
                                   <button
                                     type="button"
@@ -920,7 +923,7 @@ export function SidebarDrawer() {
                                         bindingSessionId === s.sessionId ? null : s.sessionId,
                                       )
                                     }
-                                    className="rounded px-1.5 py-1 text-[10px] text-sky-300 hover:bg-slate-800"
+                                    className="rounded-full px-2 py-1 text-caption-2 text-accent hover:bg-fill"
                                   >
                                     {t('sidebar.classify')}
                                   </button>
@@ -931,7 +934,7 @@ export function SidebarDrawer() {
                                     setEditingSessionId(s.sessionId);
                                     setEditingSessionTitle(s.title);
                                   }}
-                                  className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                                  className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-2 hover:bg-fill hover:text-ink"
                                   title={t('sidebar.renameSession')}
                                   aria-label={t('sidebar.renameSessionAria', { title: s.title })}
                                 >
@@ -944,8 +947,8 @@ export function SidebarDrawer() {
                                   }}
                                   className={`flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
                                     s.starred
-                                      ? 'text-amber-300 hover:bg-amber-500/10'
-                                      : 'text-slate-500 hover:bg-slate-800 hover:text-amber-200'
+                                      ? 'text-warning hover:bg-warning/10'
+                                      : 'text-ink-3 hover:bg-fill hover:text-warning'
                                   }`}
                                   title={s.starred ? t('sidebar.unstar') : t('sidebar.star')}
                                   aria-label={
@@ -963,7 +966,7 @@ export function SidebarDrawer() {
                                   onClick={() => {
                                     void archiveSession(s.sessionId, !s.archived).catch(() => {});
                                   }}
-                                  className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-amber-300"
+                                  className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-2 hover:bg-fill hover:text-warning"
                                   title={s.archived ? t('sidebar.unarchive') : t('sidebar.archive')}
                                   aria-label={
                                     s.archived
@@ -981,7 +984,7 @@ export function SidebarDrawer() {
                                   <button
                                     type="button"
                                     onClick={() => void closeActiveWorker(s.sessionId)}
-                                    className="flex h-7 w-7 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-veil hover:text-rose-400"
+                                    className="flex h-7 w-7 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-veil hover:text-danger"
                                     title={t('sidebar.closeWorker')}
                                     aria-label={t('sidebar.closeWorkerAria')}
                                   >
@@ -993,7 +996,7 @@ export function SidebarDrawer() {
                           )}
 
                           {bindingSessionId === s.sessionId && (
-                            <div className="mt-2 flex flex-wrap gap-1 border-t border-slate-800 pt-2">
+                            <div className="mt-2 flex flex-wrap gap-1">
                               {workspaces.map((ws) => (
                                 <button
                                   key={ws.id}
@@ -1002,7 +1005,7 @@ export function SidebarDrawer() {
                                     setBindingSessionId(null);
                                     void bindSessionWorkspace(s.sessionId, ws.id);
                                   }}
-                                  className="rounded-md border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] text-slate-200 hover:border-sky-500"
+                                  className="rounded-md border border-line-strong bg-fill px-2 py-1 text-[11px] text-ink hover:border-accent"
                                 >
                                   {ws.name}
                                 </button>
@@ -1021,11 +1024,11 @@ export function SidebarDrawer() {
       </div>
 
       {/* Footer: settings on the left, project link on the right */}
-      <div className="flex items-center justify-between gap-2 border-t border-line px-2.5 py-2">
+      <div className="mt-2 flex items-center justify-between gap-2 px-2.5 py-2">
         <button
           type="button"
           onClick={() => setSettingsOpen(true)}
-          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md px-2 text-[11px] text-ink-2 transition-colors hover:bg-veil hover:text-ink"
+          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-2 text-caption text-ink-2 transition-colors hover:bg-veil hover:text-ink"
           title={t('sidebar.settings')}
         >
           <Settings className="h-3.5 w-3.5" />
@@ -1035,7 +1038,7 @@ export function SidebarDrawer() {
           href={GITHUB_REPO_URL}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md px-2 text-[11px] text-ink-3 transition-colors hover:bg-veil hover:text-ink"
+          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-2 text-caption text-ink-3 transition-colors hover:bg-veil hover:text-ink"
           title={GITHUB_REPO_URL}
         >
           <Github className="h-3.5 w-3.5" />
@@ -1049,7 +1052,7 @@ export function SidebarDrawer() {
     <>
       {sidebarPinned && (
         <aside
-          className="relative hidden h-full shrink-0 flex-col border-r border-slate-800 bg-slate-950 lg:flex"
+          className="glass-frame glass-edge relative hidden h-full shrink-0 flex-col border-r border-[0.5px] border-line lg:flex"
           style={{ width: sidebarResize.width }}
         >
           {sidebarBody}
@@ -1065,12 +1068,12 @@ export function SidebarDrawer() {
       )}
 
       {sidebarOpen && (
-        <div className={`fixed inset-0 z-40 flex ${sidebarPinned ? 'lg:hidden' : ''}`}>
+        <div className={`fixed inset-0 z-40 ${sidebarPinned ? 'lg:hidden' : ''}`}>
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+            className="fixed inset-0 bg-canvas/85 backdrop-blur-2xl"
             onClick={() => setSidebarOpen(false)}
           />
-          <aside className="safe-top safe-bottom relative z-10 flex h-full w-[86vw] max-w-sm flex-col border-r border-slate-800 bg-slate-950 shadow-2xl">
+          <aside className="safe-top safe-bottom glass-frame glass-edge relative z-10 flex h-full w-[86vw] max-w-sm flex-col overflow-hidden rounded-r-2xl border-r border-[0.5px] border-line shadow-2xl">
             {sidebarBody}
           </aside>
         </div>

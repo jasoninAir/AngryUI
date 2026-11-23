@@ -34,12 +34,12 @@ import { MarkdownRenderer } from '../markdown/MarkdownRenderer';
 import { UnifiedDiffViewer } from './UnifiedDiffViewer';
 
 const STATUS_BADGE: Record<DiffFileSummary['status'], { label: string; cls: string }> = {
-  modified: { label: 'M', cls: 'bg-amber-500/20 text-amber-300' },
-  added: { label: 'A', cls: 'bg-emerald-500/20 text-emerald-300' },
-  untracked: { label: 'U', cls: 'bg-emerald-500/20 text-emerald-300' },
-  deleted: { label: 'D', cls: 'bg-rose-500/20 text-rose-300' },
-  renamed: { label: 'R', cls: 'bg-sky-500/20 text-accent' },
-  copied: { label: 'C', cls: 'bg-sky-500/20 text-accent' },
+  modified: { label: 'M', cls: 'bg-warning/20 text-warning' },
+  added: { label: 'A', cls: 'bg-success/20 text-success' },
+  untracked: { label: 'U', cls: 'bg-success/20 text-success' },
+  deleted: { label: 'D', cls: 'bg-danger/20 text-danger' },
+  renamed: { label: 'R', cls: 'bg-accent/20 text-accent' },
+  copied: { label: 'C', cls: 'bg-accent/20 text-accent' },
 };
 
 function ArtifactTree({
@@ -67,14 +67,14 @@ function ArtifactTree({
                     [entry.relativePath]: !isClosed,
                   }))
                 }
-                className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-medium text-ink hover:bg-veil"
+                className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-footnote font-medium text-ink hover:bg-veil"
               >
                 {isClosed ? (
                   <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-3" />
                 ) : (
                   <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-3" />
                 )}
-                <Folder className="h-4 w-4 shrink-0 text-amber-400/80" />
+                <Folder className="h-4 w-4 shrink-0 text-warning/80" />
                 <span className="truncate">{entry.name}</span>
               </button>
               {!isClosed && entry.children && entry.children.length > 0 && (
@@ -93,13 +93,13 @@ function ArtifactTree({
             key={entry.relativePath}
             type="button"
             onClick={() => onSelect(entry)}
-            className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-ink hover:bg-veil"
+            className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-footnote text-ink hover:bg-veil"
           >
             <div className="flex min-w-0 items-center gap-2">
               {isImage ? (
                 <ImageIcon className="h-4 w-4 shrink-0 text-accent" />
               ) : isMd ? (
-                <FileText className="h-4 w-4 shrink-0 text-emerald-400" />
+                <FileText className="h-4 w-4 shrink-0 text-success" />
               ) : (
                 <FileCode2 className="h-4 w-4 shrink-0 text-ink-2" />
               )}
@@ -154,7 +154,7 @@ function ProjectDirTree({
                 ) : (
                   <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-3" />
                 )}
-                <Folder className="h-4 w-4 shrink-0 text-amber-400/80" />
+                <Folder className="h-4 w-4 shrink-0 text-warning/80" />
                 <span className="truncate font-mono">{entry.name}</span>
               </button>
               {isOpen && (
@@ -188,7 +188,7 @@ function ProjectDirTree({
           >
             <div className="flex min-w-0 items-center gap-2">
               {isMd ? (
-                <FileText className="h-4 w-4 shrink-0 text-emerald-400" />
+                <FileText className="h-4 w-4 shrink-0 text-success" />
               ) : (
                 <FileCode2 className="h-4 w-4 shrink-0 text-ink-2" />
               )}
@@ -397,14 +397,14 @@ export function InspectorDrawer() {
   };
 
   const panel = (
-    <section className="safe-top safe-bottom relative z-10 flex h-full w-full flex-col border-l border-line bg-canvas shadow-2xl">
+    <section className="safe-top safe-bottom glass-frame glass-edge relative z-10 flex h-full w-full flex-col border-l border-[0.5px] border-line shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-line px-3 py-2">
           <div className="flex items-center gap-1 rounded-xl bg-surface p-1">
             <button
               type="button"
               onClick={() => setInspectorOpen(true, 'changes')}
-              className={`min-h-[36px] rounded-lg px-2.5 text-xs font-semibold transition-colors ${
+              className={`min-h-[36px] rounded-lg px-2.5 text-subhead font-semibold transition-colors ${
                 inspectorTab === 'changes'
                   ? 'bg-accent text-on-accent'
                   : 'text-ink-2 hover:text-ink'
@@ -415,7 +415,7 @@ export function InspectorDrawer() {
             <button
               type="button"
               onClick={() => setInspectorOpen(true, 'artifacts')}
-              className={`min-h-[36px] rounded-lg px-2.5 text-xs font-semibold transition-colors ${
+              className={`min-h-[36px] rounded-lg px-2.5 text-subhead font-semibold transition-colors ${
                 inspectorTab === 'artifacts'
                   ? 'bg-accent text-on-accent'
                   : 'text-ink-2 hover:text-ink'
@@ -426,7 +426,7 @@ export function InspectorDrawer() {
             <button
               type="button"
               onClick={() => setInspectorOpen(true, 'files')}
-              className={`min-h-[36px] rounded-lg px-2.5 text-xs font-semibold transition-colors ${
+              className={`min-h-[36px] rounded-lg px-2.5 text-subhead font-semibold transition-colors ${
                 inspectorTab === 'files'
                   ? 'bg-accent text-on-accent'
                   : 'text-ink-2 hover:text-ink'
@@ -503,7 +503,7 @@ export function InspectorDrawer() {
                     {t('inspector.loadingDiff')}
                   </div>
                 ) : diffError ? (
-                  <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 p-3 text-xs text-rose-300">
+                  <div className="rounded-xl border border-danger/40 bg-danger/30 p-3 text-xs text-danger">
                     {diffError}
                   </div>
                 ) : (
@@ -539,7 +539,7 @@ export function InspectorDrawer() {
                           key={f.path}
                           type="button"
                           onClick={() => void openFileDiff(f.path)}
-                          className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border border-line bg-surface/50 px-3 py-2 text-left text-xs hover:border-accent/40 hover:bg-surface"
+                          className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border border-line bg-surface/50 px-3 py-2 text-left text-footnote hover:border-accent/40 hover:bg-surface"
                         >
                           <div className="flex min-w-0 items-center gap-2">
                             <span
@@ -555,10 +555,10 @@ export function InspectorDrawer() {
                             ) : (
                               <>
                                 {f.additions > 0 && (
-                                  <span className="text-emerald-400">+{f.additions}</span>
+                                  <span className="text-success">+{f.additions}</span>
                                 )}
                                 {f.deletions > 0 && (
-                                  <span className="text-rose-400">-{f.deletions}</span>
+                                  <span className="text-danger">-{f.deletions}</span>
                                 )}
                               </>
                             )}
@@ -637,7 +637,7 @@ export function InspectorDrawer() {
                 )}
 
                 {treeError && (
-                  <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 p-3 text-xs text-rose-300">
+                  <div className="rounded-xl border border-danger/40 bg-danger/30 p-3 text-xs text-danger">
                     {treeError}
                   </div>
                 )}
@@ -743,7 +743,7 @@ export function InspectorDrawer() {
               {t('inspector.loadingArtifacts')}
             </div>
           ) : artifactError ? (
-            <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 p-3 text-xs text-rose-300">
+            <div className="rounded-xl border border-danger/40 bg-danger/30 p-3 text-xs text-danger">
               {artifactError}
             </div>
           ) : !artifactsExists || artifactEntries.length === 0 ? (
@@ -777,12 +777,14 @@ export function InspectorDrawer() {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end">
+    <div className="fixed inset-0 z-40">
       <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+        className="fixed inset-0 bg-canvas/85 backdrop-blur-2xl"
         onClick={() => setInspectorOpen(false)}
       />
-      <div className="relative h-full w-full max-w-2xl">{panel}</div>
+      <div className="relative ml-auto h-full w-full max-w-2xl overflow-hidden rounded-l-2xl">
+        {panel}
+      </div>
     </div>
   );
 }

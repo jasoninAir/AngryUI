@@ -50,26 +50,26 @@ export function TopBar() {
 
   const wsDotColor =
     wsStatus === 'connected'
-      ? 'bg-emerald-400'
+      ? 'bg-success'
       : wsStatus === 'reconnecting' || wsStatus === 'connecting'
-        ? 'bg-amber-400 animate-pulse'
-        : 'bg-rose-500';
+        ? 'bg-warning animate-pulse'
+        : 'bg-danger';
 
   return (
-    <header className="safe-top flex-none border-b border-line bg-canvas/85 backdrop-blur-xl">
+    <header className="safe-top glass glass-edge absolute inset-x-0 top-0 z-30 border-b border-[0.5px] border-line">
       <div className="flex h-14 items-center justify-between gap-3 px-3 sm:px-5">
         {/* Left: Sidebar trigger */}
         <button
           type="button"
           onClick={() => setSidebarOpen(true)}
-          className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-veil hover:text-ink ${
+          className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-veil hover:text-ink ${
             sidebarPinned ? 'lg:hidden' : ''
           }`}
           aria-label={t('topbar.menu')}
         >
           <Menu className="h-5 w-5" />
           {totalPendingPermissions > 0 && (
-            <span className="absolute top-1.5 right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white shadow-sm">
+            <span className="absolute top-1.5 right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white shadow-sm">
               {totalPendingPermissions}
             </span>
           )}
@@ -79,15 +79,15 @@ export function TopBar() {
         <button
           type="button"
           onClick={() => setSettingsOpen(true)}
-          className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-lg px-2 py-1 transition-colors hover:bg-veil"
+          className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-xl px-2 py-1 transition-colors hover:bg-veil"
         >
           <div className="flex max-w-full items-center gap-2">
             <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${wsDotColor}`} />
-            <span className="truncate text-[13px] font-medium tracking-tight text-ink">
+            <span className="truncate text-subhead font-semibold tracking-tight text-ink">
               {activeSnapshot?.title || t('app.remoteTitle')}
             </span>
           </div>
-          <span className="max-w-full truncate text-[11px] leading-tight text-ink-3">
+          <span className="max-w-full truncate text-caption leading-tight text-ink-3">
             {activeWorkspace
               ? activeWorkspace.name
               : activeSnapshot
@@ -104,12 +104,12 @@ export function TopBar() {
             <button
               type="button"
               onClick={() => setInspectorOpen(true)}
-              className="relative flex h-10 w-10 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-veil hover:text-ink"
+              className="relative flex h-11 w-11 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-veil hover:text-ink"
               aria-label={t('topbar.inspector')}
             >
               <FileDiff className="h-5 w-5" />
               {changedFileCount > 0 && (
-                <span className="absolute top-1.5 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-sky-500 px-1 text-[10px] font-bold text-slate-950">
+                <span className="absolute top-1.5 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-on-accent">
                   {changedFileCount}
                 </span>
               )}
@@ -125,15 +125,15 @@ export function TopBar() {
           onClick={() => {
             void selectSession(otherPendingSession.sessionId).catch(() => {});
           }}
-          className="flex w-full items-center justify-between gap-2 border-t border-rose-500/20 bg-rose-500/10 px-4 py-2 text-left text-xs text-rose-200 hover:bg-rose-500/15"
+          className="flex w-full items-center justify-between gap-2 border-t border-danger/20 bg-danger/10 px-4 py-2 text-left text-xs text-danger hover:bg-danger/15"
         >
           <span className="flex min-w-0 items-center gap-1.5 truncate font-medium">
-            <ShieldAlert className="h-4 w-4 shrink-0 animate-pulse text-rose-400" />
+            <ShieldAlert className="h-4 w-4 shrink-0 animate-pulse text-danger" />
             <span className="truncate">
               {t('topbar.pendingBanner', { title: otherPendingSession.title })}
             </span>
           </span>
-          <span className="shrink-0 rounded-md bg-rose-500/90 px-2 py-0.5 font-medium text-white">
+          <span className="shrink-0 rounded-md bg-danger px-2 py-0.5 font-medium text-white">
             {t('topbar.viewNow')}
           </span>
         </button>
@@ -141,12 +141,12 @@ export function TopBar() {
 
       {/* Auth error banner */}
       {showAuthBanner && (
-        <div className="flex items-center justify-between gap-2 border-t border-amber-500/20 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
+        <div className="flex items-center justify-between gap-2 border-t border-warning/20 bg-warning/10 px-4 py-2 text-xs text-warning">
           <div className="flex items-center gap-1.5 min-w-0">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+            <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
             <span className="truncate">
               {t('topbar.authFailed')}{' '}
-              <code className="rounded bg-black/30 px-1 font-mono text-amber-100">
+              <code className="rounded bg-black/30 px-1 font-mono text-ink">
                 agy acp --login
               </code>
             </span>
@@ -154,7 +154,7 @@ export function TopBar() {
           <button
             type="button"
             onClick={() => void refreshHealth()}
-            className="shrink-0 rounded border border-amber-400/40 px-2 py-0.5 text-amber-100 hover:bg-amber-500/20"
+            className="shrink-0 rounded border border-warning/40 px-2 py-0.5 text-warning hover:bg-warning/20"
           >
             {t('topbar.recheck')}
           </button>
@@ -163,12 +163,12 @@ export function TopBar() {
 
       {/* Global non-fatal toast */}
       {globalError && (
-        <div className="flex items-center justify-between gap-2 border-t border-rose-500/20 bg-rose-950/60 px-4 py-2 text-xs text-rose-200">
+        <div className="flex items-center justify-between gap-2 border-t border-danger/20 bg-danger/12 px-4 py-2 text-xs text-danger">
           <span className="truncate">{globalError}</span>
           <button
             type="button"
             onClick={clearError}
-            className="shrink-0 rounded p-1 text-rose-300 hover:bg-rose-900"
+            className="shrink-0 rounded p-1 text-danger hover:bg-danger"
             aria-label={t('topbar.dismissError')}
           >
             <X className="h-3.5 w-3.5" />

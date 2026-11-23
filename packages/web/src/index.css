@@ -5,72 +5,121 @@
 /*
  * Design tokens.
  *
- * The console follows a "quiet surface" language: hairline separators instead of
- * boxed cards, a single muted accent, generous vertical rhythm, and typography
- * carrying the hierarchy instead of chrome.
+ * The console follows Apple's iOS 26 "Liquid Glass" language: one accent colour,
+ * semantic surfaces instead of a raw palette, hairline separators, translucent
+ * chrome floating above the content, and a single named type scale.
+ *
+ * Colours are declared once here and flipped by toggling `.light` on <html>.
+ * Components must never hardcode a palette value — use the semantic tokens.
  */
 @theme {
-  --color-canvas: #080a0e;
-  --color-surface: #0d1015;
-  --color-raised: #12161d;
-  --color-line: rgba(255, 255, 255, 0.07);
-  --color-line-strong: rgba(255, 255, 255, 0.13);
-  --color-ink: #e6e9ee;
-  --color-ink-2: #98a1af;
-  --color-ink-3: #5d6673;
-  --color-accent: #7c9cf5;
-  --color-accent-soft: rgba(124, 156, 245, 0.14);
+  /* Dark is the base; `html.light` swaps in the light ramp. */
+  --color-canvas: #1c1c1e;
+  --color-surface: #2c2c2e;
+  --color-raised: #3a3a3c;
+  --color-fill: #3a3a3c;
+  --color-ink: #ebebf5;
+  --color-ink-2: rgba(235, 235, 245, 0.62);
+  --color-ink-3: rgba(235, 235, 245, 0.32);
+  --color-line: rgba(235, 235, 245, 0.12);
+  --color-line-strong: rgba(235, 235, 245, 0.22);
+  /* Border for inset cards: a hairline, not a separator. */
+  --color-card-line: rgba(235, 235, 245, 0.09);
+  /*
+   * Page: the reading column is a physical layer beneath the chrome. It sits
+   * one step off the canvas so the elevation reads without a hard rule.
+   */
+  --color-page: #2c2c2e;
+  --color-page-inset: #ffffff;
+  /*
+   * Accent: the logo red, desaturated so large surfaces (message bubbles,
+   * buttons) stay calm. White text on it clears 4.5:1.
+   */
+  --color-accent: #be5754;
+  --color-on-accent: #ffffff;
+  --color-accent-soft: rgba(190, 87, 84, 0.18);
+  /* State colours: one per semantic role, flipped for the light theme. */
+  --color-danger: #ff453a;
+  --color-warning: #ff9f0a;
+  --color-success: #30d158;
   /* Translucent overlays that must flip with the theme. */
-  --color-veil: rgba(255, 255, 255, 0.05);
-  --color-veil-strong: rgba(255, 255, 255, 0.07);
-  --color-bubble: rgba(255, 255, 255, 0.055);
-  --color-track: rgba(255, 255, 255, 0.1);
-  --color-on-accent: #080a0e;
-  /* Code and diagram surfaces stay dark in both themes. */
+  --color-veil: rgba(235, 235, 245, 0.08);
+  --color-veil-strong: rgba(235, 235, 245, 0.14);
+  --color-track: rgba(235, 235, 245, 0.16);
+  /* The frosted material used by the top bar, composer and sheets. */
+  --color-glass: rgba(28, 28, 30, 0.72);
+  --color-glass-line: rgba(255, 255, 255, 0.16);
+  /* Panels that sit over static content get a denser, softer wash. */
+  --color-glass-frame: rgba(28, 28, 30, 0.9);
+  /* Dynamic viewport height driven by the Visual Viewport API hook in index.html.
+     Fallback chain: --vhp (js override) > 100dvh (CSS standard) > 100vh (legacy). */
+  --vhp: 100dvh;
+  /* Code surfaces — dark by default, flipped in the light theme below. */
   --color-code-bg: #020617;
   --color-code-line: rgba(255, 255, 255, 0.09);
   --color-code-head: rgba(255, 255, 255, 0.045);
   --color-code-ink: #cbd5e1;
   --color-code-muted: #7c8794;
-  --color-inline-code-ink: #7dd3fc;
+  --color-inline-code-ink: #c9bdb2;
+
+  /*
+   * Type scale, named after the Apple HIG text styles so every surface picks
+   * from one ladder instead of inventing pixel values:
+   *   Large Title 34 · Headline 17 · Subhead 15 · Body 16 · Footnote 13
+   *   Caption 1 12 · Caption 2 11 · Caption 3 10
+   */
+  --text-large-title: 34px;
+  --text-title: 17px;
+  --text-subhead: 15px;
+  --text-body: 16px;
+  --text-footnote: 13px;
+  --text-caption: 12px;
+  --text-caption-2: 11px;
+  --text-caption-3: 10px;
 }
 
 /*
  * Light theme.
  *
- * Applied by toggling `.light` on <html>. The slate ramp is inverted so the
- * hard-coded slate utilities (dark surfaces + light text) keep their meaning:
- * in light mode a "950" surface becomes white and a "100" text becomes ink.
+ * Mirrors the iOS system palette: grouped canvas, white cards, and label
+ * colours that step down from primary to tertiary.
  */
 html.light {
-  --color-canvas: #f4f6f8;
+  --color-canvas: #f5f5f7;
   --color-surface: #ffffff;
   --color-raised: #ffffff;
-  --color-line: rgba(15, 23, 42, 0.1);
-  --color-line-strong: rgba(15, 23, 42, 0.2);
-  --color-ink: #16202e;
-  --color-ink-2: #4b5565;
-  --color-ink-3: #6b7684;
-  --color-accent: #7c9cf5;
-  --color-accent-soft: rgba(124, 156, 245, 0.16);
-  --color-veil: rgba(15, 23, 42, 0.05);
-  --color-veil-strong: rgba(15, 23, 42, 0.07);
-  --color-bubble: rgba(15, 23, 42, 0.05);
-  --color-track: rgba(15, 23, 42, 0.1);
-  --color-on-accent: #0b0f16;
-  --color-inline-code-ink: #0369a1;
-
-  --color-slate-50: #f8fafc;
-  --color-slate-100: #1e293b;
-  --color-slate-200: #334155;
-  --color-slate-300: #475569;
-  --color-slate-400: #64748b;
-  --color-slate-500: #8b95a3;
-  --color-slate-600: #cbd2da;
-  --color-slate-700: #dde2e8;
-  --color-slate-800: #e8ebf0;
-  --color-slate-900: #f4f6f8;
-  --color-slate-950: #ffffff;
+  --color-fill: #e9e9ee;
+  /* Light-theme page surface: pure white card */
+  --color-page: #ffffff;
+  --color-page-inset: #ffffff;
+  --color-ink: #1c1c1e;
+  --color-ink-2: rgba(60, 60, 67, 0.6);
+  --color-ink-3: rgba(60, 60, 67, 0.3);
+  --color-line: rgba(60, 60, 67, 0.16);
+  --color-line-strong: rgba(60, 60, 67, 0.28);
+  --color-card-line: rgba(0, 0, 0, 0.06);
+  --color-inline-code-ink: #6b5b52;
+  --color-accent: #a94f4c;
+  --color-on-accent: #ffffff;
+  --color-accent-soft: rgba(169, 79, 76, 0.12);
+  --color-danger: #d70015;
+  --color-warning: #a15c00;
+  --color-success: #1d8348;
+  --color-veil: rgba(60, 60, 67, 0.06);
+  --color-veil-strong: rgba(60, 60, 67, 0.12);
+  --color-track: rgba(60, 60, 67, 0.12);
+  --color-glass: rgba(255, 255, 255, 0.72);
+  --color-glass-line: rgba(255, 255, 255, 0.9);
+  --color-glass-frame: rgba(255, 255, 255, 0.9);
+  /*
+   * Code surfaces flip to a light matte palette: the dark defaults above read
+   * as black islands on a pale page.
+   */
+  --color-code-bg: #f4f4f5;
+  --color-code-line: rgba(24, 27, 27, 0.08);
+  --color-code-head: rgba(24, 27, 27, 0.04);
+  --color-code-ink: #38383d;
+  --color-code-muted: #71717a;
 }
 
 :root {
@@ -101,22 +150,150 @@ body,
 body {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 1.7;
-  letter-spacing: 0.005em;
+  font-size: 16px;
+  line-height: 1.6;
+  letter-spacing: -0.005em;
   color: var(--color-ink);
-  background: var(--color-canvas);
+  /* A soft wallpaper gives the translucent chrome something to refract. */
+  background-color: var(--color-canvas);
+  background-image:
+    radial-gradient(90rem 42rem at 8% -12%, rgba(190, 87, 84, 0.13), transparent 62%),
+    radial-gradient(72rem 38rem at 106% 2%, rgba(112, 104, 196, 0.09), transparent 58%);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-::selection {
-  background: rgba(124, 156, 245, 0.28);
+html.light body {
+  background-image:
+    radial-gradient(90rem 42rem at 8% -12%, rgba(169, 79, 76, 0.09), transparent 62%),
+    radial-gradient(72rem 38rem at 106% 2%, rgba(112, 104, 196, 0.07), transparent 58%);
 }
 
+::selection {
+  background: rgba(190, 87, 84, 0.3);
+}
+
+/*
+ * Focus rings stay on buttons and switches. Text fields show a caret instead,
+ * so an extra accent outline on top of the input's own border reads as a
+ * duplicate frame (Apple HIG draws focus rings on controls, not on text entry).
+ */
 :focus-visible {
-  outline: 1px solid rgba(124, 156, 245, 0.6);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
+  border-radius: 6px;
+}
+
+input:focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+
+/*
+ * The frosted material. Chrome sits above the content and lets it show
+ * through, with a hairline highlight along the top edge.
+ *
+ * The blur is applied through Tailwind's own `backdrop-*` utilities on
+ * purpose: writing `backdrop-filter` by hand in this file makes the build
+ * drop the unprefixed property and keep only `-webkit-backdrop-filter`,
+ * which modern Chrome ignores (Safari still honours the alias, so the
+ * effect used to appear on iPhones only).
+ */
+.glass {
+  background: var(--color-glass);
+  @apply backdrop-blur-xl backdrop-saturate-[1.8];
+}
+
+/* Browsers without backdrop filters get an opaque surface instead. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass {
+    background: var(--color-canvas);
+  }
+}
+
+.glass-frame {
+  background: var(--color-glass-frame);
+  backdrop-filter: saturate(160%) blur(30px);
+  -webkit-backdrop-filter: saturate(160%) blur(30px);
+}
+
+.glass-edge {
+  box-shadow:
+    inset 0 0.5px 0 var(--color-glass-line),
+    inset 0 -0.5px 0 rgba(0, 0, 0, 0.12);
+}
+
+/*
+ * The chat column is a "page" inside chrome. It floats above the wallpaper
+ * with a soft outer shadow and no inner rules, so the transition is felt
+ * as elevation rather than a line.
+ */
+.chat-page {
+  border-radius: 12px;
+  margin: 0 auto;
+  max-width: 680px;
+  background-color: var(--color-page);
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.12),
+    0 8px 32px rgba(0, 0, 0, 0.12);
+}
+html.light .chat-page {
+  background-color: var(--color-page);
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.06),
+    0 6px 28px rgba(0, 0, 0, 0.09);
+}
+@media (min-width: 640px) {
+  .chat-page {
+    padding: 0 20px;
+  }
+}
+
+/*
+ * Process traces (thinking, tool calls) read as footnotes: a hairline timeline
+ * on the left and small letter-spaced labels, the way macOS Notes marks
+ * secondary detail without giving it visual weight.
+ */
+.trace {
+  position: relative;
+  padding-left: 16px;
+  border-left: 1px solid var(--color-line);
+}
+
+.kicker {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-ink-3);
+}
+
+/*
+ * Row actions (rename / archive / delete) stay out of the way until the row is
+ * hovered: the strip is parked to the right and clipped by the row, then slides
+ * back in. A gradient under the strip fades the label instead of covering it.
+ * Touch devices have no hover, so the actions fall back to their normal
+ * in-flow position there.
+ */
+.hover-actions {
+  transition: transform 200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.hover-fade {
+  /* Only the transition lives here: the opacity itself is a Tailwind utility so
+   * the `group-hover:opacity-100` variant can win over it. */
+  transition: opacity 160ms ease-out;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .hover-actions {
+    position: static;
+    transform: none !important;
+  }
+
+  .hover-fade {
+    display: none;
+  }
 }
 
 .safe-top {
@@ -142,10 +319,44 @@ body {
   background: transparent;
 }
 
+/*
+ * Code blocks in light mode.
+ * highlight.js ships a dark theme and its rules are unlayered, so they would
+ * otherwise beat the Tailwind utilities that read our code tokens. Re-tint the
+ * token classes so the syntax colours stay readable on the pale surface.
+ */
+html.light .code-block .hljs,
+html.light .code-block code {
+  color: var(--color-code-ink) !important;
+}
+html.light .code-block .hljs-keyword,
+html.light .code-block .hljs-string,
+html.light .code-block .hljs-number,
+html.light .code-block .hljs-title,
+html.light .code-block .hljs-function,
+html.light .code-block .hljs-attr,
+html.light .code-block .hljs-symbol,
+html.light .code-block .hljs-bullet {
+  color: #a94f4c !important;
+}
+html.light .code-block .hljs-comment,
+html.light .code-block .hljs-quote,
+html.light .code-block .hljs-punctuation,
+html.light .code-block .hljs-meta {
+  color: var(--color-code-muted) !important;
+}
+html.light .code-block .hljs-built_in,
+html.light .code-block .hljs-type,
+html.light .code-block .hljs-literal,
+html.light .code-block .hljs-name,
+html.light .code-block .hljs-params {
+  color: #3d6a8a !important;
+}
+
 /* Prose refinement for mobile markdown */
 .markdown-body {
-  font-size: 15px;
-  line-height: 1.75;
+  font-size: var(--text-body);
+  line-height: 1.7;
   color: var(--color-ink);
 }
 
@@ -186,7 +397,7 @@ body {
 
 .markdown-body a {
   color: var(--color-accent);
-  text-decoration-color: rgba(124, 156, 245, 0.35);
+  text-decoration-color: rgba(190, 87, 84, 0.35);
   text-underline-offset: 3px;
 }
 

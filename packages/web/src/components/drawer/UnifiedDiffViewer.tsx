@@ -21,8 +21,8 @@ export function UnifiedDiffViewer({
 
   if (isBinary) {
     return (
-      <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-xs text-slate-400">
-        <FileX className="h-4 w-4 shrink-0 text-slate-500" />
+      <div className="flex items-center gap-2 rounded-xl border border-line bg-surface/60 p-4 text-xs text-ink-2">
+        <FileX className="h-4 w-4 shrink-0 text-ink-3" />
         <span>{t('diff.binary')}</span>
       </div>
     );
@@ -30,7 +30,7 @@ export function UnifiedDiffViewer({
 
   if (rows.length === 0) {
     return (
-      <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-center text-xs text-slate-500">
+      <div className="rounded-xl border border-line bg-surface/60 p-4 text-center text-xs text-ink-3">
         {t('diff.noChanges')}
       </div>
     );
@@ -39,8 +39,8 @@ export function UnifiedDiffViewer({
   return (
     <div className="space-y-2">
       {truncated && (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-950/30 px-3 py-2 text-xs text-amber-200">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+        <div className="flex items-center gap-2 rounded-xl border border-warning/40 bg-warning/30 px-3 py-2 text-xs text-warning">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
           <span>
             {t('diff.truncated', { count: totalLines })}
           </span>
@@ -64,7 +64,7 @@ export function UnifiedDiffViewer({
               return (
                 <div
                   key={idx}
-                  className="border-y border-code-line bg-sky-950/30 px-3 py-1 text-sky-300"
+                  className="border-y border-code-line bg-accent/10 px-3 py-1 text-accent"
                 >
                   {row.content}
                 </div>
@@ -73,16 +73,16 @@ export function UnifiedDiffViewer({
 
             const rowClass =
               row.type === 'add'
-                ? 'bg-emerald-950/40 text-emerald-200'
+                ? 'bg-success/40 text-success'
                 : row.type === 'del'
-                  ? 'bg-rose-950/40 text-rose-200'
+                  ? 'bg-danger/40 text-danger'
                   : 'text-code-ink';
             const prefix = row.type === 'add' ? '+' : row.type === 'del' ? '-' : ' ';
             const prefixColor =
               row.type === 'add'
-                ? 'text-emerald-400'
+                ? 'text-success'
                 : row.type === 'del'
-                  ? 'text-rose-400'
+                  ? 'text-danger'
                   : 'text-ink-3';
 
             return (
@@ -90,7 +90,7 @@ export function UnifiedDiffViewer({
                 <span className="w-10 shrink-0 border-r border-code-line px-1.5 text-right text-code-muted select-none">
                   {row.oldLine ?? ''}
                 </span>
-                <span className="w-10 shrink-0 border-r border-slate-800/60 px-1.5 text-right text-slate-500 select-none">
+                <span className="w-10 shrink-0 border-r border-line/60 px-1.5 text-right text-ink-3 select-none">
                   {row.newLine ?? ''}
                 </span>
                 <span className={`w-5 shrink-0 text-center select-none ${prefixColor}`}>

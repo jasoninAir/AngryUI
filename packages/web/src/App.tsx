@@ -15,10 +15,10 @@ export function App() {
   }, [init]);
 
   return (
-    <div className="flex h-[100dvh] w-full max-w-full overflow-hidden bg-slate-950 text-slate-100">
+    <div className="flex h-screen h-[var(--vhp)] w-full max-w-full overflow-hidden bg-transparent text-ink">
       <SidebarDrawer />
       <div className="flex min-w-0 flex-1 overflow-hidden">
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
           <TopBar />
           <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
             <ChatStream />
