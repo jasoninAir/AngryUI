@@ -22,7 +22,10 @@ import {
   type ActivityBlock,
 } from './activityGroups';
 import { MarkdownRenderer } from '../markdown/MarkdownRenderer';
+import { MinimapTicks } from '../outline/MinimapTicks';
+import { ReadingBreadcrumb } from '../outline/ReadingBreadcrumb';
 import { copyToClipboard, toPlainText } from '../../lib/copyText';
+import { useReadingOutline } from '../../lib/useReadingOutline';
 import { useT } from '../../i18n';
 
 /** How many messages are rendered when a session is first opened. */
@@ -605,6 +608,23 @@ export function ChatStream() {
     }
   };
 
+  /**
+   * Renders the window that contains this message, so the outline can reach
+   * a turn that has not been rendered yet.
+   */
+  const ensureMessage = useCallback(
+    (index: number) => {
+      setVisibleCount(Math.max(visibleCount, totalMessages - index));
+    },
+    [totalMessages, visibleCount],
+  );
+
+  useReadingOutline({
+    scrollRef,
+    messages: snapshot?.messages ?? [],
+    onEnsureMessage: ensureMessage,
+  });
+
   if (!snapshot) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
@@ -643,6 +663,10 @@ export function ChatStream() {
         className="flex-1 overflow-y-auto px-4 pt-20 pb-6 sm:px-6"
         lang={locale}
       >
+        <ReadingBreadcrumb />
+        {/* The ruler maps the document, so it lives inside the scroller and
+            starts at the top of the content — that is where it can stick. */}
+        <MinimapTicks />
         <div className="chat-page space-y-6">
         {hiddenCount > 0 && (
           <div className="flex justify-center pt-1 pb-2">
@@ -667,7 +691,13 @@ export function ChatStream() {
           const isLast = idx === visibleMessages.length - 1;
           if (msg.role === 'user') {
             return (
-              <div key={msg.id} className="flex justify-end">
+              <div
+                key={msg.id}
+                id={`outline-turn-${msg.id}`}
+                data-outline-msg={msg.id}
+                data-outline-role="user"
+                className="flex justify-end"
+              >
                 <div className="max-w-[88%] space-y-2 rounded-2xl rounded-br-md bg-accent/15 px-3.5 py-2.5 text-body leading-relaxed text-ink sm:max-w-[78%]">
                   {msg.files && msg.files.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
@@ -705,7 +735,13 @@ export function ChatStream() {
           }
 
           return (
-            <div key={msg.id} className="min-w-0">
+            <div
+              key={msg.id}
+              id={`outline-turn-${msg.id}`}
+              data-outline-msg={msg.id}
+              data-outline-role="assistant"
+              className="min-w-0"
+            >
               <AssistantMessageView
                 msg={msg}
                 fallbackModelId={sessionModelId}

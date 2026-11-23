@@ -323,4 +323,10 @@ export const fr = {
   'store.wsReconnecting': 'WebSocket se reconnecte ; réessayez dans un instant',
   'store.wsNotConnectedApproval': 'WebSocket non connecté ; attendez la reconnexion avant d’approuver',
   'store.wsNotConnectedConfig': 'WebSocket non connecté ; impossible de changer la configuration',
+  'inspector.outline': 'Plan',
+  'outline.label': 'Plan de lecture',
+  'outline.empty': 'Aucun titre dans cette conversation pour le moment.',
+  'outline.reply': 'Réponse',
+  'outline.pinToDrawer': 'Ouvrir dans le panneau',
+  'outline.streaming': 'Génération',
 } satisfies Record<MessageKey, string>;

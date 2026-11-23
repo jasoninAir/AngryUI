@@ -447,6 +447,38 @@ html.light .code-block .hljs-params {
   color: #3d6a8a !important;
 }
 
+/*
+ * Reading outline
+ *
+ * Headings keep a gap below the top bar when the outline jumps to them, and
+ * the target flashes briefly so the eye finds it in a long reply.
+ */
+.markdown-body :is(h1, h2, h3) {
+  scroll-margin-top: 5rem;
+}
+
+.outline-flash {
+  border-radius: 6px;
+  animation: outline-flash 1s ease-out;
+}
+
+@keyframes outline-flash {
+  0%,
+  35% {
+    background-color: var(--color-accent-soft);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .outline-flash {
+    animation: none;
+    background-color: var(--color-accent-soft);
+  }
+}
+
 /* Prose refinement for mobile markdown */
 .markdown-body {
   font-size: var(--text-body);

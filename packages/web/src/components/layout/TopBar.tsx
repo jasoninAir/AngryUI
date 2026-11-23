@@ -55,7 +55,10 @@ export function TopBar() {
         : 'bg-danger';
 
   return (
-    <header className="safe-top glass glass-edge absolute inset-x-0 top-0 z-30 border-b border-[0.5px] border-line">
+    <header
+      data-topbar="true"
+      className="safe-top glass glass-edge absolute inset-x-0 top-0 z-30 border-b border-[0.5px] border-line"
+    >
       <div className="flex h-14 items-center justify-between gap-3 px-3 sm:px-5">
         {/* Left: Sidebar trigger — on wide screens the drawer (or its icon
             rail) carries its own button, so the top bar stays out of the way. */}

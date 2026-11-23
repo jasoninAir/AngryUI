@@ -323,4 +323,10 @@ export const es = {
   'store.wsReconnecting': 'WebSocket se está reconectando; inténtalo de nuevo en breve',
   'store.wsNotConnectedApproval': 'WebSocket no está conectado; espera la reconexión antes de aprobar',
   'store.wsNotConnectedConfig': 'WebSocket no está conectado; no se puede cambiar la configuración',
+  'inspector.outline': 'Esquema',
+  'outline.label': 'Esquema',
+  'outline.empty': 'Todavía no hay títulos en esta conversación.',
+  'outline.reply': 'Respuesta',
+  'outline.pinToDrawer': 'Abrir en el panel',
+  'outline.streaming': 'Generando',
 } satisfies Record<MessageKey, string>;

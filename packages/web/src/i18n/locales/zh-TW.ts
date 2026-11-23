@@ -321,4 +321,10 @@ export const zhTW = {
   'store.wsReconnecting': 'WebSocket 正在重新連線，請稍後再試',
   'store.wsNotConnectedApproval': 'WebSocket 未連線，請等待重新連線後再核准',
   'store.wsNotConnectedConfig': 'WebSocket 未連線，無法切換設定',
+  'inspector.outline': '框架',
+  'outline.label': '閱讀框架',
+  'outline.empty': '這段對話還沒有標題。',
+  'outline.reply': '回覆',
+  'outline.pinToDrawer': '在抽屜中開啟',
+  'outline.streaming': '生成中',
 } satisfies Record<MessageKey, string>;

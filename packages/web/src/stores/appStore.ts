@@ -105,6 +105,9 @@ function writeStoredActiveSessionId(id: string | null): void {
   }
 }
 
+/** Tabs of the right-hand drawer. */
+export type InspectorTab = 'changes' | 'artifacts' | 'files' | 'outline';
+
 interface AppState {
   initialized: boolean;
   wsStatus: WsConnectionStatus;
@@ -125,7 +128,7 @@ interface AppState {
   sessionFilter: 'all' | 'starred' | 'active';
   unreadCompletedIds: Record<string, boolean>;
   inspectorOpen: boolean;
-  inspectorTab: 'changes' | 'artifacts' | 'files';
+  inspectorTab: InspectorTab;
   settingsOpen: boolean;
   diffSummary: DiffSummaryResponse | null;
   quota: QuotaSnapshot | null;
@@ -140,7 +143,7 @@ interface AppState {
   setSidebarPinned: (pinned: boolean) => void;
   setInspectorPinned: (pinned: boolean) => void;
   setShowArchived: (show: boolean) => void;
-  setInspectorOpen: (open: boolean, tab?: 'changes' | 'artifacts' | 'files') => void;
+  setInspectorOpen: (open: boolean, tab?: InspectorTab) => void;
   setSettingsOpen: (open: boolean) => void;
   setLocale: (locale: Locale) => void;
   setTheme: (theme: ThemeMode) => void;

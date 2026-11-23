@@ -322,4 +322,10 @@ export const ja = {
   'store.wsReconnecting': 'WebSocket が再接続中です。しばらくしてから再試行してください',
   'store.wsNotConnectedApproval': 'WebSocket 未接続です。再接続後に承認してください',
   'store.wsNotConnectedConfig': 'WebSocket 未接続のため設定を変更できません',
+  'inspector.outline': 'アウトライン',
+  'outline.label': 'アウトライン',
+  'outline.empty': 'この会話にはまだ見出しがありません。',
+  'outline.reply': '返信',
+  'outline.pinToDrawer': 'ドロワーで開く',
+  'outline.streaming': '生成中',
 } satisfies Record<MessageKey, string>;

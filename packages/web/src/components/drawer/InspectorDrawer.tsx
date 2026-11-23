@@ -32,6 +32,7 @@ import { useResizableWidth } from '../../lib/useResizableWidth';
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
 import { MarkdownRenderer } from '../markdown/MarkdownRenderer';
+import { OutlinePanel } from '../outline/OutlinePanel';
 import { UnifiedDiffViewer } from './UnifiedDiffViewer';
 
 const STATUS_BADGE: Record<DiffFileSummary['status'], { label: string; cls: string }> = {
@@ -402,7 +403,7 @@ export function InspectorDrawer() {
     <section className="safe-top safe-bottom glass-frame glass-edge relative z-10 flex h-full w-full flex-col border-l border-[0.5px] border-line shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-line px-3 py-2">
-          <div className="flex items-center gap-1 rounded-xl bg-surface p-1">
+          <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-xl bg-surface p-1">
             <button
               type="button"
               onClick={() => setInspectorOpen(true, 'changes')}
@@ -436,6 +437,17 @@ export function InspectorDrawer() {
             >
               {t('inspector.files')}
             </button>
+            <button
+              type="button"
+              onClick={() => setInspectorOpen(true, 'outline')}
+              className={`min-h-[36px] rounded-lg px-2.5 text-subhead font-semibold transition-colors ${
+                inspectorTab === 'outline'
+                  ? 'bg-accent text-on-accent'
+                  : 'text-ink-2 hover:text-ink'
+              }`}
+            >
+              {t('inspector.outline')}
+            </button>
           </div>
 
           <div className="flex items-center gap-1">
@@ -452,14 +464,16 @@ export function InspectorDrawer() {
             >
               {inspectorPinned ? <Pin className="h-4 w-4" /> : <PinOff className="h-4 w-4" />}
             </button>
-            <button
-              type="button"
-              onClick={handleRefresh}
-              className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-2 hover:bg-veil hover:text-ink"
-              aria-label={t('inspector.refresh')}
-            >
-              <RefreshCw className="h-4 w-4" />
-            </button>
+            {inspectorTab !== 'outline' && (
+              <button
+                type="button"
+                onClick={handleRefresh}
+                className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-2 hover:bg-veil hover:text-ink"
+                aria-label={t('inspector.refresh')}
+              >
+                <RefreshCw className="h-4 w-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setInspectorOpen(false)}
@@ -473,7 +487,9 @@ export function InspectorDrawer() {
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-3">
-          {inspectorTab === 'changes' ? (
+          {inspectorTab === 'outline' ? (
+            <OutlinePanel />
+          ) : inspectorTab === 'changes' ? (
             !diffSummary ? (
               <div className="flex items-center justify-center py-12 text-xs text-ink-2">
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

@@ -321,6 +321,12 @@ export const en = {
   'store.wsReconnecting': 'WebSocket is reconnecting; try again shortly',
   'store.wsNotConnectedApproval': 'WebSocket is not connected; wait for reconnection before approving',
   'store.wsNotConnectedConfig': 'WebSocket is not connected; cannot change config',
+  'inspector.outline': 'Outline',
+  'outline.label': 'Outline',
+  'outline.empty': 'No headings in this conversation yet.',
+  'outline.reply': 'Reply',
+  'outline.pinToDrawer': 'Open in drawer',
+  'outline.streaming': 'Generating',
 } as const;
 
 export type MessageKey = keyof typeof en;

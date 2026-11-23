@@ -322,4 +322,10 @@ export const zhCN = {
   'store.wsReconnecting': 'WebSocket 正在重连中，请稍后再试',
   'store.wsNotConnectedApproval': 'WebSocket 未连接，请等待重连后重试审批',
   'store.wsNotConnectedConfig': 'WebSocket 未连接，无法切换配置',
+  'inspector.outline': '框架',
+  'outline.label': '阅读框架',
+  'outline.empty': '这段对话还没有标题。',
+  'outline.reply': '回复',
+  'outline.pinToDrawer': '在抽屉中打开',
+  'outline.streaming': '生成中',
 } satisfies Record<MessageKey, string>;
