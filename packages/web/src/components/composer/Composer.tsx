@@ -515,7 +515,7 @@ export function Composer() {
 
   return (
     <div
-      className="safe-bottom relative flex-none border-t border-[0.5px] border-line glass glass-edge px-3 pt-2.5 pb-3 sm:px-5"
+      className="safe-bottom relative flex-none glass-behind px-3 pt-2.5 pb-3 sm:px-5"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
