@@ -25,6 +25,7 @@ import {
   Pin,
   PinOff,
   RefreshCw,
+  Sparkles,
   X,
   ZoomIn,
   ZoomOut,
@@ -34,11 +35,12 @@ import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useModalDialog } from '../../lib/useModalDialog';
 import { useResizableWidth } from '../../lib/useResizableWidth';
 import { api } from '../../services/api';
-import { useAppStore } from '../../stores/appStore';
+import { useAppStore, type InspectorTab } from '../../stores/appStore';
 import { SafeImage } from '../common/SafeImage';
 import { MarkdownRenderer } from '../markdown/MarkdownRenderer';
 import { ScrollablePre } from '../markdown/ScrollablePre';
 import { OutlinePanel } from '../outline/OutlinePanel';
+import { SkillsPanel } from '../skills/SkillsPanel';
 import { UnifiedDiffViewer } from './UnifiedDiffViewer';
 
 const STATUS_BADGE: Record<DiffFileSummary['status'], { label: string; cls: string }> = {
@@ -409,7 +411,7 @@ export function InspectorDrawer() {
    * Switching tabs cross-fades instead of snapping. The View Transition API
    * is Chromium-only for now, so it stays an enhancement.
    */
-  const switchTab = (tab: 'changes' | 'artifacts' | 'files' | 'outline') => {
+  const switchTab = (tab: InspectorTab) => {
     const apply = () => setInspectorOpen(true, tab);
     const reduced =
       typeof window.matchMedia === 'function' &&
@@ -434,6 +436,7 @@ export function InspectorDrawer() {
                 { id: 'changes', label: t('inspector.changes'), Icon: FileDiff },
                 { id: 'artifacts', label: t('inspector.artifacts'), Icon: Package },
                 { id: 'files', label: t('inspector.files'), Icon: FolderTree },
+                { id: 'skills', label: t('skills.title'), Icon: Sparkles },
               ] as const
             ).map(({ id, label, Icon }) => (
               <button
@@ -520,6 +523,8 @@ export function InspectorDrawer() {
         <div className="flex-1 overflow-y-auto p-3">
           {inspectorTab === 'outline' ? (
             <OutlinePanel />
+          ) : inspectorTab === 'skills' ? (
+            <SkillsPanel />
           ) : inspectorTab === 'changes' ? (
             !diffSummary ? (
               <div className="flex items-center justify-center py-12 text-xs text-ink-2">

@@ -106,7 +106,7 @@ function writeStoredActiveSessionId(id: string | null): void {
 }
 
 /** Tabs of the right-hand drawer. */
-export type InspectorTab = 'changes' | 'artifacts' | 'files' | 'outline';
+export type InspectorTab = 'changes' | 'artifacts' | 'files' | 'outline' | 'skills';
 
 interface AppState {
   initialized: boolean;
