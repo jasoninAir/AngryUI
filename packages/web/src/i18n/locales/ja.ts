@@ -329,4 +329,5 @@ export const ja = {
   'outline.streaming': '生成中',
   'md.codeBlockRegion': 'コードブロック（{lang}）',
   'app.loading': '読み込み中…',
+  'inspector.unpinClose': 'ピン留を解除して閉じる',
 } satisfies Record<MessageKey, string>;

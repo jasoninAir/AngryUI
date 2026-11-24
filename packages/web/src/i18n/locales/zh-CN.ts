@@ -329,4 +329,5 @@ export const zhCN = {
   'outline.streaming': '生成中',
   'md.codeBlockRegion': '代码块（{lang}）',
   'app.loading': '加载中…',
+  'inspector.unpinClose': '取消固定并关闭',
 } satisfies Record<MessageKey, string>;

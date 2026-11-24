@@ -328,6 +328,7 @@ export const en = {
   'outline.streaming': 'Generating',
   'md.codeBlockRegion': 'Code block ({lang})',
   'app.loading': 'Loading…',
+  'inspector.unpinClose': 'Unpin and close',
 } as const;
 
 export type MessageKey = keyof typeof en;

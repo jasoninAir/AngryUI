@@ -330,4 +330,5 @@ export const es = {
   'outline.streaming': 'Generando',
   'md.codeBlockRegion': 'Bloque de código ({lang})',
   'app.loading': 'Cargando…',
+  'inspector.unpinClose': 'Desfijar y cerrar',
 } satisfies Record<MessageKey, string>;

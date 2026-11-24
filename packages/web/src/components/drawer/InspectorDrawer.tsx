@@ -465,13 +465,53 @@ export function InspectorDrawer() {
                 <RefreshCw className="h-4 w-4" />
               </button>
             )}
+            {/*
+              One button for the whole header. Docking is what it does on a
+              wide screen, and the close of a docked drawer comes from
+              unpinning it. On a narrow screen the drawer is a sheet that
+              cannot be docked, so the same button closes it.
+            */}
             <button
               type="button"
-              onClick={() => setInspectorOpen(false)}
-              className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-2 hover:bg-veil hover:text-ink"
-              aria-label={t('inspector.close')}
+              onClick={() => {
+                if (!isWide) {
+                  setInspectorOpen(false);
+                  return;
+                }
+                if (inspectorPinned) {
+                  setInspectorPinned(false);
+                  setInspectorOpen(false);
+                  return;
+                }
+                setInspectorPinned(true);
+              }}
+              className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${
+                inspectorPinned && isWide
+                  ? 'bg-accent-soft text-accent'
+                  : 'text-ink-2 hover:bg-veil hover:text-ink'
+              }`}
+              aria-label={
+                !isWide
+                  ? t('inspector.close')
+                  : inspectorPinned
+                    ? t('inspector.unpinClose')
+                    : t('inspector.pin')
+              }
+              data-tip={
+                !isWide
+                  ? t('inspector.close')
+                  : inspectorPinned
+                    ? t('inspector.unpinClose')
+                    : t('inspector.pin')
+              }
             >
-              <X className="h-5 w-5" />
+              {!isWide ? (
+                <X className="h-5 w-5" />
+              ) : inspectorPinned ? (
+                <PinOff className="h-4 w-4" />
+              ) : (
+                <Pin className="h-4 w-4" />
+              )}
             </button>
           </div>
         </div>
@@ -772,23 +812,6 @@ export function InspectorDrawer() {
           )}
         </div>
 
-        {/* Footer: docking is a panel-level setting, not a way out of the
-            drawer — the header keeps a single close button. */}
-        <div className="hidden shrink-0 items-center justify-end gap-1 border-t border-line px-3 py-1.5 lg:flex">
-          <button
-            type="button"
-            onClick={() => setInspectorPinned(!inspectorPinned)}
-            className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
-              inspectorPinned
-                ? 'bg-accent-soft text-accent'
-                : 'text-ink-3 hover:bg-veil hover:text-ink'
-            }`}
-            aria-label={inspectorPinned ? t('inspector.unpin') : t('inspector.pin')}
-            data-tip={inspectorPinned ? t('inspector.unpin') : t('inspector.pin')}
-          >
-            {inspectorPinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
-          </button>
-        </div>
     </section>
   );
 

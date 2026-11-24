@@ -330,4 +330,5 @@ export const fr = {
   'outline.streaming': 'Génération',
   'md.codeBlockRegion': 'Bloc de code ({lang})',
   'app.loading': 'Chargement…',
+  'inspector.unpinClose': 'Détacher et fermer',
 } satisfies Record<MessageKey, string>;

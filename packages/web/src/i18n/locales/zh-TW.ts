@@ -328,4 +328,5 @@ export const zhTW = {
   'outline.streaming': '生成中',
   'md.codeBlockRegion': '程式碼區塊（{lang}）',
   'app.loading': '載入中…',
+  'inspector.unpinClose': '取消固定並關閉',
 } satisfies Record<MessageKey, string>;
