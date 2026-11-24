@@ -693,6 +693,7 @@ export function ChatStream() {
         onScroll={handleScroll}
         className="flex-1 overflow-y-auto px-4 pt-20 pb-6 @sm:px-6"
         lang={locale}
+        tabIndex={-1}
       >
         <ReadingBreadcrumb />
         <div className="chat-page space-y-6">
@@ -813,7 +814,7 @@ export function ChatStream() {
           type="button"
           onClick={() => scrollToTop()}
           inert={distanceFromTop <= 240}
-          className={`glass glass-edge pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition-[opacity,translate,visibility] duration-200 hover:text-ink ${
+          className={`glass glass-edge pointer-events-auto touch-44 flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition-[opacity,translate,visibility] duration-200 hover:text-ink ${
             distanceFromTop > 240
               ? 'visible translate-y-0 opacity-100'
               : 'invisible translate-y-2 opacity-0'
@@ -827,7 +828,7 @@ export function ChatStream() {
           type="button"
           onClick={() => scrollToBottom()}
           inert={distanceFromBottom <= 240}
-          className={`glass glass-edge pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition-[opacity,translate,visibility] duration-200 hover:text-ink ${
+          className={`glass glass-edge pointer-events-auto touch-44 flex h-9 w-9 items-center justify-center rounded-full text-ink-2 transition-[opacity,translate,visibility] duration-200 hover:text-ink ${
             distanceFromBottom > 240
               ? 'visible translate-y-0 opacity-100'
               : 'invisible translate-y-2 opacity-0'

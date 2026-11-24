@@ -407,6 +407,14 @@ export function InspectorDrawer() {
     }
   };
 
+  const TABS = [
+    { id: 'outline', label: t('inspector.outline'), Icon: ListTree },
+    { id: 'changes', label: t('inspector.changes'), Icon: FileDiff },
+    { id: 'artifacts', label: t('inspector.artifacts'), Icon: Package },
+    { id: 'files', label: t('inspector.files'), Icon: FolderTree },
+    { id: 'skills', label: t('skills.title'), Icon: Sparkles },
+  ] as const;
+
   /**
    * Switching tabs cross-fades instead of snapping. The View Transition API
    * is Chromium-only for now, so it stays an enhancement.
@@ -417,10 +425,29 @@ export function InspectorDrawer() {
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (document.startViewTransition && !reduced) {
-      document.startViewTransition(apply);
+      // A second change cancels the first transition; the API reports that
+      // as a rejected promise, which is expected — swallow it.
+      const transition = document.startViewTransition(apply);
+      transition.finished.catch(() => {});
     } else {
       apply();
     }
+  };
+
+  /** Arrow keys move between the tabs; the selection follows the focus. */
+  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const index = TABS.findIndex((tab) => tab.id === inspectorTab);
+    if (index < 0) return;
+    let next = -1;
+    if (event.key === 'ArrowRight') next = (index + 1) % TABS.length;
+    else if (event.key === 'ArrowLeft') next = (index - 1 + TABS.length) % TABS.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = TABS.length - 1;
+    else return;
+    event.preventDefault();
+    const target = TABS[next]!;
+    switchTab(target.id);
+    document.getElementById(`inspector-tab-${target.id}`)?.focus();
   };
 
   const panel = (
@@ -429,24 +456,25 @@ export function InspectorDrawer() {
             The dock toggle lives in the panel footer, so the header has one
             obvious way out. */}
         <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
-          <div className="flex items-center gap-1 rounded-xl bg-surface p-1">
-            {(
-              [
-                { id: 'outline', label: t('inspector.outline'), Icon: ListTree },
-                { id: 'changes', label: t('inspector.changes'), Icon: FileDiff },
-                { id: 'artifacts', label: t('inspector.artifacts'), Icon: Package },
-                { id: 'files', label: t('inspector.files'), Icon: FolderTree },
-                { id: 'skills', label: t('skills.title'), Icon: Sparkles },
-              ] as const
-            ).map(({ id, label, Icon }) => (
+          <div
+            role="tablist"
+            aria-label={t('inspector.tabsLabel')}
+            onKeyDown={handleTabKeyDown}
+            className="flex items-center gap-1 rounded-xl bg-surface p-1"
+          >
+            {TABS.map(({ id, label, Icon }) => (
               <button
                 key={id}
+                id={`inspector-tab-${id}`}
                 type="button"
+                role="tab"
+                aria-selected={inspectorTab === id}
+                tabIndex={inspectorTab === id ? 0 : -1}
                 onClick={() => switchTab(id)}
+                onFocus={() => switchTab(id)}
                 aria-label={label}
-                aria-pressed={inspectorTab === id}
                 data-tip={label}
-                className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
+                className={`touch-44 flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
                   inspectorTab === id
                     ? 'bg-accent text-on-accent'
                     : 'text-ink-2 hover:bg-veil hover:text-ink'
@@ -462,7 +490,7 @@ export function InspectorDrawer() {
               <button
                 type="button"
                 onClick={handleRefresh}
-                className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-2 hover:bg-veil hover:text-ink"
+                className="touch-44 flex h-10 w-10 items-center justify-center rounded-xl text-ink-2 hover:bg-veil hover:text-ink"
                 aria-label={t('inspector.refresh')}
               >
                 <RefreshCw className="h-4 w-4" />
@@ -488,7 +516,7 @@ export function InspectorDrawer() {
                 }
                 setInspectorPinned(true);
               }}
-              className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${
+              className={`touch-44 flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${
                 inspectorPinned && isWide
                   ? 'bg-accent-soft text-accent'
                   : 'text-ink-2 hover:bg-veil hover:text-ink'
@@ -520,7 +548,11 @@ export function InspectorDrawer() {
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-3">
+        <div
+          role="tabpanel"
+          aria-labelledby={`inspector-tab-${inspectorTab}`}
+          className="flex-1 overflow-y-auto p-3"
+        >
           {inspectorTab === 'outline' ? (
             <OutlinePanel />
           ) : inspectorTab === 'skills' ? (

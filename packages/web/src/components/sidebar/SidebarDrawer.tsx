@@ -605,7 +605,7 @@ export function SidebarDrawer() {
           if (!sidebarPinned && isWide) setSidebarPinned(true);
           else if (!isWide) setSidebarOpen(true);
         }}
-        className={`${extra ?? ''} flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
+        className={`${extra ?? ''} touch-44 flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
           selected ? 'bg-accent-soft text-accent' : 'text-ink-3 hover:bg-veil hover:text-ink'
         }`}
         aria-label={label}
@@ -867,7 +867,7 @@ export function SidebarDrawer() {
                       return (
                         <li
                           key={s.sessionId}
-                          className={`[contain-intrinsic-size:auto_64px] [content-visibility:auto] rounded-lg p-1.5 transition-colors ${
+                          className={`[contain-intrinsic-size:auto_60px] [content-visibility:auto] rounded-lg p-1.5 transition-colors ${
                             isActive
                               ? 'border border-accent/40 bg-accent/15'
                               : 'border border-transparent hover:bg-fill/60'

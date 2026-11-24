@@ -330,6 +330,7 @@ export const en = {
   'app.loading': 'Loading…',
   'inspector.unpinClose': 'Unpin and close',
   'settings.readingWidthFull': 'Full',
+  'inspector.tabsLabel': 'Inspector panels',
 } as const;
 
 export type MessageKey = keyof typeof en;

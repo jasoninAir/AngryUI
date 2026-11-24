@@ -437,6 +437,20 @@ dialog.canvas-backdrop::backdrop {
 }
 
 /*
+ * Touch targets
+ *
+ * WCAG 2.5.8 wants every control to be at least 24×24 CSS pixels, and a
+ * fingertip wants 44×44. The controls here are already 28px or bigger, so
+ * only the primary icon buttons grow — and only where a finger is used.
+ */
+@media (pointer: coarse) {
+  .touch-44 {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/*
  * Disclosures
  *
  * The native marker is hidden because every disclosure draws its own

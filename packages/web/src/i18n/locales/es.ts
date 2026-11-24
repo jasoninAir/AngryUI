@@ -332,4 +332,5 @@ export const es = {
   'app.loading': 'Cargando…',
   'inspector.unpinClose': 'Desfijar y cerrar',
   'settings.readingWidthFull': 'Completo',
+  'inspector.tabsLabel': 'Paneles del inspector',
 } satisfies Record<MessageKey, string>;

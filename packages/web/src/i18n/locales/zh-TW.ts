@@ -330,4 +330,5 @@ export const zhTW = {
   'app.loading': '載入中…',
   'inspector.unpinClose': '取消固定並關閉',
   'settings.readingWidthFull': '全寬',
+  'inspector.tabsLabel': '檢查器面板',
 } satisfies Record<MessageKey, string>;

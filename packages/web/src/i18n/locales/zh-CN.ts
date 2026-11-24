@@ -331,4 +331,5 @@ export const zhCN = {
   'app.loading': '加载中…',
   'inspector.unpinClose': '取消固定并关闭',
   'settings.readingWidthFull': '全宽',
+  'inspector.tabsLabel': '检查器面板',
 } satisfies Record<MessageKey, string>;

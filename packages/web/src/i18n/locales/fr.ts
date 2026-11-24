@@ -332,4 +332,5 @@ export const fr = {
   'app.loading': 'Chargement…',
   'inspector.unpinClose': 'Détacher et fermer',
   'settings.readingWidthFull': 'Pleine largeur',
+  'inspector.tabsLabel': 'Panneaux de l’inspecteur',
 } satisfies Record<MessageKey, string>;

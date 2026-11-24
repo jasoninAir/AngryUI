@@ -331,4 +331,5 @@ export const ja = {
   'app.loading': '読み込み中…',
   'inspector.unpinClose': 'ピン留を解除して閉じる',
   'settings.readingWidthFull': '全幅',
+  'inspector.tabsLabel': 'インスペクターパネル',
 } satisfies Record<MessageKey, string>;
