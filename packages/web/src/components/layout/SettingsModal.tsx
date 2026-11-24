@@ -18,6 +18,7 @@ import { ScrollablePre } from '../markdown/ScrollablePre';
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
 import type { ReadingWidth, ThemeMode } from '../../theme';
+import { SoundSettingsSection } from './SoundSettingsSection';
 
 const THEME_OPTIONS: Array<{ value: ThemeMode; label: MessageKey; icon: LucideIcon }> = [
   { value: 'light', label: 'settings.themeLight', icon: Sun },
@@ -194,6 +195,7 @@ export function SettingsModal() {
             </div>
           </div>
 
+          <SoundSettingsSection />
 
           <div className="rounded-xl border border-line bg-canvas/40 p-3.5">
             <div className="mb-2 flex items-center gap-1.5 text-ink">

@@ -158,6 +158,12 @@ export const en = {
   'settings.readingWidthWide': 'Wide',
   'settings.languageHint': 'Interface language. Changes apply immediately and are remembered.',
   'settings.appearance': 'Appearance',
+  'settings.sounds': 'Sound alerts',
+  'settings.soundsHint':
+    'A sound plays when a tool call needs your approval, and when a turn finishes.',
+  'settings.soundPermission': 'Approval needed',
+  'settings.soundCompletion': 'Turn finished',
+  'settings.soundVolume': 'Volume',
   'settings.theme': 'Theme',
   'settings.themeHint': 'Light, dark, or follow the system colour scheme.',
   'settings.themeLight': 'Light',

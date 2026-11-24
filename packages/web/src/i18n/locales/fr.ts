@@ -160,6 +160,12 @@ export const fr = {
   'settings.readingWidthWide': 'Large',
   'settings.languageHint': 'Langue de l’interface. Le changement s’applique immédiatement et est mémorisé.',
   'settings.appearance': 'Apparence',
+  'settings.sounds': 'Alertes sonores',
+  'settings.soundsHint':
+    "Un son retentit lorsqu'un outil demande votre approbation et à la fin d'un tour.",
+  'settings.soundPermission': 'Approbation requise',
+  'settings.soundCompletion': 'Tour terminé',
+  'settings.soundVolume': 'Volume',
   'settings.theme': 'Thème',
   'settings.themeHint': 'Clair, sombre ou suivre le réglage de couleur du système.',
   'settings.themeLight': 'Clair',

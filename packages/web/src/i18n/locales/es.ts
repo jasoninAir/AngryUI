@@ -160,6 +160,12 @@ export const es = {
   'settings.readingWidthWide': 'Ancho',
   'settings.languageHint': 'Idioma de la interfaz. El cambio se aplica al instante y se recuerda.',
   'settings.appearance': 'Apariencia',
+  'settings.sounds': 'Alertas de sonido',
+  'settings.soundsHint':
+    'Suena cuando una herramienta necesita tu aprobación y cuando termina un turno.',
+  'settings.soundPermission': 'Necesita aprobación',
+  'settings.soundCompletion': 'Turno terminado',
+  'settings.soundVolume': 'Volumen',
   'settings.theme': 'Tema',
   'settings.themeHint': 'Claro, oscuro o seguir el esquema de color del sistema.',
   'settings.themeLight': 'Claro',
