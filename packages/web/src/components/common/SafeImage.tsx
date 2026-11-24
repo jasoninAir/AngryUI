@@ -4,7 +4,8 @@ export interface SafeImageProps {
   src: string;
   alt: string;
   className?: string;
-  title?: string;
+  /** Hover/focus hint, shown by the app's tooltip layer. */
+  tip?: string;
   style?: CSSProperties;
   /** Intrinsic size when it is known upfront (the logo, fixed thumbnails). */
   width?: number;
@@ -25,7 +26,7 @@ export function SafeImage({
   src,
   alt,
   className,
-  title,
+  tip,
   style,
   width,
   height,
@@ -37,7 +38,7 @@ export function SafeImage({
     <img
       src={src}
       alt={alt}
-      title={title}
+      data-tip={tip}
       style={style}
       width={width ?? natural?.w}
       height={height ?? natural?.h}

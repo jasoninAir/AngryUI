@@ -228,13 +228,13 @@ export function normalizeStatuslineQuota(payload: unknown, nowMs = Date.now()): 
 
   const windowOrder = (w: string) => (w === '5h' ? 0 : w === 'weekly' ? 1 : 2);
   return Array.from(byFamily.entries())
-    .sort(([a], [b]) => {
+    .toSorted(([a], [b]) => {
       const diff = statuslineGroupMeta(a).order - statuslineGroupMeta(b).order;
       return diff !== 0 ? diff : a.localeCompare(b);
     })
     .map(([family, list]) => {
       const meta = statuslineGroupMeta(family);
-      const sortedBuckets = [...list].sort(
+      const sortedBuckets = list.toSorted(
         (a, b) => windowOrder(a.window) - windowOrder(b.window) || a.id.localeCompare(b.id),
       );
       return {

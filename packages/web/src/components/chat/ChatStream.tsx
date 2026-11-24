@@ -44,16 +44,23 @@ function ThinkingBlock({
   autoCollapse: boolean;
 }) {
   const t = useT();
-  const [userExpanded, setUserExpanded] = useState<boolean | null>(null);
-  const expanded = userExpanded !== null ? userExpanded : !autoCollapse;
+  // The disclosure is uncontrolled: the browser owns the open state and the
+  // React state only mirrors it so the chevron can follow. Passing `open`
+  // would make React re-assert the old value and undo every click.
+  const [expanded, setExpanded] = useState(!autoCollapse);
+  const detailsRef = useRef<HTMLDetailsElement | null>(null);
+
+  useEffect(() => {
+    if (detailsRef.current) detailsRef.current.open = !autoCollapse;
+  }, [autoCollapse]);
 
   return (
-    <div className="py-0.5">
-      <button
-        type="button"
-        onClick={() => setUserExpanded(!expanded)}
-        className="flex min-h-[24px] w-full items-center gap-2 text-left text-caption text-ink-2 transition-colors hover:text-ink"
-      >
+    <details
+      ref={detailsRef}
+      className="py-0.5"
+      onToggle={(event) => setExpanded(event.currentTarget.open)}
+    >
+      <summary className="flex min-h-[24px] w-full cursor-pointer list-none items-center gap-2 text-left text-caption text-ink-2 transition-colors hover:text-ink">
         <span className="kicker shrink-0">{t('chat.thinking')}</span>
         {!expanded && <span className="min-w-0 flex-1 truncate">{t('chat.thinkingInProgress')}</span>}
         {expanded ? (
@@ -61,19 +68,20 @@ function ThinkingBlock({
         ) : (
           <ChevronRight className="h-3 w-3 shrink-0 text-ink-3" />
         )}
-      </button>
+      </summary>
       {expanded && (
         <div className="mt-1 whitespace-pre-wrap text-caption leading-relaxed text-ink-2">
           {text}
         </div>
       )}
-    </div>
+    </details>
   );
 }
 
 function ToolCallCard({ block }: { block: Extract<MessageBlock, { type: 'tool_call' }> }) {
   const t = useT();
   const [expanded, setExpanded] = useState(false);
+  const detailsRef = useRef<HTMLDetailsElement | null>(null);
 
   const statusBadge =
     block.status === 'completed' ? (
@@ -98,19 +106,19 @@ function ToolCallCard({ block }: { block: Extract<MessageBlock, { type: 'tool_ca
   }, [block.locations, block.rawInput]);
 
   return (
-    <div className="py-0.5">
-      <button
-        type="button"
-        onClick={() => setExpanded((e) => !e)}
-        className="flex min-h-[24px] w-full items-center gap-2 text-left text-caption transition-colors hover:text-ink"
-      >
+    <details
+      ref={detailsRef}
+      className="py-0.5"
+      onToggle={(event) => setExpanded(event.currentTarget.open)}
+    >
+      <summary className="flex min-h-[24px] w-full cursor-pointer list-none items-center gap-2 text-left text-caption transition-colors hover:text-ink">
         {statusBadge}
         <span className="kicker shrink-0">{t('chat.toolKicker')}</span>
         <span className="min-w-0 flex-1 truncate text-ink-2">
           {block.title || t('chat.toolCallDefault')}
         </span>
         {summaryHint && (
-          <span className="hidden truncate font-mono text-[0.625rem] text-ink-3 sm:inline">
+          <span className="hidden truncate font-mono text-[0.625rem] text-ink-3 @sm:inline">
             {summaryHint}
           </span>
         )}
@@ -119,7 +127,7 @@ function ToolCallCard({ block }: { block: Extract<MessageBlock, { type: 'tool_ca
         ) : (
           <ChevronRight className="h-3 w-3 shrink-0 text-ink-3" />
         )}
-      </button>
+      </summary>
 
       {expanded && (
         <div className="mt-1.5 space-y-2 text-[0.6875rem]">
@@ -167,7 +175,7 @@ function ToolCallCard({ block }: { block: Extract<MessageBlock, { type: 'tool_ca
           )}
         </div>
       )}
-    </div>
+    </details>
   );
 }
 
@@ -209,6 +217,7 @@ function ActivityGroupView({
 }) {
   const t = useT();
   const [expanded, setExpanded] = useState(false);
+  const detailsRef = useRef<HTMLDetailsElement | null>(null);
   const running = isActivityRunning(blocks);
   const { thoughts, tools } = describeActivity(blocks);
   const parts: string[] = [];
@@ -217,13 +226,12 @@ function ActivityGroupView({
   const label = parts.join(' · ') || t('chat.activityProcess');
 
   return (
-    <div className="trace my-3">
-      <button
-        type="button"
-        onClick={() => setExpanded((v) => !v)}
-        className="flex min-h-[22px] items-center gap-1.5 text-left text-caption transition-colors hover:text-ink"
-        aria-expanded={expanded}
-      >
+    <details
+      ref={detailsRef}
+      className="trace my-3"
+      onToggle={(event) => setExpanded(event.currentTarget.open)}
+    >
+      <summary className="flex min-h-[22px] cursor-pointer list-none items-center gap-1.5 text-left text-caption transition-colors hover:text-ink">
         {expanded ? (
           <ChevronDown className="h-3 w-3 shrink-0 text-ink-3" />
         ) : (
@@ -235,7 +243,7 @@ function ActivityGroupView({
           <span className="h-1 w-1 shrink-0 rounded-full bg-ink-3" />
         )}
         <span className="kicker">{label}</span>
-      </button>
+      </summary>
       {expanded && (
         <div className="mt-1 space-y-1.5">
           {blocks.map((block) =>
@@ -247,7 +255,7 @@ function ActivityGroupView({
           )}
         </div>
       )}
-    </div>
+    </details>
   );
 }
 
@@ -275,7 +283,7 @@ function UserMessageActions({ text }: { text: string }) {
         onClick={() => void copyToClipboard(text).then(setCopied)}
         className="inline-flex min-h-[26px] items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.6875rem] text-ink-3 transition-colors hover:bg-veil hover:text-ink"
         aria-label={t('chat.copySent')}
-        title={t('chat.copySent')}
+        data-tip={t('chat.copySent')}
       >
         {copied ? <Check className="h-3 w-3 text-success" /> : <Copy className="h-3 w-3" />}
         <span>{copied ? t('common.copied') : t('common.copy')}</span>
@@ -332,7 +340,7 @@ function ReplyActions({ text, modelId }: { text: string; modelId?: string }) {
           onClick={() => copyAs('markdown')}
           className="inline-flex min-h-[28px] items-center gap-1 rounded-l-md px-1.5 py-0.5 text-[0.6875rem] text-ink-3 transition-colors hover:bg-veil hover:text-ink"
           aria-label={t('chat.copyReply')}
-          title={t('chat.copyReply')}
+          data-tip={t('chat.copyReply')}
         >
           {copied ? <Check className="h-3 w-3 text-success" /> : <Copy className="h-3 w-3" />}
           <span>{copied ? t('common.copied') : t('common.copy')}</span>
@@ -533,7 +541,7 @@ function StickyPermissionCard({ permission }: { permission: PendingPermission })
                     setSubmittedRequestId(permission.requestId);
                   }
                 }}
-                title={opt.name}
+                data-tip={opt.name}
                 className={`inline-flex min-h-[44px] max-w-[80%] shrink-0 items-center rounded-xl px-3.5 text-xs font-medium transition-colors disabled:opacity-50 ${
                   isReject
                     ? 'border border-danger/40 bg-danger/15 text-danger hover:bg-danger/25'
@@ -684,7 +692,7 @@ export function ChatStream() {
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto px-4 pt-20 pb-6 sm:px-6"
+        className="flex-1 overflow-y-auto px-4 pt-20 pb-6 @sm:px-6"
         lang={locale}
       >
         <ReadingBreadcrumb />
@@ -722,7 +730,7 @@ export function ChatStream() {
                 data-outline-role="user"
                 className="flex justify-end"
               >
-                <div className="max-w-[88%] space-y-2 rounded-2xl rounded-br-md bg-accent/15 px-3.5 py-2.5 text-body leading-relaxed text-ink sm:max-w-[78%]">
+                <div className="max-w-[88%] space-y-2 rounded-2xl rounded-br-md bg-accent/15 px-3.5 py-2.5 text-body leading-relaxed text-ink @sm:max-w-[78%]">
                   {msg.files && msg.files.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {msg.files.map((f) => (
@@ -815,7 +823,7 @@ export function ChatStream() {
               : 'invisible translate-y-2 opacity-0'
           }`}
           aria-label={t('chat.jumpToOldest')}
-          title={t('chat.jumpToOldest')}
+          data-tip={t('chat.jumpToOldest')}
         >
           <ChevronUp className="h-4 w-4" />
         </button>
@@ -829,7 +837,7 @@ export function ChatStream() {
               : 'invisible translate-y-2 opacity-0'
           }`}
           aria-label={t('chat.jumpToLatest')}
-          title={t('chat.jumpToLatest')}
+          data-tip={t('chat.jumpToLatest')}
         >
           <ChevronDown className="h-4 w-4" />
         </button>

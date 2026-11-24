@@ -128,7 +128,7 @@ export function MinimapTicks() {
                   }}
                   className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink"
                   aria-label={t('outline.pinToDrawer')}
-                  title={t('outline.pinToDrawer')}
+                  data-tip={t('outline.pinToDrawer')}
                 >
                   <PanelRightOpen className="h-3.5 w-3.5" />
                 </button>

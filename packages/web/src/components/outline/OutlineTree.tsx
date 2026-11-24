@@ -103,7 +103,7 @@ export function OutlineTree({ variant = 'panel', followActive = false, onPickTur
                           variant === 'popover' ? 'text-caption-2' : 'text-caption'
                         } ${isActive ? 'text-ink' : 'text-ink-2 opacity-80 hover:opacity-100'}`}
                         style={{ paddingLeft: 8 + (heading.level - 1) * 10 }}
-                        title={heading.text}
+                        data-tip={heading.text}
                       >
                         <span className="truncate">{heading.text}</span>
                       </button>

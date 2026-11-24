@@ -609,7 +609,7 @@ export function SidebarDrawer() {
           selected ? 'bg-accent-soft text-accent' : 'text-ink-3 hover:bg-veil hover:text-ink'
         }`}
         aria-label={label}
-        title={label}
+        data-tip={label}
         aria-pressed={selected}
       >
         <Icon className="h-[18px] w-[18px]" />
@@ -635,14 +635,14 @@ export function SidebarDrawer() {
           onClick={toggleSidebar}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-veil hover:text-ink"
           aria-label={sidebarPinned ? t('sidebar.unpin') : t('sidebar.pin')}
-          title={sidebarPinned ? t('sidebar.unpin') : t('sidebar.pin')}
+          data-tip={sidebarPinned ? t('sidebar.unpin') : t('sidebar.pin')}
         >
           <Menu className="h-5 w-5" />
         </button>
         <SafeImage
           src="/icon.png"
           alt={t('sidebar.title')}
-          title={t('sidebar.title')}
+          tip={t('sidebar.title')}
           width={36}
           height={36}
           className="h-9 w-9 shrink-0"
@@ -661,7 +661,7 @@ export function SidebarDrawer() {
             showArchived ? 'bg-accent-soft text-accent' : 'text-ink-3 hover:bg-veil hover:text-ink'
           }`}
           aria-label={showArchived ? t('sidebar.active') : t('sidebar.archived')}
-          title={
+          data-tip={
             showArchived
               ? t('sidebar.active')
               : totalArchivedCount > 0
@@ -677,7 +677,7 @@ export function SidebarDrawer() {
           onClick={() => void handleRefresh()}
           className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink"
           aria-label={t('sidebar.refresh')}
-          title={t('sidebar.refresh')}
+          data-tip={t('sidebar.refresh')}
         >
           <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
         </button>
@@ -686,14 +686,17 @@ export function SidebarDrawer() {
           onClick={() => setAddWsOpen(true)}
           className="ml-auto flex h-9 w-9 items-center justify-center rounded-lg text-accent transition-colors hover:bg-accent-soft"
           aria-label={t('sidebar.addWorkspace')}
-          title={t('sidebar.addWorkspace')}
+          data-tip={t('sidebar.addWorkspace')}
         >
           <FolderPlus className="h-4 w-4" />
         </button>
       </div>
 
       {/* Workspace -> Sessions tree */}
-      <div className="flex-1 space-y-5 overflow-y-auto px-3.5 py-4">
+      <nav
+        aria-label={t('sidebar.title')}
+        className="flex-1 overflow-y-auto px-3.5 py-4"
+      >
         {!showArchived && workspaces.length === 0 && (
           <button
             type="button"
@@ -709,6 +712,7 @@ export function SidebarDrawer() {
             {t('sidebar.noArchived')}
           </div>
         )}
+        <ul className="list-none space-y-5">
         {visibleGroups.map((group) => {
           const collapsed = isGroupCollapsed(group.id, group.isUnassigned);
           const runningCount = group.sessions.filter((s) => s.status === 'running').length;
@@ -718,7 +722,7 @@ export function SidebarDrawer() {
           const unreadCount = group.sessions.filter((s) => unreadCompletedIds[s.sessionId]).length;
 
           return (
-            <div key={group.id} className="overflow-hidden">
+            <li key={group.id} className="overflow-hidden">
               <div className="group/ws relative flex items-center justify-between gap-1 overflow-hidden px-0.5 pb-1.5">
                 {editingWorkspaceId === group.id ? (
                   <form
@@ -806,7 +810,7 @@ export function SidebarDrawer() {
                         void createNewSession(group.id).catch(() => {});
                       }}
                       aria-label={t('sidebar.new')}
-                      title={t('sidebar.new')}
+                      data-tip={t('sidebar.new')}
                       className="flex h-7 w-7 items-center justify-center rounded-md text-accent transition-colors hover:bg-accent-soft disabled:opacity-50"
                     >
                       <Plus className="h-3.5 w-3.5" />
@@ -818,7 +822,7 @@ export function SidebarDrawer() {
                         setEditingWorkspaceName(group.name);
                       }}
                       className="flex h-7 w-7 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-veil hover:text-ink"
-                      title={t('sidebar.renameWorkspace')}
+                      data-tip={t('sidebar.renameWorkspace')}
                       aria-label={t('sidebar.renameWorkspaceAria', { name: group.name })}
                     >
                       <Pencil className="h-3.5 w-3.5" />
@@ -838,7 +842,7 @@ export function SidebarDrawer() {
                         }
                       }}
                       className="flex h-7 w-7 items-center justify-center rounded-md text-ink-3 hover:bg-fill hover:text-danger"
-                      title={t('sidebar.removeWorkspace')}
+                      data-tip={t('sidebar.removeWorkspace')}
                       aria-label={t('sidebar.removeWorkspaceAria', { name: group.name })}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -848,11 +852,11 @@ export function SidebarDrawer() {
               </div>
 
               {!collapsed && (
-                <div className="mt-1 ml-1.5 space-y-0.5">
+                <ul className="mt-1 ml-1.5 list-none space-y-0.5">
                   {group.sessions.length === 0 ? (
-                    <div className="px-2 py-2 text-center text-caption text-ink-3">
+                    <li className="px-2 py-2 text-center text-caption text-ink-3">
                       {t('sidebar.noSessions')}
-                    </div>
+                    </li>
                   ) : (
                     group.sessions.map((s) => {
                       const isActive = s.sessionId === activeSessionId;
@@ -861,9 +865,9 @@ export function SidebarDrawer() {
                       const snap = snapshots[s.sessionId];
                       const extraDirs = snap?.additionalDirectories ?? s.additionalDirectories ?? [];
                       return (
-                        <div
+                        <li
                           key={s.sessionId}
-                          className={`rounded-lg p-1.5 transition-colors ${
+                          className={`[contain-intrinsic-size:auto_64px] [content-visibility:auto] rounded-lg p-1.5 transition-colors ${
                             isActive
                               ? 'border border-accent/40 bg-accent/15'
                               : 'border border-transparent hover:bg-fill/60'
@@ -963,7 +967,7 @@ export function SidebarDrawer() {
                                     setEditingSessionTitle(s.title);
                                   }}
                                   className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-2 hover:bg-fill hover:text-ink"
-                                  title={t('sidebar.renameSession')}
+                                  data-tip={t('sidebar.renameSession')}
                                   aria-label={t('sidebar.renameSessionAria', { title: s.title })}
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
@@ -978,7 +982,7 @@ export function SidebarDrawer() {
                                       ? 'text-warning hover:bg-warning/10'
                                       : 'text-ink-3 hover:bg-fill hover:text-warning'
                                   }`}
-                                  title={s.starred ? t('sidebar.unstar') : t('sidebar.star')}
+                                  data-tip={s.starred ? t('sidebar.unstar') : t('sidebar.star')}
                                   aria-label={
                                     s.starred
                                       ? t('sidebar.unstarAria', { title: s.title })
@@ -995,7 +999,7 @@ export function SidebarDrawer() {
                                     void archiveSession(s.sessionId, !s.archived).catch(() => {});
                                   }}
                                   className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-2 hover:bg-fill hover:text-warning"
-                                  title={s.archived ? t('sidebar.unarchive') : t('sidebar.archive')}
+                                  data-tip={s.archived ? t('sidebar.unarchive') : t('sidebar.archive')}
                                   aria-label={
                                     s.archived
                                       ? t('sidebar.unarchiveAria', { title: s.title })
@@ -1013,7 +1017,7 @@ export function SidebarDrawer() {
                                     type="button"
                                     onClick={() => void closeActiveWorker(s.sessionId)}
                                     className="flex h-7 w-7 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-veil hover:text-danger"
-                                    title={t('sidebar.closeWorker')}
+                                    data-tip={t('sidebar.closeWorker')}
                                     aria-label={t('sidebar.closeWorkerAria')}
                                   >
                                     <Power className="h-3.5 w-3.5" />
@@ -1040,24 +1044,25 @@ export function SidebarDrawer() {
                               ))}
                             </div>
                           )}
-                        </div>
+                        </li>
                       );
                     })
                   )}
-                </div>
+                </ul>
               )}
-            </div>
+            </li>
           );
         })}
-      </div>
+        </ul>
+      </nav>
 
       {/* Footer: settings on the left, project link on the right */}
-      <div className="mt-2 flex items-center justify-between gap-2 px-2.5 py-2">
+      <footer className="mt-2 flex items-center justify-between gap-2 px-2.5 py-2">
         <button
           type="button"
           onClick={() => setSettingsOpen(true)}
           className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-2 text-caption text-ink-2 transition-colors hover:bg-veil hover:text-ink"
-          title={t('sidebar.settings')}
+          data-tip={t('sidebar.settings')}
         >
           <Settings className="h-3.5 w-3.5" />
           {t('sidebar.settings')}
@@ -1067,12 +1072,12 @@ export function SidebarDrawer() {
           target="_blank"
           rel="noreferrer"
           className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-2 text-caption text-ink-3 transition-colors hover:bg-veil hover:text-ink"
-          title={GITHUB_REPO_URL}
+          data-tip={GITHUB_REPO_URL}
         >
           <Github className="h-3.5 w-3.5" />
           GitHub
         </a>
-      </div>
+      </footer>
     </>
   );
 
@@ -1090,7 +1095,7 @@ export function SidebarDrawer() {
             role="separator"
             aria-orientation="vertical"
             aria-label={t('common.resize')}
-            title={t('common.resize')}
+            data-tip={t('common.resize')}
             className="absolute top-0 right-0 z-20 h-full w-1.5 cursor-col-resize touch-none transition-colors hover:bg-accent/40"
           />
         </aside>
@@ -1108,7 +1113,7 @@ export function SidebarDrawer() {
               onClick={() => setSidebarPinned(true)}
               className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-veil hover:text-ink"
               aria-label={t('sidebar.pin')}
-              title={t('sidebar.pin')}
+              data-tip={t('sidebar.pin')}
             >
               <Menu className="h-5 w-5" />
             </button>
@@ -1125,7 +1130,7 @@ export function SidebarDrawer() {
               onClick={() => setSettingsOpen(true)}
               className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink"
               aria-label={t('sidebar.settings')}
-              title={t('sidebar.settings')}
+              data-tip={t('sidebar.settings')}
             >
               <Settings className="h-4 w-4" />
             </button>
@@ -1134,7 +1139,7 @@ export function SidebarDrawer() {
               target="_blank"
               rel="noreferrer"
               className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink"
-              title={GITHUB_REPO_URL}
+              data-tip={GITHUB_REPO_URL}
               aria-label="GitHub"
             >
               <Github className="h-4 w-4" />

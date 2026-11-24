@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { ChatStream } from './components/chat/ChatStream';
 import { LogoLoader } from './components/common/LogoLoader';
+import { TooltipLayer } from './components/common/TooltipLayer';
 import { Composer } from './components/composer/Composer';
 import { InspectorDrawer } from './components/drawer/InspectorDrawer';
 import { SettingsModal } from './components/layout/SettingsModal';
@@ -12,6 +13,10 @@ import { useAppStore } from './stores/appStore';
 export function App() {
   const init = useAppStore((s) => s.init);
   const initialized = useAppStore((s) => s.initialized);
+  const activeSessionId = useAppStore((s) => s.activeSessionId);
+  const sessionTitle = useAppStore(
+    (s) => (s.activeSessionId ? s.snapshots[s.activeSessionId]?.title : undefined),
+  );
   const t = useT();
 
   useEffect(() => {
@@ -33,7 +38,8 @@ export function App() {
     <div className="app-shell flex w-full max-w-full overflow-hidden bg-transparent text-ink">
       <SidebarDrawer />
       <div className="flex min-w-0 flex-1 overflow-hidden">
-        <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-page">
+        <div className="@container relative flex min-w-0 flex-1 flex-col overflow-hidden bg-page">
+          <h1 className="sr-only">{sessionTitle || t('app.remoteTitle')}</h1>
           <TopBar />
           <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
             <ChatStream />
@@ -43,6 +49,7 @@ export function App() {
         <InspectorDrawer />
       </div>
       <SettingsModal />
+      <TooltipLayer />
     </div>
   );
 }

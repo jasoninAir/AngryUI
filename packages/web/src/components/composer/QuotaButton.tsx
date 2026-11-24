@@ -91,26 +91,35 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
   const refreshQuota = useAppStore((s) => s.refreshQuota);
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (quota === null) void refreshQuota();
   }, [quota, refreshQuota]);
 
+  // The panel is a native popover: Esc and click-outside come from the
+  // browser, and it is placed above the button when it opens.
   useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) setOpen(false);
+    const el = panelRef.current;
+    const anchor = containerRef.current;
+    if (!el || !anchor) return;
+    const onToggle = (event: Event) => {
+      const toggle = event as ToggleEvent;
+      if (toggle.newState === 'open') {
+        const rect = anchor.getBoundingClientRect();
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        el.style.left = `${Math.max(12, Math.min(rect.right - 304, vw - 316))}px`;
+        el.style.bottom = `${Math.max(12, vh - rect.top + 8)}px`;
+        el.style.maxHeight = `${Math.max(160, Math.min(460, rect.top - 24))}px`;
+        setOpen(true);
+      } else {
+        setOpen(false);
+      }
     };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
+    el.addEventListener('toggle', onToggle);
+    return () => el.removeEventListener('toggle', onToggle);
+  }, []);
 
   const groups = quota?.groups ?? [];
   const percent = lowestPercent(groups);
@@ -118,8 +127,12 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
 
   return (
     <div className="relative shrink-0" ref={containerRef}>
-      {open && (
-        <div className="absolute right-0 bottom-full z-40 mb-2 w-[19rem] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-line bg-raised shadow-2xl shadow-black/50">
+      <div
+        id="quota-panel"
+        ref={panelRef}
+        popover="auto"
+        className="popover-anchored z-40 w-[19rem] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-line bg-raised shadow-2xl shadow-black/50"
+      >
           <div className="flex items-center justify-between gap-2 border-b border-line px-3.5 py-2.5">
             <div className="min-w-0">
               <div className="text-xs font-medium text-ink">{t('quota.panel')}</div>
@@ -137,7 +150,7 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
                 onClick={() => void refreshQuota(true)}
                 className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink disabled:opacity-40"
                 aria-label={t('quota.refresh')}
-                title={t('quota.refresh')}
+                data-tip={t('quota.refresh')}
                 disabled={quotaLoading}
               >
                 {quotaLoading ? (
@@ -148,7 +161,7 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
               </button>
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={() => panelRef.current?.hidePopover()}
                 className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink"
                 aria-label={t('quota.close')}
               >
@@ -233,17 +246,16 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
             )}
           </div>
         </div>
-      )}
 
       <button
         type="button"
-        onClick={() => setOpen((prev) => !prev)}
+        popoverTarget="quota-panel"
         className={`inline-flex min-h-[28px] items-center gap-1.5 rounded-md px-2 py-1 text-[0.6875rem] transition-colors ${
           open ? 'bg-veil-strong text-ink' : 'text-ink-2 hover:bg-veil hover:text-ink'
         }`}
         aria-label={t('quota.panel')}
         aria-expanded={open}
-        title={t('quota.panel')}
+        data-tip={t('quota.panel')}
       >
         {quotaLoading && !available ? (
           <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-ink-3" />

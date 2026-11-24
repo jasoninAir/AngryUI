@@ -437,6 +437,21 @@ dialog.canvas-backdrop::backdrop {
 }
 
 /*
+ * Disclosures
+ *
+ * The native marker is hidden because every disclosure draws its own
+ * chevron — the guidance asks for an explicit directional cue when the
+ * triangle is gone.
+ */
+summary {
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+/*
  * Native popovers
  *
  * The UA sheet places every popover in the centre of the viewport
@@ -551,6 +566,24 @@ html.light .code-block .hljs-params {
     opacity: 0;
     visibility: hidden;
   }
+}
+
+/*
+ * Visually hidden
+ *
+ * The page still needs a real heading for screen readers and for the
+ * document outline, even when the design does not show one.
+ */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border-width: 0;
 }
 
 /*

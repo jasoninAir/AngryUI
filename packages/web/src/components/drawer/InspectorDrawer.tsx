@@ -401,6 +401,22 @@ export function InspectorDrawer() {
     }
   };
 
+  /**
+   * Switching tabs cross-fades instead of snapping. The View Transition API
+   * is Chromium-only for now, so it stays an enhancement.
+   */
+  const switchTab = (tab: 'changes' | 'artifacts' | 'files' | 'outline') => {
+    const apply = () => setInspectorOpen(true, tab);
+    const reduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (document.startViewTransition && !reduced) {
+      document.startViewTransition(apply);
+    } else {
+      apply();
+    }
+  };
+
   const panel = (
     <section className="safe-top safe-bottom glass-frame glass-edge relative z-10 flex h-full w-full flex-col border-l border-[0.5px] border-line shadow-2xl">
         {/* Header */}
@@ -408,7 +424,7 @@ export function InspectorDrawer() {
           <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-xl bg-surface p-1">
             <button
               type="button"
-              onClick={() => setInspectorOpen(true, 'changes')}
+              onClick={() => switchTab('changes')}
               className={`min-h-[36px] rounded-lg px-2.5 text-subhead font-semibold transition-colors ${
                 inspectorTab === 'changes'
                   ? 'bg-accent text-on-accent'
@@ -419,7 +435,7 @@ export function InspectorDrawer() {
             </button>
             <button
               type="button"
-              onClick={() => setInspectorOpen(true, 'artifacts')}
+              onClick={() => switchTab('artifacts')}
               className={`min-h-[36px] rounded-lg px-2.5 text-subhead font-semibold transition-colors ${
                 inspectorTab === 'artifacts'
                   ? 'bg-accent text-on-accent'
@@ -430,7 +446,7 @@ export function InspectorDrawer() {
             </button>
             <button
               type="button"
-              onClick={() => setInspectorOpen(true, 'files')}
+              onClick={() => switchTab('files')}
               className={`min-h-[36px] rounded-lg px-2.5 text-subhead font-semibold transition-colors ${
                 inspectorTab === 'files'
                   ? 'bg-accent text-on-accent'
@@ -441,7 +457,7 @@ export function InspectorDrawer() {
             </button>
             <button
               type="button"
-              onClick={() => setInspectorOpen(true, 'outline')}
+              onClick={() => switchTab('outline')}
               className={`min-h-[36px] rounded-lg px-2.5 text-subhead font-semibold transition-colors ${
                 inspectorTab === 'outline'
                   ? 'bg-accent text-on-accent'
@@ -462,7 +478,7 @@ export function InspectorDrawer() {
                   : 'text-ink-2 hover:bg-veil hover:text-ink'
               }`}
               aria-label={inspectorPinned ? t('inspector.unpin') : t('inspector.pin')}
-              title={inspectorPinned ? t('inspector.unpin') : t('inspector.pin')}
+              data-tip={inspectorPinned ? t('inspector.unpin') : t('inspector.pin')}
             >
               {inspectorPinned ? <Pin className="h-4 w-4" /> : <PinOff className="h-4 w-4" />}
             </button>
@@ -797,7 +813,7 @@ export function InspectorDrawer() {
           role="separator"
           aria-orientation="vertical"
           aria-label={t('common.resize')}
-          title={t('common.resize')}
+          data-tip={t('common.resize')}
           className="absolute top-0 left-0 z-20 h-full w-1.5 cursor-col-resize touch-none transition-colors hover:bg-accent/40"
         />
       </div>

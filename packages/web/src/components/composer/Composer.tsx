@@ -129,37 +129,9 @@ interface AnchorRect {
   left: number;
 }
 
-function ConfigPickerPopover({
-  option,
-  anchorRect,
-  onSelect,
-  onClose,
-}: {
-  option: ConfigOption;
-  anchorRect: AnchorRect;
-  onSelect: (value: string) => void;
-  onClose: () => void;
-}) {
-  const t = useT();
-  const grouped = useMemo(() => {
-    const groups = new Map<string, typeof option.options>();
-    for (const item of option.options) {
-      const key = item.group || '';
-      const arr = groups.get(key) ?? [];
-      arr.push(item);
-      groups.set(key, arr);
-    }
-    return Array.from(groups.entries());
-  }, [option.options]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
+/** Places a popover above the control that opened it. */
+function placePopover(el: HTMLElement, anchorRect: AnchorRect | undefined) {
+  if (!anchorRect) return;
   const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 844;
   const isNarrow = vw < 480;
@@ -169,20 +141,67 @@ function ConfigPickerPopover({
     : Math.max(12, Math.min(anchorRect.left, vw - popoverWidth - 12));
   const bottom = Math.max(12, vh - anchorRect.top + 8);
   const maxHeight = Math.max(160, Math.min(400, anchorRect.top - 24));
+  el.style.left = `${left}px`;
+  el.style.bottom = `${bottom}px`;
+  el.style.width = `${popoverWidth}px`;
+  el.style.maxHeight = `${maxHeight}px`;
+}
+
+function ConfigPickerPopover({
+  option,
+  anchorRect,
+  onSelect,
+  onClose,
+}: {
+  option: ConfigOption | undefined;
+  anchorRect: AnchorRect | undefined;
+  onSelect: (value: string) => void;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+  // The anchor is captured when the trigger is clicked; the popover is
+  // opened by the browser (popovertarget), so it has to read the position
+  // from here when it reports "open".
+  const anchorRef = useRef<AnchorRect | undefined>(anchorRect);
+  anchorRef.current = anchorRect;
+  const grouped = useMemo(() => {
+    const groups = new Map<string, NonNullable<typeof option>['options']>();
+    for (const item of option?.options ?? []) {
+      const key = item.group || '';
+      const arr = groups.get(key) ?? [];
+      arr.push(item);
+      groups.set(key, arr);
+    }
+    return Array.from(groups.entries());
+  }, [option?.options]);
+
+  // A native popover: Esc and click-outside are the browser's job, and the
+  // panel sits in the top layer so nothing clips it.
+  useEffect(() => {
+    const el = popoverRef.current;
+    if (!el) return;
+    const onToggle = (event: Event) => {
+      const toggle = event as ToggleEvent;
+      if (toggle.newState === 'open') {
+        placePopover(el, anchorRef.current);
+      } else {
+        onClose();
+      }
+    };
+    el.addEventListener('toggle', onToggle);
+    return () => el.removeEventListener('toggle', onToggle);
+  }, [onClose]);
+
+  if (!option || !anchorRect) return null;
 
   return (
-    <div className="fixed inset-0 z-50" onClick={onClose}>
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          position: 'fixed',
-          left,
-          bottom,
-          width: popoverWidth,
-          maxHeight,
-        }}
-        className="glass glass-edge flex flex-col overflow-hidden rounded-2xl border border-line-strong/90 shadow-2xl shadow-black/50"
-      >
+    <div
+      id="config-picker"
+      ref={popoverRef}
+      popover="auto"
+      className="popover-anchored glass glass-edge z-50 flex flex-col overflow-hidden rounded-2xl border border-line-strong/90 shadow-2xl shadow-black/50"
+    >
         <div className="flex items-center justify-between border-b border-line px-3.5 py-2.5">
           <div className="min-w-0 pr-2">
             <h3 className="truncate text-xs font-semibold text-ink">{option.name}</h3>
@@ -192,7 +211,7 @@ function ConfigPickerPopover({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => popoverRef.current?.hidePopover()}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-2 hover:bg-fill hover:text-ink"
             aria-label={t('common.close')}
           >
@@ -240,7 +259,6 @@ function ConfigPickerPopover({
           ))}
         </div>
       </div>
-    </div>
   );
 }
 
@@ -542,7 +560,7 @@ export function Composer() {
 
   return (
     <div
-      className="safe-bottom relative flex-none glass-behind px-3 pt-2.5 pb-3 sm:px-5"
+      className="safe-bottom relative flex-none glass-behind px-3 pt-2.5 pb-3 @sm:px-5"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -687,13 +705,13 @@ export function Composer() {
           {snapshot.queuedPrompts.map((q) => (
             <div key={q.messageId} className="flex items-start gap-2 px-1 py-0.5">
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-              <span className="min-w-0 flex-1 truncate text-xs text-ink-2" title={q.text}>{q.text}</span>
+              <span className="min-w-0 flex-1 truncate text-xs text-ink-2" data-tip={q.text}>{q.text}</span>
               <button
                 type="button"
                 onClick={() => removeQueuedPrompt(snapshot.sessionId, q.messageId)}
                 className="shrink-0 rounded p-0.5 text-ink-3 transition-colors hover:text-ink"
                 aria-label={t('composer.queueRemove')}
-                title={t('composer.queueRemove')}
+                data-tip={t('composer.queueRemove')}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -721,25 +739,22 @@ export function Composer() {
               <button
                 key={opt.id}
                 type="button"
+                popoverTarget="config-picker"
                 onClick={(e) => {
                   const rect = e.currentTarget.getBoundingClientRect();
-                  setEditing((prev) =>
-                    prev?.option.id === opt.id
-                      ? null
-                      : { option: opt, rect: { top: rect.top, left: rect.left } },
-                  );
+                  setEditing({ option: opt, rect: { top: rect.top, left: rect.left } });
                 }}
                 aria-label={`${shortLabel}: ${currentLabel}`}
-                title={`${shortLabel}: ${currentLabel}`}
-                className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[0.75rem] transition-colors sm:gap-1.5 ${
+                data-tip={`${shortLabel}: ${currentLabel}`}
+                className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[0.75rem] transition-colors @sm:gap-1.5 ${
                   editing?.option.id === opt.id
                     ? 'bg-veil-strong text-ink'
                     : 'text-ink-2 hover:bg-veil hover:text-ink'
                 }`}
               >
-                {Icon && <Icon className="h-3.5 w-3.5 shrink-0 sm:hidden" />}
-                <span className="hidden text-ink-3 sm:inline">{shortLabel}</span>
-                <span className="hidden max-w-[120px] truncate font-medium text-ink sm:inline">
+                {Icon && <Icon className="h-3.5 w-3.5 shrink-0 @sm:hidden" />}
+                <span className="hidden text-ink-3 @sm:inline">{shortLabel}</span>
+                <span className="hidden max-w-[120px] truncate font-medium text-ink @sm:inline">
                   {currentLabel}
                 </span>
                 <ChevronUp className="h-3 w-3 shrink-0 text-ink-3" />
@@ -751,7 +766,7 @@ export function Composer() {
         <div className="flex shrink-0 items-center gap-2">
           {snapshot.usage && (
             <div className="flex shrink-0 items-center gap-2 text-[0.6875rem] text-ink-3">
-              <div className="hidden h-1 w-10 overflow-hidden rounded-full bg-track sm:block">
+              <div className="hidden h-1 w-10 overflow-hidden rounded-full bg-track @sm:block">
                 <div
                   className={`h-full transition-all ${
                     snapshot.usage.size > 0 &&
@@ -800,7 +815,7 @@ export function Composer() {
             onClick={() => fileInputRef.current?.click()}
             className="flex h-11 w-11 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-veil hover:text-ink disabled:opacity-40"
             aria-label={t('composer.uploadImage')}
-            title={t('composer.uploadImage')}
+            data-tip={t('composer.uploadImage')}
           >
             <ImagePlus className="h-4.5 w-4.5" />
           </button>
@@ -858,7 +873,7 @@ export function Composer() {
             onClick={() => handleSend()}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition-colors hover:brightness-110 disabled:bg-track disabled:text-ink-3"
             aria-label={t('composer.send')}
-            title={t('composer.send')}
+            data-tip={t('composer.send')}
           >
             <Send className="h-4 w-4" />
           </button>
@@ -870,7 +885,7 @@ export function Composer() {
                 onClick={() => cancelActiveTurn(snapshot.sessionId)}
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-danger text-white transition-colors hover:bg-danger active:scale-95"
                 aria-label={t('composer.stop')}
-                title={t('composer.stop')}
+                data-tip={t('composer.stop')}
               >
                 <Square className="h-4 w-4 fill-current" />
               </button>
@@ -879,23 +894,23 @@ export function Composer() {
               type="button"
               disabled={!canSendWhileBusy}
               onClick={() => handleSend('queue')}
-              className="flex h-11 w-11 shrink-0 items-center justify-center gap-1 rounded-full bg-veil text-xs text-ink-2 transition-colors hover:text-ink disabled:opacity-40 sm:w-auto sm:justify-start sm:px-3"
+              className="flex h-11 w-11 shrink-0 items-center justify-center gap-1 rounded-full bg-veil text-xs text-ink-2 transition-colors hover:text-ink disabled:opacity-40 @sm:w-auto @sm:justify-start @sm:px-3"
               aria-label={t('composer.queueSend')}
-              title={t('composer.queueSend')}
+              data-tip={t('composer.queueSend')}
             >
               <Clock className="h-4 w-4" />
-              <span className="hidden sm:inline">{t('composer.queueSend')}</span>
+              <span className="hidden @sm:inline">{t('composer.queueSend')}</span>
             </button>
             <button
               type="button"
               disabled={!canSendWhileBusy}
               onClick={() => handleSend('interrupt')}
-              className="flex h-11 w-11 shrink-0 items-center justify-center gap-1 rounded-full bg-accent text-xs text-on-accent transition-colors hover:brightness-110 disabled:bg-track disabled:text-ink-3 sm:w-auto sm:justify-start sm:px-3"
+              className="flex h-11 w-11 shrink-0 items-center justify-center gap-1 rounded-full bg-accent text-xs text-on-accent transition-colors hover:brightness-110 disabled:bg-track disabled:text-ink-3 @sm:w-auto @sm:justify-start @sm:px-3"
               aria-label={t('composer.interruptSend')}
-              title={t('composer.interruptSend')}
+              data-tip={t('composer.interruptSend')}
             >
               <Zap className="h-4 w-4" />
-              <span className="hidden sm:inline">{t('composer.interruptSend')}</span>
+              <span className="hidden @sm:inline">{t('composer.interruptSend')}</span>
             </button>
           </div>
         )}
@@ -903,14 +918,15 @@ export function Composer() {
 
       </div>
 
-      {editing && (
-        <ConfigPickerPopover
-          option={editing.option}
-          anchorRect={editing.rect}
-          onSelect={(val) => setConfigOption(snapshot.sessionId, editing.option.id, val)}
-          onClose={() => setEditing(null)}
-        />
-      )}
+      <ConfigPickerPopover
+        option={editing?.option}
+        anchorRect={editing?.rect}
+        onSelect={(val) => {
+          if (!editing) return;
+          setConfigOption(snapshot.sessionId, editing.option.id, val);
+        }}
+        onClose={() => setEditing(null)}
+      />
     </div>
   );
 }
