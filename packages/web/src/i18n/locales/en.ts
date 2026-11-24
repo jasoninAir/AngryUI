@@ -152,7 +152,7 @@ export const en = {
   'settings.skillsScopeGlobal': 'Global',
   'settings.skillsScopeWorkspace': 'Workspace',
   'settings.readingWidth': 'Reading width',
-  'settings.readingWidthHint': 'Line length follows Apple\u2019s 45\u201375 characters per line. Wider screens keep the same measure so lines stay easy to track.',
+  'settings.readingWidthHint': 'The first three keep 45–75 characters per line, the range Apple recommends, so the eye travels less on a wide screen. “Full” fills the reading column instead — better for scanning long logs and diffs, worse for reading prose.',
   'settings.readingWidthNarrow': 'Narrow',
   'settings.readingWidthDefault': 'Default',
   'settings.readingWidthWide': 'Wide',
@@ -329,6 +329,7 @@ export const en = {
   'md.codeBlockRegion': 'Code block ({lang})',
   'app.loading': 'Loading…',
   'inspector.unpinClose': 'Unpin and close',
+  'settings.readingWidthFull': 'Full',
 } as const;
 
 export type MessageKey = keyof typeof en;

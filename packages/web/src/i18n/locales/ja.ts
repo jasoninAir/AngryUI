@@ -154,7 +154,7 @@ export const ja = {
   'settings.skillsScopeGlobal': 'グローバル',
   'settings.skillsScopeWorkspace': 'ワークスペース',
   'settings.readingWidth': 'reading width',
-  'settings.readingWidthHint': '\u884c\u306e\u9577\u3055\u306f Apple \u304c\u63a8\u5968\u3059\u308b 45\u201375 \u6587\u5b57\u3068\u3057\u307e\u3059\u3002\u753b\u9762\u304c\u5e45\u3067\u3082\u884c\u306e\u9577\u3055\u306f\u5909\u308f\u308a\u307e\u305b\u3093\u3002',
+  'settings.readingWidthHint': '最初の3つは Apple が推奨する1行45〜75文字を保ちます。「全幅」は読書欄いっぱいに広がり、長いログや diff の走査には向きますが、文章の読み心地は落ちます。',
   'settings.readingWidthNarrow': '\u7d5e\u3044',
   'settings.readingWidthDefault': '\u6a29\u6e96',
   'settings.readingWidthWide': '\u5e45\u3044',
@@ -330,4 +330,5 @@ export const ja = {
   'md.codeBlockRegion': 'コードブロック（{lang}）',
   'app.loading': '読み込み中…',
   'inspector.unpinClose': 'ピン留を解除して閉じる',
+  'settings.readingWidthFull': '全幅',
 } satisfies Record<MessageKey, string>;

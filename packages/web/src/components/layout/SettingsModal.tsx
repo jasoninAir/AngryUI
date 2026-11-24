@@ -207,12 +207,13 @@ export function SettingsModal() {
             <div className="mb-2 text-[0.6875rem] leading-relaxed text-ink-3">
               {t('settings.readingWidthHint')}
             </div>
-            <div className="grid grid-cols-3 gap-1 rounded-lg bg-veil p-1">
+            <div className="grid grid-cols-4 gap-1 rounded-lg bg-veil p-1">
               {(
                 [
                   { id: 'narrow', label: t('settings.readingWidthNarrow') },
                   { id: 'default', label: t('settings.readingWidthDefault') },
                   { id: 'wide', label: t('settings.readingWidthWide') },
+                  { id: 'full', label: t('settings.readingWidthFull') },
                 ] as const
               ).map((option) => {
                 const selected = readingWidth === option.id;

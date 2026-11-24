@@ -154,7 +154,7 @@ export const fr = {
   'settings.skillsScopeGlobal': 'Global',
   'settings.skillsScopeWorkspace': 'Espace de travail',
   'settings.readingWidth': 'Largeur de lecture',
-  'settings.readingWidthHint': 'La longueur de ligne suit la recommandation Apple de 45\u201375 caract\u00e8res. Sur grand \u00e9cran la mesure reste identique pour ne pas perdre le fil.',
+  'settings.readingWidthHint': 'Les trois premiers gardent 45 à 75 caractères par ligne, la plage recommandée par Apple. « Pleine largeur » remplit la colonne de lecture : pratique pour parcourir de longs journaux, moins confortable pour lire de la prose.',
   'settings.readingWidthNarrow': '\u00c9troit',
   'settings.readingWidthDefault': 'Standard',
   'settings.readingWidthWide': 'Large',
@@ -331,4 +331,5 @@ export const fr = {
   'md.codeBlockRegion': 'Bloc de code ({lang})',
   'app.loading': 'Chargement…',
   'inspector.unpinClose': 'Détacher et fermer',
+  'settings.readingWidthFull': 'Pleine largeur',
 } satisfies Record<MessageKey, string>;

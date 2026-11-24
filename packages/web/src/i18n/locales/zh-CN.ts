@@ -154,7 +154,7 @@ export const zhCN = {
   'settings.skillsScopeGlobal': '全局',
   'settings.skillsScopeWorkspace': '工作区',
   'settings.readingWidth': '阅读宽度',
-  'settings.readingWidthHint': '行宽遵循苹果建议的每行 45\u201375 个字符。屏幕变宽时保持同样的行宽，每行字数不变，眼睛回行才不费力。',
+  'settings.readingWidthHint': '前三档保持每行 45–75 个字符（苹果建议区间），屏幕变宽时每行字数不变，眼睛回行才不费力。「全宽」铺满阅读列——看长日志和 diff 更合适，读散文更吃力。',
   'settings.readingWidthNarrow': '窄',
   'settings.readingWidthDefault': '标准',
   'settings.readingWidthWide': '宽',
@@ -330,4 +330,5 @@ export const zhCN = {
   'md.codeBlockRegion': '代码块（{lang}）',
   'app.loading': '加载中…',
   'inspector.unpinClose': '取消固定并关闭',
+  'settings.readingWidthFull': '全宽',
 } satisfies Record<MessageKey, string>;

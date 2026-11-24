@@ -66,20 +66,25 @@ export function watchSystemTheme(onChange: () => void): () => void {
 /**
  * Reading measure. Apple's HIG recommends 45–75 characters per line; at the
  * 16px body size that is roughly 22.5–37.5em, so the presets below land
- * around 52 / 64 / 78 characters.
+ * around 56 / 68 / 84 characters.
+ *
+ * `full` steps outside that guidance on purpose: it fills the reading column
+ * and is meant for scanning long logs and diffs, where the line length stops
+ * being the point.
  */
-export type ReadingWidth = 'narrow' | 'default' | 'wide';
+export type ReadingWidth = 'narrow' | 'default' | 'wide' | 'full';
 
 export const READING_WIDTH_MEASURE: Record<ReadingWidth, string> = {
   narrow: '28em',
   default: '34em',
   wide: '42em',
+  full: '100%',
 };
 
 const READING_WIDTH_STORAGE_KEY = 'agy_acp_reading_width';
 
 export function isReadingWidth(value: unknown): value is ReadingWidth {
-  return value === 'narrow' || value === 'default' || value === 'wide';
+  return value === 'narrow' || value === 'default' || value === 'wide' || value === 'full';
 }
 
 export function readStoredReadingWidth(): ReadingWidth {

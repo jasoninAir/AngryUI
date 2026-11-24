@@ -153,7 +153,7 @@ export const zhTW = {
   'settings.skillsScopeGlobal': '全域',
   'settings.skillsScopeWorkspace': '工作區',
   'settings.readingWidth': '閱讀寬度',
-  'settings.readingWidthHint': '行寬遵循蘋果建議的每行 45\u201375 個字元。螢幕變寬時保持同樣的行寬，每行字數不變，眼睛回行才不費力。',
+  'settings.readingWidthHint': '前三檔保持每行 45–75 個字元（蘋果建議區間），螢幕變寬時每行字數不變，眼睛回行才不費力。「全寬」鋪滿閱讀欄——看長日誌和 diff 更合適，讀散文更費力。',
   'settings.readingWidthNarrow': '窄',
   'settings.readingWidthDefault': '標準',
   'settings.readingWidthWide': '寬',
@@ -329,4 +329,5 @@ export const zhTW = {
   'md.codeBlockRegion': '程式碼區塊（{lang}）',
   'app.loading': '載入中…',
   'inspector.unpinClose': '取消固定並關閉',
+  'settings.readingWidthFull': '全寬',
 } satisfies Record<MessageKey, string>;
