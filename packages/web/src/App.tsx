@@ -8,6 +8,7 @@ import { SettingsModal } from './components/layout/SettingsModal';
 import { TopBar } from './components/layout/TopBar';
 import { SidebarDrawer } from './components/sidebar/SidebarDrawer';
 import { useT } from './i18n';
+import { installAudioUnlock } from './lib/soundPlayer';
 import { useAppStore } from './stores/appStore';
 
 export function App() {
@@ -22,6 +23,11 @@ export function App() {
   useEffect(() => {
     void init();
   }, [init]);
+
+  // Browsers keep audio suspended until the user interacts with the page.
+  useEffect(() => {
+    installAudioUnlock();
+  }, []);
 
   // The boot splash in index.html covers the same moment with pure HTML, so
   // this is only a safety net: it paints on the very first frame if the

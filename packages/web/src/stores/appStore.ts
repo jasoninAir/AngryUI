@@ -17,6 +17,13 @@ import {
   t,
   type Locale,
 } from '../i18n/core';
+import { playCompletionCue, playPermissionCue } from '../lib/soundPlayer';
+import {
+  readStoredSoundSettings,
+  writeStoredSoundSettings,
+  type SoundSettings,
+} from '../lib/soundSettings';
+import { collectSoundCues, type SoundCueDecision } from '../lib/soundTriggers';
 import { api } from '../services/api';
 import { wsClient, type WsConnectionStatus } from '../services/wsClient';
 import {
@@ -137,6 +144,7 @@ interface AppState {
   locale: Locale;
   theme: ThemeMode;
   readingWidth: ReadingWidth;
+  soundSettings: SoundSettings;
 
   init: () => Promise<void>;
   setSidebarOpen: (open: boolean) => void;
@@ -148,6 +156,7 @@ interface AppState {
   setLocale: (locale: Locale) => void;
   setTheme: (theme: ThemeMode) => void;
   setReadingWidth: (width: ReadingWidth) => void;
+  setSoundSettings: (patch: Partial<SoundSettings>) => void;
   clearError: () => void;
 
   refreshHealth: () => Promise<void>;
@@ -223,6 +232,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   locale: initialLocale,
   theme: initialTheme,
   readingWidth: initialReadingWidth,
+  soundSettings: readStoredSoundSettings(),
 
   async init() {
     if (get().initialized) return;
@@ -289,6 +299,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     writeStoredReadingWidth(readingWidth);
     applyReadingWidth(readingWidth);
     set({ readingWidth });
+  },
+  setSoundSettings: (patch) => {
+    const next = { ...get().soundSettings, ...patch };
+    writeStoredSoundSettings(next);
+    set({ soundSettings: next });
   },
   clearError: () => set({ globalError: null }),
 
@@ -651,6 +666,17 @@ export const useAppStore = create<AppState>((set, get) => ({
   handleWsMessage(msg) {
     switch (msg.type) {
       case 'overview_state': {
+        // Sound decisions are computed outside the state updater: React
+        // StrictMode may invoke it twice, and a cue must never ring twice.
+        const prevOverview = get().overviewBySession;
+        const activeSessionId = get().activeSessionId;
+        const pageVisible =
+          typeof document === 'undefined' ? true : document.visibilityState === 'visible';
+        const decisions = collectSoundCues(prevOverview, msg.sessions, {
+          activeSessionId,
+          pageVisible,
+        });
+
         const nextMap: Record<string, SessionOverviewItem> = {};
         for (const item of msg.sessions) {
           nextMap[item.sessionId] = item;
@@ -707,6 +733,8 @@ export const useAppStore = create<AppState>((set, get) => ({
             })),
           };
         });
+
+        playSoundCues(decisions, get().soundSettings);
         break;
       }
 
@@ -763,6 +791,19 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 }));
+
+function playSoundCues(decisions: SoundCueDecision[], settings: SoundSettings): void {
+  if (!settings.enabled) return;
+  for (const decision of decisions) {
+    if (decision.cue === 'permission') {
+      if (!settings.permission) continue;
+      playPermissionCue(settings.volume);
+    } else {
+      if (!settings.completion) continue;
+      playCompletionCue(settings.volume);
+    }
+  }
+}
 
 // Follow the OS colour scheme while the user picked "system".
 watchSystemTheme(() => {
