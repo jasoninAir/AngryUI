@@ -327,7 +327,6 @@ export const fr = {
   'outline.label': 'Plan de lecture',
   'outline.empty': 'Aucun titre dans cette conversation pour le moment.',
   'outline.reply': 'Réponse',
-  'outline.pinToDrawer': 'Ouvrir dans le panneau',
   'outline.streaming': 'Génération',
   'md.codeBlockRegion': 'Bloc de code ({lang})',
   'app.loading': 'Chargement…',

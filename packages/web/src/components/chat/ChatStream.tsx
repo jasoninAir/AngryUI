@@ -25,7 +25,6 @@ import { MarkdownRenderer } from '../markdown/MarkdownRenderer';
 import { ScrollablePre } from '../markdown/ScrollablePre';
 import { LogoLoader } from '../common/LogoLoader';
 import { SafeImage } from '../common/SafeImage';
-import { MinimapTicks } from '../outline/MinimapTicks';
 import { ReadingBreadcrumb } from '../outline/ReadingBreadcrumb';
 import { copyToClipboard, toPlainText } from '../../lib/copyText';
 import { useReadingOutline } from '../../lib/useReadingOutline';
@@ -696,9 +695,6 @@ export function ChatStream() {
         lang={locale}
       >
         <ReadingBreadcrumb />
-        {/* The ruler maps the document, so it lives inside the scroller and
-            starts at the top of the content — that is where it can stick. */}
-        <MinimapTicks />
         <div className="chat-page space-y-6">
         {hiddenCount > 0 && (
           <div className="flex justify-center pt-1 pb-2">

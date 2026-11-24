@@ -13,11 +13,15 @@ import {
   ChevronDown,
   ChevronRight,
   FileCode2,
+  FileDiff,
   FileText,
   Folder,
+  FolderTree,
   GitBranch,
   Image as ImageIcon,
+  ListTree,
   Loader2,
+  Package,
   Pin,
   PinOff,
   RefreshCw,
@@ -419,69 +423,38 @@ export function InspectorDrawer() {
 
   const panel = (
     <section className="safe-top safe-bottom glass-frame glass-edge relative z-10 flex h-full w-full flex-col border-l border-[0.5px] border-line shadow-2xl">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-line px-3 py-2">
-          <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-xl bg-surface p-1">
-            <button
-              type="button"
-              onClick={() => switchTab('changes')}
-              className={`min-h-[36px] rounded-lg px-2.5 text-subhead font-semibold transition-colors ${
-                inspectorTab === 'changes'
-                  ? 'bg-accent text-on-accent'
-                  : 'text-ink-2 hover:text-ink'
-              }`}
-            >
-              {t('inspector.changes')} {diffSummary?.isGitRepo ? `(${diffSummary.files.length})` : ''}
-            </button>
-            <button
-              type="button"
-              onClick={() => switchTab('artifacts')}
-              className={`min-h-[36px] rounded-lg px-2.5 text-subhead font-semibold transition-colors ${
-                inspectorTab === 'artifacts'
-                  ? 'bg-accent text-on-accent'
-                  : 'text-ink-2 hover:text-ink'
-              }`}
-            >
-              {t('inspector.artifacts')}
-            </button>
-            <button
-              type="button"
-              onClick={() => switchTab('files')}
-              className={`min-h-[36px] rounded-lg px-2.5 text-subhead font-semibold transition-colors ${
-                inspectorTab === 'files'
-                  ? 'bg-accent text-on-accent'
-                  : 'text-ink-2 hover:text-ink'
-              }`}
-            >
-              {t('inspector.files')}
-            </button>
-            <button
-              type="button"
-              onClick={() => switchTab('outline')}
-              className={`min-h-[36px] rounded-lg px-2.5 text-subhead font-semibold transition-colors ${
-                inspectorTab === 'outline'
-                  ? 'bg-accent text-on-accent'
-                  : 'text-ink-2 hover:text-ink'
-              }`}
-            >
-              {t('inspector.outline')}
-            </button>
+        {/* Header: icon tabs (outline first) and a single close button.
+            The dock toggle lives in the panel footer, so the header has one
+            obvious way out. */}
+        <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
+          <div className="flex items-center gap-1 rounded-xl bg-surface p-1">
+            {(
+              [
+                { id: 'outline', label: t('inspector.outline'), Icon: ListTree },
+                { id: 'changes', label: t('inspector.changes'), Icon: FileDiff },
+                { id: 'artifacts', label: t('inspector.artifacts'), Icon: Package },
+                { id: 'files', label: t('inspector.files'), Icon: FolderTree },
+              ] as const
+            ).map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => switchTab(id)}
+                aria-label={label}
+                aria-pressed={inspectorTab === id}
+                data-tip={label}
+                className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
+                  inspectorTab === id
+                    ? 'bg-accent text-on-accent'
+                    : 'text-ink-2 hover:bg-veil hover:text-ink'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+              </button>
+            ))}
           </div>
 
           <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setInspectorPinned(!inspectorPinned)}
-              className={`hidden h-10 w-10 items-center justify-center rounded-xl transition-colors lg:flex ${
-                inspectorPinned
-                  ? 'bg-accent-soft text-accent'
-                  : 'text-ink-2 hover:bg-veil hover:text-ink'
-              }`}
-              aria-label={inspectorPinned ? t('inspector.unpin') : t('inspector.pin')}
-              data-tip={inspectorPinned ? t('inspector.unpin') : t('inspector.pin')}
-            >
-              {inspectorPinned ? <Pin className="h-4 w-4" /> : <PinOff className="h-4 w-4" />}
-            </button>
             {inspectorTab !== 'outline' && (
               <button
                 type="button"
@@ -797,6 +770,24 @@ export function InspectorDrawer() {
           ) : (
             <ArtifactTree entries={artifactEntries} onSelect={(e) => void openArtifact(e)} />
           )}
+        </div>
+
+        {/* Footer: docking is a panel-level setting, not a way out of the
+            drawer — the header keeps a single close button. */}
+        <div className="hidden shrink-0 items-center justify-end gap-1 border-t border-line px-3 py-1.5 lg:flex">
+          <button
+            type="button"
+            onClick={() => setInspectorPinned(!inspectorPinned)}
+            className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
+              inspectorPinned
+                ? 'bg-accent-soft text-accent'
+                : 'text-ink-3 hover:bg-veil hover:text-ink'
+            }`}
+            aria-label={inspectorPinned ? t('inspector.unpin') : t('inspector.pin')}
+            data-tip={inspectorPinned ? t('inspector.unpin') : t('inspector.pin')}
+          >
+            {inspectorPinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+          </button>
         </div>
     </section>
   );

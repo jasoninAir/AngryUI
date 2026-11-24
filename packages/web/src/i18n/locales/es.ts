@@ -327,7 +327,6 @@ export const es = {
   'outline.label': 'Esquema',
   'outline.empty': 'Todavía no hay títulos en esta conversación.',
   'outline.reply': 'Respuesta',
-  'outline.pinToDrawer': 'Abrir en el panel',
   'outline.streaming': 'Generando',
   'md.codeBlockRegion': 'Bloque de código ({lang})',
   'app.loading': 'Cargando…',

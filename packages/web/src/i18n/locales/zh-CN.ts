@@ -326,7 +326,6 @@ export const zhCN = {
   'outline.label': '阅读框架',
   'outline.empty': '这段对话还没有标题。',
   'outline.reply': '回复',
-  'outline.pinToDrawer': '在抽屉中打开',
   'outline.streaming': '生成中',
   'md.codeBlockRegion': '代码块（{lang}）',
   'app.loading': '加载中…',

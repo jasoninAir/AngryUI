@@ -325,7 +325,6 @@ export const en = {
   'outline.label': 'Outline',
   'outline.empty': 'No headings in this conversation yet.',
   'outline.reply': 'Reply',
-  'outline.pinToDrawer': 'Open in drawer',
   'outline.streaming': 'Generating',
   'md.codeBlockRegion': 'Code block ({lang})',
   'app.loading': 'Loading…',

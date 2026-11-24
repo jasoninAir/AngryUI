@@ -325,7 +325,6 @@ export const zhTW = {
   'outline.label': '閱讀框架',
   'outline.empty': '這段對話還沒有標題。',
   'outline.reply': '回覆',
-  'outline.pinToDrawer': '在抽屜中開啟',
   'outline.streaming': '生成中',
   'md.codeBlockRegion': '程式碼區塊（{lang}）',
   'app.loading': '載入中…',

@@ -326,7 +326,6 @@ export const ja = {
   'outline.label': 'アウトライン',
   'outline.empty': 'この会話にはまだ見出しがありません。',
   'outline.reply': '返信',
-  'outline.pinToDrawer': 'ドロワーで開く',
   'outline.streaming': '生成中',
   'md.codeBlockRegion': 'コードブロック（{lang}）',
   'app.loading': '読み込み中…',
