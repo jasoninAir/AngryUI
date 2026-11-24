@@ -25,7 +25,6 @@ import { MarkdownRenderer } from '../markdown/MarkdownRenderer';
 import { ScrollablePre } from '../markdown/ScrollablePre';
 import { LogoLoader } from '../common/LogoLoader';
 import { SafeImage } from '../common/SafeImage';
-import { ReadingBreadcrumb } from '../outline/ReadingBreadcrumb';
 import { copyToClipboard, toPlainText } from '../../lib/copyText';
 import { useReadingOutline } from '../../lib/useReadingOutline';
 import { useT } from '../../i18n';
@@ -117,7 +116,7 @@ function ToolCallCard({ block }: { block: Extract<MessageBlock, { type: 'tool_ca
           {block.title || t('chat.toolCallDefault')}
         </span>
         {summaryHint && (
-          <span className="hidden truncate font-mono text-[0.625rem] text-ink-3 @sm:inline">
+          <span className="hidden truncate font-mono text-[0.625rem] text-ink-3 @min-[40rem]:inline">
             {summaryHint}
           </span>
         )}
@@ -691,11 +690,10 @@ export function ChatStream() {
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto px-4 pt-20 pb-6 @sm:px-6"
+        className="flex-1 overflow-y-auto px-4 pt-20 pb-6 @min-[40rem]:px-6"
         lang={locale}
         tabIndex={-1}
       >
-        <ReadingBreadcrumb />
         <div className="chat-page space-y-6">
         {hiddenCount > 0 && (
           <div className="flex justify-center pt-1 pb-2">
@@ -727,7 +725,7 @@ export function ChatStream() {
                 data-outline-role="user"
                 className="flex justify-end"
               >
-                <div className="max-w-[88%] space-y-2 rounded-2xl rounded-br-md bg-accent/15 px-3.5 py-2.5 text-body leading-relaxed text-ink @sm:max-w-[78%]">
+                <div className="max-w-[88%] space-y-2 rounded-2xl rounded-br-md bg-accent/15 px-3.5 py-2.5 text-body leading-relaxed text-ink @min-[40rem]:max-w-[78%]">
                   {msg.files && msg.files.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {msg.files.map((f) => (

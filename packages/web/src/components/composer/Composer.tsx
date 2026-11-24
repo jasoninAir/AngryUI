@@ -560,7 +560,7 @@ export function Composer() {
 
   return (
     <div
-      className="safe-bottom relative flex-none glass-behind px-3 pt-2.5 pb-3 @sm:px-5"
+      className="safe-bottom relative flex-none glass-behind px-3 pt-2.5 pb-3 @min-[40rem]:px-5"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -746,15 +746,15 @@ export function Composer() {
                 }}
                 aria-label={`${shortLabel}: ${currentLabel}`}
                 data-tip={`${shortLabel}: ${currentLabel}`}
-                className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[0.75rem] transition-colors @sm:gap-1.5 ${
+                className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[0.75rem] transition-colors @min-[40rem]:gap-1.5 ${
                   editing?.option.id === opt.id
                     ? 'bg-veil-strong text-ink'
                     : 'text-ink-2 hover:bg-veil hover:text-ink'
                 }`}
               >
-                {Icon && <Icon className="h-3.5 w-3.5 shrink-0 @sm:hidden" />}
-                <span className="hidden text-ink-3 @sm:inline">{shortLabel}</span>
-                <span className="hidden max-w-[120px] truncate font-medium text-ink @sm:inline">
+                {Icon && <Icon className="h-3.5 w-3.5 shrink-0 @min-[40rem]:hidden" />}
+                <span className="hidden text-ink-3 @min-[40rem]:inline">{shortLabel}</span>
+                <span className="hidden max-w-[120px] truncate font-medium text-ink @min-[40rem]:inline">
                   {currentLabel}
                 </span>
                 <ChevronUp className="h-3 w-3 shrink-0 text-ink-3" />
@@ -766,7 +766,7 @@ export function Composer() {
         <div className="flex shrink-0 items-center gap-2">
           {snapshot.usage && (
             <div className="flex shrink-0 items-center gap-2 text-[0.6875rem] text-ink-3">
-              <div className="hidden h-1 w-10 overflow-hidden rounded-full bg-track @sm:block">
+              <div className="hidden h-1 w-10 overflow-hidden rounded-full bg-track @min-[40rem]:block">
                 <div
                   className={`h-full transition-all ${
                     snapshot.usage.size > 0 &&
@@ -894,23 +894,23 @@ export function Composer() {
               type="button"
               disabled={!canSendWhileBusy}
               onClick={() => handleSend('queue')}
-              className="flex h-11 w-11 shrink-0 items-center justify-center gap-1 rounded-full bg-veil text-xs text-ink-2 transition-colors hover:text-ink disabled:opacity-40 @sm:w-auto @sm:justify-start @sm:px-3"
+              className="flex h-11 w-11 shrink-0 items-center justify-center gap-1 rounded-full bg-veil text-xs text-ink-2 transition-colors hover:text-ink disabled:opacity-40 @min-[40rem]:w-auto @min-[40rem]:justify-start @min-[40rem]:px-3"
               aria-label={t('composer.queueSend')}
               data-tip={t('composer.queueSend')}
             >
               <Clock className="h-4 w-4" />
-              <span className="hidden @sm:inline">{t('composer.queueSend')}</span>
+              <span className="hidden @min-[40rem]:inline">{t('composer.queueSend')}</span>
             </button>
             <button
               type="button"
               disabled={!canSendWhileBusy}
               onClick={() => handleSend('interrupt')}
-              className="flex h-11 w-11 shrink-0 items-center justify-center gap-1 rounded-full bg-accent text-xs text-on-accent transition-colors hover:brightness-110 disabled:bg-track disabled:text-ink-3 @sm:w-auto @sm:justify-start @sm:px-3"
+              className="flex h-11 w-11 shrink-0 items-center justify-center gap-1 rounded-full bg-accent text-xs text-on-accent transition-colors hover:brightness-110 disabled:bg-track disabled:text-ink-3 @min-[40rem]:w-auto @min-[40rem]:justify-start @min-[40rem]:px-3"
               aria-label={t('composer.interruptSend')}
               data-tip={t('composer.interruptSend')}
             >
               <Zap className="h-4 w-4" />
-              <span className="hidden @sm:inline">{t('composer.interruptSend')}</span>
+              <span className="hidden @min-[40rem]:inline">{t('composer.interruptSend')}</span>
             </button>
           </div>
         )}
