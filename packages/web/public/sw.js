@@ -1,4 +1,4 @@
-const CACHE_NAME = 'agy-acp-shell-v2';
+const CACHE_NAME = 'agy-acp-shell-v3';
 const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/icon.png'];
 
 self.addEventListener('install', (event) => {
@@ -32,14 +32,26 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   event.respondWith(
-    fetch(event.request).catch(async () => {
-      const cached = await caches.match(event.request);
-      if (cached) return cached;
-      if (event.request.mode === 'navigate') {
-        const indexCached = await caches.match('/');
-        if (indexCached) return indexCached;
-      }
-      return new Response('Offline', { status: 503, statusText: 'Offline' });
-    }),
+    fetch(event.request)
+      .then(async (response) => {
+        // The cached shell is only a fallback for offline use, so it has to
+        // follow the deployed build. Without this refresh the cache keeps the
+        // HTML from the day the service worker installed, and every offline
+        // hiccup drops the user back into that old UI.
+        if (response.ok && url.pathname === '/') {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put('/', response.clone());
+        }
+        return response;
+      })
+      .catch(async () => {
+        const cached = await caches.match(event.request);
+        if (cached) return cached;
+        if (event.request.mode === 'navigate') {
+          const indexCached = await caches.match('/');
+          if (indexCached) return indexCached;
+        }
+        return new Response('Offline', { status: 503, statusText: 'Offline' });
+      }),
   );
 });
