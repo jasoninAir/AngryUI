@@ -137,6 +137,35 @@ ACP 协议**不允许**在建会话时指定模型：`session/new` 只接受 `cw
 
 > ⚠️ 免审批模式下 Agent 不会二次确认即可执行命令与改写文件。若实例通过公网暴露，请确保外层鉴权网关开启。
 
+### 桌面端快捷键
+
+只在**电脑浏览器**（主指针是鼠标 / 触控板）生效；手机浏览器的软键盘会吃掉修饰键，所以不注册监听。
+
+`Mod` = macOS 的 `⌘`，其它平台的 `Ctrl`。
+
+| 快捷键 | 作用 |
+| :--- | :--- |
+| `Mod+B` | 左抽屉 pin / unpin（窄屏时改为打开抽屉） |
+| `Mod+I` | 右抽屉 pin / unpin（窄屏时改为打开抽屉） |
+| `Mod+,` | 打开设置面板 |
+| `Mod+Shift+H` | 直接打开设置面板的「快捷键」页 |
+| `Mod+Shift+M` | 打开模型选择 |
+| `Mod+Shift+E` | 打开思考强度选择（该模型不支持独立强度档时无动作） |
+| `Mod+Shift+D` | 打开模式选择 |
+| `Mod+Shift+L` | 打开限额面板并强制刷新 |
+
+键位表集中在 `packages/web/src/lib/hotkeys.ts`，改一行即可换键；设置面板的「快捷键」页直接由这张表渲染。
+
+### 设置面板的三个分支
+
+设置面板不再是瀑布流，按用途分成三个分支：
+
+| 分支 | 内容 |
+| :--- | :--- |
+| **通用** | 外观（主题）、语言、阅读宽度、声音提醒 |
+| **智能体** | 新会话默认权限（模型 / 思考等级 / 模式）、无审查模式总闸、`agy` 路径、ACP 连接与能力（协议版本、Agent 版本、登录状态、活跃 worker、capabilities JSON） |
+| **快捷键** | 桌面端快捷键一览（由键位表渲染，带平台对应的按键样式） |
+
 ## 账号额度查询
 
 `agy acp` 协议本身不暴露账号额度（`usage_update` 只是单会话上下文占用）。额度来自 Antigravity 的真实配额通道，**无需保持桌面端开启**，按以下顺序回退：
@@ -219,6 +248,8 @@ It speaks the official **Agent Client Protocol** (`agy acp`, JSON-RPC 2.0 over s
 - Copy a sent message to resend it after a failure; copy a reply as Markdown or plain text; the model id used for that turn is shown under the reply.
 - Six UI languages (English, 简体中文, 繁體中文, Español, 日本語, Français) and light / dark / follow-system themes.
 - Read-only inspector for Git diffs, artifacts and the project tree.
+- Desktop keyboard shortcuts (mouse/trackpad only): `Mod+B` / `Mod+I` toggle the left / right drawer, `Mod+,` opens settings, `Mod+Shift+H` jumps straight to the shortcut list, `Mod+Shift+M` / `E` / `D` open the model, thinking-level and mode pickers, `Mod+Shift+L` opens and refreshes the quota panel. `Mod` is `Cmd` on macOS and `Ctrl` elsewhere.
+- The settings panel is split into three branches — general (appearance, language, reading width, sounds), agent (defaults, approval switch, `agy` path, ACP connection) and shortcuts.
 
 **Requirements**: Node.js >= 20 and a logged-in Antigravity CLI (`agy acp --login`).
 

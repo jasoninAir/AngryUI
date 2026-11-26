@@ -193,6 +193,22 @@ function ConfigPickerPopover({
     return () => el.removeEventListener('toggle', onToggle);
   }, [onClose]);
 
+  // The panel only exists while an option is being edited, so it cannot rely
+  // on the trigger's `popoverTarget` alone: it opens itself once it is in the
+  // DOM. That is also what makes a hotkey able to open it.
+  useEffect(() => {
+    const el = popoverRef.current;
+    if (!el) return;
+    if (!el.matches(':popover-open')) el.showPopover();
+  }, [option, anchorRect]);
+
+  // The anchor can move (another option was requested while open).
+  useEffect(() => {
+    const el = popoverRef.current;
+    if (!el || !el.matches(':popover-open')) return;
+    placePopover(el, anchorRef.current);
+  }, [anchorRect]);
+
   if (!option || !anchorRect) return null;
 
   return (
@@ -271,6 +287,8 @@ export function Composer() {
   const removeQueuedPrompt = useAppStore((s) => s.removeQueuedPrompt);
   const clearQueuedPrompts = useAppStore((s) => s.clearQueuedPrompts);
   const setConfigOption = useAppStore((s) => s.setConfigOption);
+  const configPickerRequest = useAppStore((s) => s.configPickerRequest);
+  const clearConfigPickerRequest = useAppStore((s) => s.clearConfigPickerRequest);
 
   const snapshot = activeSessionId ? snapshots[activeSessionId] : undefined;
   const currentModelId =
@@ -300,6 +318,8 @@ export function Composer() {
   const composerAnchorRef = useRef<HTMLDivElement | null>(null);
   const autocompleteRef = useRef<HTMLDivElement | null>(null);
   const lastCompositionEndAtRef = useRef(0);
+  /** The config buttons, so a hotkey can open the picker at the right anchor. */
+  const configTriggerRefs = useRef(new Map<string, HTMLButtonElement>());
 
   // Reset draft attachments when switching sessions cleanly
   useEffect(() => {
@@ -312,6 +332,19 @@ export function Composer() {
     setLocalError(null);
     setEditing(null);
   }, [activeSessionId]);
+
+  // A hotkey asks for a picker to open. The panel is anchored to the same
+  // button the pointer would have clicked, so both paths look identical.
+  useEffect(() => {
+    const request = configPickerRequest;
+    if (!request) return;
+    const option = snapshot?.configOptions.find((opt) => opt.id === request.optionId);
+    const anchor = option ? configTriggerRefs.current.get(request.optionId) : undefined;
+    clearConfigPickerRequest();
+    if (!option || !anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    setEditing({ option, rect: { top: rect.top, left: rect.left } });
+  }, [configPickerRequest, snapshot, clearConfigPickerRequest]);
 
   // Auto-resize textarea height
   useEffect(() => {
@@ -739,7 +772,11 @@ export function Composer() {
               <button
                 key={opt.id}
                 type="button"
-                popoverTarget="config-picker"
+                ref={(el) => {
+                  if (el) configTriggerRefs.current.set(opt.id, el);
+                  else configTriggerRefs.current.delete(opt.id);
+                }}
+                data-config-id={opt.id}
                 onClick={(e) => {
                   const rect = e.currentTarget.getBoundingClientRect();
                   setEditing({ option: opt, rect: { top: rect.top, left: rect.left } });

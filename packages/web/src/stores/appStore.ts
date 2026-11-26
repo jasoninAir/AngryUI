@@ -115,6 +115,9 @@ function writeStoredActiveSessionId(id: string | null): void {
 /** Tabs of the right-hand drawer. */
 export type InspectorTab = 'changes' | 'artifacts' | 'files' | 'outline' | 'skills';
 
+/** Branches of the settings modal. */
+export type SettingsTab = 'general' | 'agent' | 'shortcuts';
+
 interface AppState {
   initialized: boolean;
   wsStatus: WsConnectionStatus;
@@ -137,6 +140,12 @@ interface AppState {
   inspectorOpen: boolean;
   inspectorTab: InspectorTab;
   settingsOpen: boolean;
+  /** Which branch of the settings modal is open. */
+  settingsTab: SettingsTab;
+  /** One-shot request to open a config picker (model / thought level / mode). */
+  configPickerRequest: { optionId: string; nonce: number } | null;
+  /** One-shot request to open the quota panel. */
+  quotaPanelRequest: number;
   diffSummary: DiffSummaryResponse | null;
   quota: QuotaSnapshot | null;
   quotaLoading: boolean;
@@ -153,6 +162,10 @@ interface AppState {
   setShowArchived: (show: boolean) => void;
   setInspectorOpen: (open: boolean, tab?: InspectorTab) => void;
   setSettingsOpen: (open: boolean) => void;
+  setSettingsTab: (tab: SettingsTab) => void;
+  requestConfigPicker: (optionId: string) => void;
+  clearConfigPickerRequest: () => void;
+  requestQuotaPanel: () => void;
   setLocale: (locale: Locale) => void;
   setTheme: (theme: ThemeMode) => void;
   setReadingWidth: (width: ReadingWidth) => void;
@@ -225,6 +238,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   inspectorOpen: false,
   inspectorTab: 'changes',
   settingsOpen: false,
+  settingsTab: 'general',
+  configPickerRequest: null,
+  quotaPanelRequest: 0,
   diffSummary: null,
   quota: null,
   quotaLoading: false,
@@ -285,6 +301,16 @@ export const useAppStore = create<AppState>((set, get) => ({
       inspectorTab: tab ?? state.inspectorTab,
     })),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+  setSettingsTab: (settingsTab) => set({ settingsTab }),
+  requestConfigPicker: (optionId) =>
+    set((state) => ({
+      configPickerRequest: {
+        optionId,
+        nonce: (state.configPickerRequest?.nonce ?? 0) + 1,
+      },
+    })),
+  clearConfigPickerRequest: () => set({ configPickerRequest: null }),
+  requestQuotaPanel: () => set((state) => ({ quotaPanelRequest: state.quotaPanelRequest + 1 })),
   setLocale: (locale) => {
     setCurrentLocale(locale);
     writeStoredLocale(locale);

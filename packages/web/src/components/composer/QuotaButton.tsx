@@ -92,10 +92,20 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const quotaPanelRequest = useAppStore((s) => s.quotaPanelRequest);
 
   useEffect(() => {
     if (quota === null) void refreshQuota();
   }, [quota, refreshQuota]);
+
+  // A hotkey asks for the panel; the panel is always in the DOM, so it can
+  // open itself without going through the trigger button.
+  useEffect(() => {
+    if (quotaPanelRequest === 0) return;
+    const el = panelRef.current;
+    if (!el) return;
+    if (!el.matches(':popover-open')) el.showPopover();
+  }, [quotaPanelRequest]);
 
   // The panel is a native popover: Esc and click-outside come from the
   // browser, and it is placed above the button when it opens.
