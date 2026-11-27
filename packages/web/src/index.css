@@ -499,11 +499,15 @@ summary::-webkit-details-marker {
  * Code blocks in light mode.
  * highlight.js ships a dark theme and its rules are unlayered, so they would
  * otherwise beat the Tailwind utilities that read our code tokens. Re-tint the
- * token classes so the syntax colours stay readable on the pale surface.
+ * token classes so the syntax colours stay readable on the pale surface, and
+ * drop the theme's own black plate — the wrapper already carries the colour.
  */
 html.light .code-block .hljs,
 html.light .code-block code {
   color: var(--color-code-ink) !important;
+}
+html.light .code-block .hljs {
+  background: transparent !important;
 }
 html.light .code-block .hljs-keyword,
 html.light .code-block .hljs-string,
@@ -512,21 +516,41 @@ html.light .code-block .hljs-title,
 html.light .code-block .hljs-function,
 html.light .code-block .hljs-attr,
 html.light .code-block .hljs-symbol,
-html.light .code-block .hljs-bullet {
+html.light .code-block .hljs-bullet,
+html.light .code-block .hljs-subst,
+html.light .code-block .hljs-selector-class,
+html.light .code-block .hljs-property,
+html.light .code-block .hljs-deletion {
   color: #a94f4c !important;
 }
 html.light .code-block .hljs-comment,
 html.light .code-block .hljs-quote,
 html.light .code-block .hljs-punctuation,
-html.light .code-block .hljs-meta {
+html.light .code-block .hljs-meta,
+html.light .code-block .hljs-doctag,
+html.light .code-block .hljs-formula,
+html.light .code-block .hljs-selector-attr,
+html.light .code-block .hljs-selector-pseudo {
   color: var(--color-code-muted) !important;
 }
 html.light .code-block .hljs-built_in,
 html.light .code-block .hljs-type,
 html.light .code-block .hljs-literal,
 html.light .code-block .hljs-name,
-html.light .code-block .hljs-params {
+html.light .code-block .hljs-params,
+html.light .code-block .hljs-variable,
+html.light .code-block .hljs-template-variable,
+html.light .code-block .hljs-template-tag,
+html.light .code-block .hljs-attribute,
+html.light .code-block .hljs-tag,
+html.light .code-block .hljs-regexp,
+html.light .code-block .hljs-link,
+html.light .code-block .hljs-selector-tag,
+html.light .code-block .hljs-selector-id {
   color: #3d6a8a !important;
+}
+html.light .code-block .hljs-addition {
+  color: #2f6b3f !important;
 }
 
 /*
