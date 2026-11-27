@@ -51,11 +51,11 @@
   /* The frosted material used by the top bar, composer and sheets. */
   --color-glass: rgba(28, 28, 30, 0.72);
   /*
-   * The title bar's top edge. It must not match the page colour: on a dark
-   * page a `#1c1c1e`-ish glass is invisible, so the bar sits *lighter*
-   * than the page and reads as a slab of frost.
+   * The title bar's top edge, fully opaque. It must not match the page
+   * colour: on a dark page a `#1c1c1e`-ish tone is invisible, so the bar sits
+   * *lighter* than the page and reads as a slab that dissolves downward.
    */
-  --color-bar: rgba(44, 44, 48, 0.92);
+  --color-bar: #2c2c30;
   /* Scrollbar thumb and track: the thumb keeps 3:1 against the surface. */
   --scrollbar-thumb: rgba(203, 213, 225, 0.38);
   --scrollbar-track: transparent;
@@ -122,8 +122,8 @@ html.light {
   --color-veil-strong: rgba(60, 60, 67, 0.12);
   --color-track: rgba(60, 60, 67, 0.12);
   --color-glass: rgba(255, 255, 255, 0.72);
-  /* On the light page the bar sits *darker* than the page so the frost shows. */
-  --color-bar: rgba(224, 224, 231, 0.92);
+  /* On the light page the bar sits *darker* than the page so the ramp shows. */
+  --color-bar: #e0e0e7;
   --color-glass-line: rgba(255, 255, 255, 0.9);
   --scrollbar-thumb: rgba(60, 60, 67, 0.34);
   --color-glass-frame: rgba(255, 255, 255, 0.9);
@@ -247,26 +247,25 @@ textarea:focus-visible {
 }
 
 /*
- * The title bar is a gradient of frosted material rather than a slab: dense
- * at the top where the title sits, dissolving downward into the conversation.
+ * The title bar is a vertical alpha ramp, not a frosted slab: fully opaque at
+ * the top edge, fully transparent at the bottom, so the conversation is
+ * progressively revealed as it scrolls under the bar.
  *
  * Deliberately NO `position` and NO `isolation` on the element:
  *  - the header already carries Tailwind's `absolute`, and a plain
- *    `position: relative` here is unlayered CSS, so it beats that utility and
- *    drops the bar back into normal flow — where it pushes the conversation
- *    down instead of overlapping it (nothing behind to frost);
- *  - `isolation: isolate` makes the header a backdrop root, so the
- *    pseudo-element's backdrop-filter would have nothing to sample.
+ *    `position: relative` in this file is unlayered CSS, so it beats that
+ *    utility and drops the bar back into normal flow — where it pushes the
+ *    conversation down instead of overlapping it (nothing behind to show);
+ *  - `isolation: isolate` makes the header a backdrop root and breaks any
+ *    backdrop effect the bar may carry.
  *
- * No `mask-image` either: in Chromium a mask on the same element silently
- * kills its `backdrop-filter` (measured against a text backdrop: blur alone
- * leaves an edge sharpness of ~1.4, blur + mask jumps back to ~5.2, which is
- * no better than no blur at all). The tint carries the gradient instead —
- * it ramps from the bar colour at the top edge to fully transparent at the
- * bottom — and the blur runs at full strength across the whole bar.
+ * No `backdrop-filter` and no `mask-image`: a blur smears the content behind
+ * the bar into one flat tone, which is exactly what made it read as a solid
+ * block, and Chromium drops `backdrop-filter` entirely when a mask sits on the
+ * same element. The alpha ramp alone is what produces the reveal.
  *
- * The tint lives on ::before rather than the element itself because the same
- * gradient on the element would fade the title and the buttons with it.
+ * The ramp lives on ::before rather than the element itself, so the title and
+ * the buttons keep full contrast while the material behind them fades.
  */
 .topbar-fade::before {
   content: '';
@@ -274,14 +273,18 @@ textarea:focus-visible {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(to bottom, var(--color-bar) 0%, transparent 100%);
-  @apply backdrop-blur-xl backdrop-saturate-[1.8];
-}
-
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .topbar-fade::before {
-    background: linear-gradient(to bottom, var(--color-canvas) 0%, transparent 100%);
-  }
+  /*
+   * Eased rather than linear: the top third stays near-solid so the title
+   * never sits on half-visible text, then it opens up quickly through the
+   * middle and is fully clear by the bottom edge.
+   */
+  background: linear-gradient(
+    to bottom,
+    var(--color-bar) 0%,
+    color-mix(in oklab, var(--color-bar) 82%, transparent) 30%,
+    color-mix(in oklab, var(--color-bar) 40%, transparent) 68%,
+    transparent 100%
+  );
 }
 
 /*
