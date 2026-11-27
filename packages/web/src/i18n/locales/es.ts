@@ -19,7 +19,7 @@ export const es = {
   'topbar.menu': 'Abrir menú de espacios de trabajo y sesiones',
   'topbar.localHistory': 'Historial local',
   'topbar.noSession': 'Ninguna sesión seleccionada',
-  'topbar.inspector': 'Ver cambios de código, artefactos y directorios del proyecto',
+  'topbar.inspector': 'Abrir el panel lateral',
   'topbar.settings': 'Estado del servicio y ajustes',
   'topbar.pendingBanner': 'La sesión en segundo plano «{title}» espera aprobación de permisos de herramienta',
   'topbar.viewNow': 'Ver ahora',

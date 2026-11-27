@@ -690,7 +690,7 @@ export function ChatStream() {
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto px-4 pt-20 pb-6 @min-[40rem]:px-6"
+        className="flex-1 overflow-y-auto px-4 below-topbar pb-6 @min-[40rem]:px-6"
         lang={locale}
         tabIndex={-1}
       >

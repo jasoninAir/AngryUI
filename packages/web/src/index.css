@@ -239,6 +239,38 @@ textarea:focus-visible {
 }
 
 /*
+ * The title bar is a gradient of frosted material rather than a slab: dense
+ * at the top where the title sits, dissolving downward into the conversation.
+ *
+ * The blur lives on ::before so the mask can fade it. A mask on the element
+ * itself would fade the title and the buttons with it; on the pseudo-element
+ * only the material dissolves, and the text behind it stays readable instead
+ * of being cut by a hard edge.
+ */
+.topbar-fade {
+  position: relative;
+  isolation: isolate;
+}
+
+.topbar-fade::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--color-glass) 0%, transparent 100%);
+  @apply backdrop-blur-xl backdrop-saturate-[1.8];
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .topbar-fade::before {
+    background: var(--color-canvas);
+  }
+}
+
+/*
  * Frosted material for containers that hold an editable control.
  *
  * The blur lives on ::before, not on the container itself, so the textarea is
@@ -396,6 +428,15 @@ dialog.canvas-backdrop::backdrop {
 
 .safe-top {
   padding-top: env(safe-area-inset-top, 0px);
+}
+
+/*
+ * Clearance for the floating title bar. The bar is absolutely positioned
+ * over the conversation, so the scroll area has to start below it — the
+ * inset included, because the bar sits under the notch.
+ */
+.below-topbar {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 3rem);
 }
 
 .safe-bottom {

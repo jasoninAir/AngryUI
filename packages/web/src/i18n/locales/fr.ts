@@ -19,7 +19,7 @@ export const fr = {
   'topbar.menu': 'Ouvrir le menu des espaces de travail et des sessions',
   'topbar.localHistory': 'Historique local',
   'topbar.noSession': 'Aucune session sélectionnée',
-  'topbar.inspector': 'Voir les modifications de code, les artefacts et les dossiers du projet',
+  'topbar.inspector': 'Ouvrir le panneau latéral',
   'topbar.settings': 'État du service et réglages',
   'topbar.pendingBanner': 'La session en arrière-plan « {title} » attend l’approbation d’une permission d’outil',
   'topbar.viewNow': 'Voir maintenant',

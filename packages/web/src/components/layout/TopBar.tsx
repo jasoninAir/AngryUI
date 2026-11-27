@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { AlertTriangle, FileDiff, Menu, ShieldAlert, X } from 'lucide-react';
+import { AlertTriangle, EllipsisVertical, Menu, ShieldAlert, X } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useAppStore } from '../../stores/appStore';
 
@@ -7,7 +7,6 @@ export function TopBar() {
   const t = useT();
   const wsStatus = useAppStore((s) => s.wsStatus);
   const health = useAppStore((s) => s.health);
-  const workspaces = useAppStore((s) => s.workspaces);
   const activeSessionId = useAppStore((s) => s.activeSessionId);
   const snapshots = useAppStore((s) => s.snapshots);
   const overviewBySession = useAppStore((s) => s.overviewBySession);
@@ -21,10 +20,6 @@ export function TopBar() {
   const clearError = useAppStore((s) => s.clearError);
 
   const activeSnapshot = activeSessionId ? snapshots[activeSessionId] : undefined;
-  const activeWorkspace = activeSnapshot?.workspaceId
-    ? workspaces.find((w) => w.id === activeSnapshot.workspaceId)
-    : undefined;
-
   const totalPendingPermissions = useMemo(
     () =>
       Object.values(overviewBySession).reduce(
@@ -57,30 +52,31 @@ export function TopBar() {
   return (
     <header
       data-topbar="true"
-      className="safe-top glass glass-edge absolute inset-x-0 top-0 z-30 border-b border-[0.5px] border-line"
+      className="safe-top topbar-fade absolute inset-x-0 top-0 z-30"
     >
-      <div className="flex h-14 items-center justify-between gap-3 px-3 sm:px-5">
+      <div className="flex h-10 items-center justify-between gap-3 px-3 sm:px-5">
         {/* Left: Sidebar trigger — on wide screens the drawer (or its icon
             rail) carries its own button, so the top bar stays out of the way. */}
         <button
           type="button"
           onClick={() => setSidebarOpen(true)}
-          className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-veil hover:text-ink lg:hidden"
+          className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-veil hover:text-ink lg:hidden"
           aria-label={t('topbar.menu')}
         >
           <Menu className="h-5 w-5" />
           {totalPendingPermissions > 0 && (
-            <span className="absolute top-1.5 right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-danger px-1 text-[0.625rem] font-bold text-white shadow-sm">
+            <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-danger px-1 text-[0.625rem] font-bold text-white shadow-sm">
               {totalPendingPermissions}
             </span>
           )}
         </button>
 
-        {/* Center: Title + Workspace + WS status */}
+        {/* Center: the session title. It opens the service panel, where the
+            session's status and settings live. */}
         <button
           type="button"
           onClick={() => setSettingsOpen(true)}
-          className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-xl px-2 py-1 transition-colors hover:bg-veil"
+          className="flex min-w-0 flex-1 items-center justify-center rounded-xl px-2 py-1 transition-colors hover:bg-veil"
         >
           <div className="flex max-w-full items-center gap-2">
             <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${wsDotColor}`} />
@@ -88,29 +84,21 @@ export function TopBar() {
               {activeSnapshot?.title || t('app.remoteTitle')}
             </span>
           </div>
-          <span className="max-w-full truncate text-caption leading-tight text-ink-3">
-            {activeWorkspace
-              ? activeWorkspace.name
-              : activeSnapshot
-                ? t('topbar.localHistory')
-                : health?.agentInfo
-                  ? `${health.agentInfo.name} v${health.agentInfo.version}`
-                  : t('topbar.noSession')}
-          </span>
         </button>
 
-        {/* Right: Inspector & Settings */}
+        {/* Right: the inspector drawer. Three dots rather than the diff icon,
+            which the drawer's own Changes tab already uses. */}
         <div className="flex shrink-0 items-center gap-1">
           {activeSnapshot && (
             <button
               type="button"
               onClick={() => setInspectorOpen(true)}
-              className="relative flex h-11 w-11 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-veil hover:text-ink"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-veil hover:text-ink"
               aria-label={t('topbar.inspector')}
             >
-              <FileDiff className="h-5 w-5" />
+              <EllipsisVertical className="h-5 w-5" />
               {changedFileCount > 0 && (
-                <span className="absolute top-1.5 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-[0.625rem] font-bold text-on-accent">
+                <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-[0.625rem] font-bold text-on-accent">
                   {changedFileCount}
                 </span>
               )}

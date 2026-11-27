@@ -411,10 +411,10 @@ export function InspectorDrawer() {
 
   const TABS = [
     { id: 'outline', label: t('inspector.outline'), Icon: ListTree },
-    { id: 'changes', label: t('inspector.changes'), Icon: FileDiff },
+    { id: 'skills', label: t('skills.title'), Icon: Sparkles },
     { id: 'artifacts', label: t('inspector.artifacts'), Icon: Package },
     { id: 'files', label: t('inspector.files'), Icon: FolderTree },
-    { id: 'skills', label: t('skills.title'), Icon: Sparkles },
+    { id: 'changes', label: t('inspector.changes'), Icon: FileDiff },
     { id: 'worker', label: t('worker.tab'), Icon: Cpu },
   ] as const;
 

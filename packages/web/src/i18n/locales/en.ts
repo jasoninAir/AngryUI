@@ -17,7 +17,7 @@ export const en = {
   'topbar.menu': 'Open workspace and session menu',
   'topbar.localHistory': 'Local history',
   'topbar.noSession': 'No session selected',
-  'topbar.inspector': 'View code changes, artifacts and project directories',
+  'topbar.inspector': 'Open the side panel',
   'topbar.settings': 'Service status and settings',
   'topbar.pendingBanner': 'Background session "{title}" is waiting for tool permission approval',
   'topbar.viewNow': 'View now',

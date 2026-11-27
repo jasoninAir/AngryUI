@@ -18,7 +18,7 @@ export const zhTW = {
   'topbar.menu': '開啟工作區與工作階段選單',
   'topbar.localHistory': '本機歷史',
   'topbar.noSession': '尚未選擇工作階段',
-  'topbar.inspector': '檢視程式碼變更、產物與專案目錄',
+  'topbar.inspector': '開啟側邊面板',
   'topbar.settings': '服務狀態與設定',
   'topbar.pendingBanner': '背景工作階段「{title}」正在等待工具權限核准',
   'topbar.viewNow': '立即查看',

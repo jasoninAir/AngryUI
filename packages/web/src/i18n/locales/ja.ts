@@ -19,7 +19,7 @@ export const ja = {
   'topbar.menu': 'ワークスペースとセッションのメニューを開く',
   'topbar.localHistory': 'ローカル履歴',
   'topbar.noSession': 'セッション未選択',
-  'topbar.inspector': 'コード変更・成果物・プロジェクトディレクトリを表示',
+  'topbar.inspector': 'サイドパネルを開く',
   'topbar.settings': 'サービス状態と設定',
   'topbar.pendingBanner': 'バックグラウンドのセッション「{title}」がツール権限の承認を待っています',
   'topbar.viewNow': '今すぐ見る',
