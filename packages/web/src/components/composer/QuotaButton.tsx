@@ -260,7 +260,7 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
       <button
         type="button"
         popoverTarget="quota-panel"
-        className={`inline-flex min-h-[28px] items-center gap-1.5 rounded-md px-2 py-1 text-[0.6875rem] transition-colors ${
+        className={`inline-flex min-h-[26px] items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[0.6875rem] transition-colors ${
           open ? 'bg-veil-strong text-ink' : 'text-ink-2 hover:bg-veil hover:text-ink'
         }`}
         aria-label={t('quota.panel')}

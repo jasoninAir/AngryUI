@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ConfigOption, FileMatch, PromptMode } from '@agy-acp/shared';
 import {
+  ArrowRight,
   Bot,
   Brain,
   Check,
@@ -9,7 +10,6 @@ import {
   FileText,
   ImagePlus,
   Loader2,
-  Send,
   Square,
   X,
   Zap,
@@ -351,7 +351,7 @@ export function Composer() {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.min(144, el.scrollHeight)}px`;
+    el.style.height = `${Math.min(208, el.scrollHeight)}px`;
   }, [text]);
 
   // Evaluate trigger whenever text/cursor changes OUTSIDE IME composition
@@ -593,7 +593,7 @@ export function Composer() {
 
   return (
     <div
-      className="safe-bottom relative flex-none glass-behind px-3 pt-2.5 pb-3 @min-[40rem]:px-5"
+      className="safe-bottom relative flex-none px-3 pt-2.5 pb-3 @min-[40rem]:px-5"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -602,8 +602,8 @@ export function Composer() {
         }
       }}
     >
-      {/* Keep the composer on the same measure as the reading column. */}
-      <div className="relative w-full" ref={composerAnchorRef}>
+      {/* The panel floats: it never fills the column edge to edge. */}
+      <div className="relative mx-auto w-full max-w-[56rem]" ref={composerAnchorRef}>
       {/* / or @ Autocomplete — a native popover, so Esc and click-outside are
           the browser's job and the panel is never clipped by its ancestors. */}
       {(
@@ -673,55 +673,6 @@ export function Composer() {
         </div>
       )}
 
-      {/* Attached file chips & image previews */}      {(files.length > 0 || images.length > 0 || localError) && (
-        <div className="mb-2 space-y-1.5">
-          {localError && <div className="text-xs text-danger">{localError}</div>}
-          {(files.length > 0 || images.length > 0) && (
-            <div className="flex flex-wrap gap-1.5">
-              {files.map((f) => (
-                <span
-                  key={f.path}
-                  className="inline-flex items-center gap-1 rounded-lg border border-accent/30 bg-accent/10 px-2 py-1 text-xs text-accent"
-                >
-                  <FileText className="h-3.5 w-3.5 shrink-0" />
-                  <span className="max-w-[140px] truncate font-mono">{f.name}</span>
-                  <button
-                    type="button"
-                    onClick={() => setFiles((prev) => prev.filter((x) => x.path !== f.path))}
-                    className="ml-0.5 rounded p-0.5 hover:bg-accent/20"
-                    aria-label={t('composer.removeFile', { name: f.name })}
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </span>
-              ))}
-              {images.map((img) => (
-                <div
-                  key={img.id}
-                  className="relative overflow-hidden rounded-lg border border-line-strong bg-surface"
-                >
-                  <SafeImage
-                    src={img.previewUrl}
-                    alt={img.name}
-                    width={48}
-                    height={48}
-                    className="h-12 w-12 object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setImages((prev) => prev.filter((x) => x.id !== img.id))}
-                    className="absolute top-0.5 right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/75 text-white hover:bg-danger"
-                    aria-label={t('composer.removeImage')}
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
       {/* Queued prompts waiting for the current turn to end */}
       {snapshot.queuedPrompts.length > 0 && (
         <div className="mb-2 rounded-xl border border-line bg-veil/50 px-2 py-1.5">
@@ -753,204 +704,267 @@ export function Composer() {
         </div>
       )}
 
-      {/* Session controls: model / thought level / mode + context usage + quota */}
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto py-0.5 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]">
-          {snapshot.configOptions.map((opt) => {
-            const currentLabel =
-              opt.options.find((o) => o.value === opt.currentValue)?.name ?? opt.currentValue;
-            const shortLabel =
-              opt.id === 'model'
-                ? t('composer.configModel')
-                : opt.id === 'thought_level'
-                  ? t('composer.configThought')
-                  : opt.id === 'mode'
-                    ? t('composer.configMode')
-                    : opt.name;
-            const Icon = CONFIG_ICONS[opt.id];
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                ref={(el) => {
-                  if (el) configTriggerRefs.current.set(opt.id, el);
-                  else configTriggerRefs.current.delete(opt.id);
-                }}
-                data-config-id={opt.id}
-                onClick={(e) => {
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  setEditing({ option: opt, rect: { top: rect.top, left: rect.left } });
-                }}
-                aria-label={`${shortLabel}: ${currentLabel}`}
-                data-tip={`${shortLabel}: ${currentLabel}`}
-                className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[0.75rem] transition-colors @min-[40rem]:gap-1.5 ${
-                  editing?.option.id === opt.id
-                    ? 'bg-veil-strong text-ink'
-                    : 'text-ink-2 hover:bg-veil hover:text-ink'
-                }`}
-              >
-                {Icon && <Icon className="h-3.5 w-3.5 shrink-0 @min-[40rem]:hidden" />}
-                <span className="hidden text-ink-3 @min-[40rem]:inline">{shortLabel}</span>
-                <span className="hidden max-w-[120px] truncate font-medium text-ink @min-[40rem]:inline">
-                  {currentLabel}
-                </span>
-                <ChevronUp className="h-3 w-3 shrink-0 text-ink-3" />
-              </button>
-            );
-          })}
+      {/*
+        The composer is a floating capsule. The recessed grey shell carries
+        the session status on top; the white input capsule sits nested inside
+        it, leaving a thin rim on the sides and below. The shell grows
+        upwards with the draft, so the action buttons stay pinned to the
+        bottom right of the screen.
+      */}
+      <div className="rounded-[26px] bg-canvas pb-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.10)]">
+        {/* Session status: model / thought level / mode + context usage + quota */}
+        <div className="px-3 pt-1.5 pb-0.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto py-0.5 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]">
+              {snapshot.configOptions.map((opt) => {
+                const currentLabel =
+                  opt.options.find((o) => o.value === opt.currentValue)?.name ?? opt.currentValue;
+                const shortLabel =
+                  opt.id === 'model'
+                    ? t('composer.configModel')
+                    : opt.id === 'thought_level'
+                      ? t('composer.configThought')
+                      : opt.id === 'mode'
+                        ? t('composer.configMode')
+                        : opt.name;
+                const Icon = CONFIG_ICONS[opt.id];
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    ref={(el) => {
+                      if (el) configTriggerRefs.current.set(opt.id, el);
+                      else configTriggerRefs.current.delete(opt.id);
+                    }}
+                    data-config-id={opt.id}
+                    onClick={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setEditing({ option: opt, rect: { top: rect.top, left: rect.left } });
+                    }}
+                    aria-label={`${shortLabel}: ${currentLabel}`}
+                    data-tip={`${shortLabel}: ${currentLabel}`}
+                    className={`inline-flex min-h-[26px] shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[0.75rem] transition-colors @min-[40rem]:gap-1.5 ${
+                      editing?.option.id === opt.id
+                        ? 'bg-veil-strong text-ink'
+                        : 'text-ink-2 hover:bg-veil hover:text-ink'
+                    }`}
+                  >
+                    {Icon && <Icon className="h-3.5 w-3.5 shrink-0 @min-[40rem]:hidden" />}
+                    <span className="hidden text-ink-3 @min-[40rem]:inline">{shortLabel}</span>
+                    <span className="hidden max-w-[120px] truncate font-medium text-ink @min-[40rem]:inline">
+                      {currentLabel}
+                    </span>
+                    <ChevronUp className="h-3 w-3 shrink-0 text-ink-3" />
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              {snapshot.usage && (
+                <div className="flex shrink-0 items-center gap-2 text-[0.6875rem] text-ink-3">
+                  <div className="hidden h-1 w-10 overflow-hidden rounded-full bg-track @min-[40rem]:block">
+                    <div
+                      className={`h-full transition-all ${
+                        snapshot.usage.size > 0 &&
+                        snapshot.usage.used / snapshot.usage.size > 0.85
+                          ? 'bg-danger'
+                          : 'bg-accent'
+                      }`}
+                      style={{
+                        width: `${
+                          snapshot.usage.size > 0
+                            ? Math.min(
+                                100,
+                                Math.round((snapshot.usage.used / snapshot.usage.size) * 100),
+                              )
+                            : 0
+                        }%`,
+                      }}
+                    />
+                  </div>
+                  <span className="tabular-nums">
+                    {formatTokenCount(snapshot.usage.used)}/{formatTokenCount(snapshot.usage.size)}
+                  </span>
+                </div>
+              )}
+              <SkipPermissionsToggle sessionId={snapshot.sessionId} />
+              <QuotaButton modelId={currentModelId} />
+            </div>
+          </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {snapshot.usage && (
-            <div className="flex shrink-0 items-center gap-2 text-[0.6875rem] text-ink-3">
-              <div className="hidden h-1 w-10 overflow-hidden rounded-full bg-track @min-[40rem]:block">
-                <div
-                  className={`h-full transition-all ${
-                    snapshot.usage.size > 0 &&
-                    snapshot.usage.used / snapshot.usage.size > 0.85
-                      ? 'bg-danger'
-                      : 'bg-accent'
-                  }`}
-                  style={{
-                    width: `${
-                      snapshot.usage.size > 0
-                        ? Math.min(
-                            100,
-                            Math.round((snapshot.usage.used / snapshot.usage.size) * 100),
-                          )
-                        : 0
-                    }%`,
-                  }}
-                />
-              </div>
-              <span className="tabular-nums">
-                {formatTokenCount(snapshot.usage.used)}/{formatTokenCount(snapshot.usage.size)}
-              </span>
+        {/* Input capsule, nested in the shell. The shell carries the bottom
+            inset as padding: a margin here would collapse through it and
+            leave the two capsule edges flush. */}
+        <div className="mx-1.5 rounded-[20px] bg-surface px-2 pb-1.5 pt-2">
+          {(files.length > 0 || images.length > 0 || localError) && (
+            <div className="mb-1.5 space-y-1.5 px-1">
+              {localError && <div className="text-xs text-danger">{localError}</div>}
+              {(files.length > 0 || images.length > 0) && (
+                <div className="flex flex-wrap gap-1.5">
+                  {files.map((f) => (
+                    <span
+                      key={f.path}
+                      className="inline-flex items-center gap-1 rounded-lg border border-accent/30 bg-accent/10 px-2 py-1 text-xs text-accent"
+                    >
+                      <FileText className="h-3.5 w-3.5 shrink-0" />
+                      <span className="max-w-[140px] truncate font-mono">{f.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => setFiles((prev) => prev.filter((x) => x.path !== f.path))}
+                        className="ml-0.5 rounded p-0.5 hover:bg-accent/20"
+                        aria-label={t('composer.removeFile', { name: f.name })}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                  {images.map((img) => (
+                    <div
+                      key={img.id}
+                      className="relative overflow-hidden rounded-lg border border-line-strong bg-surface"
+                    >
+                      <SafeImage
+                        src={img.previewUrl}
+                        alt={img.name}
+                        width={48}
+                        height={48}
+                        className="h-12 w-12 object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setImages((prev) => prev.filter((x) => x.id !== img.id))}
+                        className="absolute top-0.5 right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/75 text-white hover:bg-danger"
+                        aria-label={t('composer.removeImage')}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
-          <SkipPermissionsToggle sessionId={snapshot.sessionId} />
-          <QuotaButton modelId={currentModelId} />
-        </div>
-      </div>
 
-      {/* Main Input Row */}
-      <div className="flex items-end gap-1 rounded-[22px] bg-surface/60 px-1.5 py-1 transition-colors">
-        <div className="flex shrink-0 items-center">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            multiple
-            className="hidden"
-            onChange={(e) => {
-              if (e.target.files) void handleFilesAdded(e.target.files);
-              e.target.value = '';
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-veil hover:text-ink disabled:opacity-40"
-            aria-label={t('composer.uploadImage')}
-            data-tip={t('composer.uploadImage')}
-          >
-            <ImagePlus className="h-4.5 w-4.5" />
-          </button>
-        </div>
-
-        <textarea
-          ref={textareaRef}
-          rows={1}
-          value={text}
-          disabled={controls.inputDisabled}
-          placeholder={
-            isAwaitingPermission ? t('composer.placeholderPermission') : t('composer.placeholder')
-          }
-          onChange={(e) => {
-            setText(e.target.value);
-            setCursorPos(e.target.selectionStart ?? e.target.value.length);
-          }}
-          onSelect={(e) => {
-            setCursorPos(e.currentTarget.selectionStart ?? e.currentTarget.value.length);
-          }}
-          onCompositionStart={() => {
-            composingRef.current = true;
-            setIsComposing(true);
-          }}
-          onCompositionEnd={(e) => {
-            composingRef.current = false;
-            lastCompositionEndAtRef.current = performance.now();
-            setIsComposing(false);
-            setText(e.currentTarget.value);
-            setCursorPos(e.currentTarget.selectionStart ?? e.currentTarget.value.length);
-          }}
-          onPaste={(e) => {
-            const items = e.clipboardData?.items;
-            if (!items) return;
-            const pastedImages: File[] = [];
-            for (const item of items) {
-              if (item.kind === 'file' && item.type.startsWith('image/')) {
-                const file = item.getAsFile();
-                if (file) pastedImages.push(file);
-              }
-            }
-            if (pastedImages.length > 0) {
-              e.preventDefault();
-              void handleFilesAdded(pastedImages);
-            }
-          }}
-          onKeyDown={handleKeyDown}
-          className="max-h-40 min-h-[44px] min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-[1rem] leading-relaxed text-ink placeholder:text-ink-3 outline-none disabled:opacity-50"
-        />
-
-        {controls.showSend ? (
-          <button
-            type="button"
-            disabled={!canSend}
-            onClick={() => handleSend()}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition-colors hover:brightness-110 disabled:bg-track disabled:text-ink-3"
-            aria-label={t('composer.send')}
-            data-tip={t('composer.send')}
-          >
-            <Send className="h-4 w-4" />
-          </button>
-        ) : (
-          <div className="flex shrink-0 items-center gap-1.5">
-            {controls.showStop && (
+          {/* Main Input Row */}
+          <div className="flex items-end gap-1">
+            <div className="flex shrink-0 items-center pb-1">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  if (e.target.files) void handleFilesAdded(e.target.files);
+                  e.target.value = '';
+                }}
+              />
               <button
                 type="button"
-                onClick={() => cancelActiveTurn(snapshot.sessionId)}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-danger text-white transition-colors hover:bg-danger active:scale-95"
-                aria-label={t('composer.stop')}
-                data-tip={t('composer.stop')}
+                onClick={() => fileInputRef.current?.click()}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-veil hover:text-ink disabled:opacity-40"
+                aria-label={t('composer.uploadImage')}
+                data-tip={t('composer.uploadImage')}
               >
-                <Square className="h-4 w-4 fill-current" />
+                <ImagePlus className="h-4 w-4" />
               </button>
+            </div>
+
+            <textarea
+              ref={textareaRef}
+              rows={1}
+              value={text}
+              disabled={controls.inputDisabled}
+              placeholder={
+                isAwaitingPermission ? t('composer.placeholderPermission') : t('composer.placeholder')
+              }
+              onChange={(e) => {
+                setText(e.target.value);
+                setCursorPos(e.target.selectionStart ?? e.target.value.length);
+              }}
+              onSelect={(e) => {
+                setCursorPos(e.currentTarget.selectionStart ?? e.currentTarget.value.length);
+              }}
+              onCompositionStart={() => {
+                composingRef.current = true;
+                setIsComposing(true);
+              }}
+              onCompositionEnd={(e) => {
+                composingRef.current = false;
+                lastCompositionEndAtRef.current = performance.now();
+                setIsComposing(false);
+                setText(e.currentTarget.value);
+                setCursorPos(e.currentTarget.selectionStart ?? e.currentTarget.value.length);
+              }}
+              onPaste={(e) => {
+                const items = e.clipboardData?.items;
+                if (!items) return;
+                const pastedImages: File[] = [];
+                for (const item of items) {
+                  if (item.kind === 'file' && item.type.startsWith('image/')) {
+                    const file = item.getAsFile();
+                    if (file) pastedImages.push(file);
+                  }
+                }
+                if (pastedImages.length > 0) {
+                  e.preventDefault();
+                  void handleFilesAdded(pastedImages);
+                }
+              }}
+              onKeyDown={handleKeyDown}
+              className="max-h-[13rem] min-h-[38px] min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-[1rem] leading-relaxed text-ink placeholder:text-ink-3 outline-none disabled:opacity-50"
+            />
+
+            {controls.showSend ? (
+              <button
+                type="button"
+                disabled={!canSend}
+                onClick={() => handleSend()}
+                className="mb-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition-colors hover:brightness-110 disabled:bg-track disabled:text-ink-3"
+                aria-label={t('composer.send')}
+                data-tip={t('composer.send')}
+              >
+                <ArrowRight className="h-4.5 w-4.5" />
+              </button>
+            ) : (
+              <div className="mb-1 flex shrink-0 items-center gap-1">
+                {controls.showStop && (
+                  <button
+                    type="button"
+                    onClick={() => cancelActiveTurn(snapshot.sessionId)}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-danger text-white transition-colors hover:bg-danger active:scale-95"
+                    aria-label={t('composer.stop')}
+                    data-tip={t('composer.stop')}
+                  >
+                    <Square className="h-3.5 w-3.5 fill-current" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={!canSendWhileBusy}
+                  onClick={() => handleSend('queue')}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-veil text-ink-2 transition-colors hover:text-ink disabled:opacity-40"
+                  aria-label={t('composer.queueSend')}
+                  data-tip={t('composer.queueSend')}
+                >
+                  <Clock className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={!canSendWhileBusy}
+                  onClick={() => handleSend('interrupt')}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition-colors hover:brightness-110 disabled:bg-track disabled:text-ink-3"
+                  aria-label={t('composer.interruptSend')}
+                  data-tip={t('composer.interruptSend')}
+                >
+                  <Zap className="h-4 w-4" />
+                </button>
+              </div>
             )}
-            <button
-              type="button"
-              disabled={!canSendWhileBusy}
-              onClick={() => handleSend('queue')}
-              className="flex h-11 w-11 shrink-0 items-center justify-center gap-1 rounded-full bg-veil text-xs text-ink-2 transition-colors hover:text-ink disabled:opacity-40 @min-[40rem]:w-auto @min-[40rem]:justify-start @min-[40rem]:px-3"
-              aria-label={t('composer.queueSend')}
-              data-tip={t('composer.queueSend')}
-            >
-              <Clock className="h-4 w-4" />
-              <span className="hidden @min-[40rem]:inline">{t('composer.queueSend')}</span>
-            </button>
-            <button
-              type="button"
-              disabled={!canSendWhileBusy}
-              onClick={() => handleSend('interrupt')}
-              className="flex h-11 w-11 shrink-0 items-center justify-center gap-1 rounded-full bg-accent text-xs text-on-accent transition-colors hover:brightness-110 disabled:bg-track disabled:text-ink-3 @min-[40rem]:w-auto @min-[40rem]:justify-start @min-[40rem]:px-3"
-              aria-label={t('composer.interruptSend')}
-              data-tip={t('composer.interruptSend')}
-            >
-              <Zap className="h-4 w-4" />
-              <span className="hidden @min-[40rem]:inline">{t('composer.interruptSend')}</span>
-            </button>
           </div>
-        )}
+        </div>
       </div>
 
       </div>
