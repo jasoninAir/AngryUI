@@ -227,6 +227,11 @@ export function InspectorDrawer() {
   const setInspectorPinned = useAppStore((s) => s.setInspectorPinned);
   const isWide = useMediaQuery('(min-width: 1024px)');
   const inspectorDialogRef = useModalDialog<HTMLDialogElement>(inspectorOpen);
+  // A pinned drawer stays docked across refreshes (`inspectorPinned` is
+  // persisted, `inspectorOpen` is not). So "visible" means open, or
+  // pinned-and-docked: the top bar only hides its button in that same case,
+  // which keeps the two in lockstep.
+  const drawerVisible = inspectorOpen || (inspectorPinned && isWide);
   const inspectorResize = useResizableWidth({
     storageKey: 'agy_acp_inspector_width',
     initial: 560,
@@ -295,7 +300,7 @@ export function InspectorDrawer() {
   };
 
   useEffect(() => {
-    if (!inspectorOpen || !activeSessionId) return;
+    if (!drawerVisible || !activeSessionId) return;
     if (inspectorTab === 'changes') {
       void refreshDiffSummary(activeSessionId);
     } else if (inspectorTab === 'artifacts') {
@@ -314,9 +319,9 @@ export function InspectorDrawer() {
     } else if (inspectorTab === 'files') {
       loadRootTree(activeSessionId, treeRootIndex);
     }
-  }, [inspectorOpen, inspectorTab, activeSessionId, treeRootIndex, refreshDiffSummary]);
+  }, [drawerVisible, inspectorTab, activeSessionId, treeRootIndex, refreshDiffSummary]);
 
-  if (!inspectorOpen || !activeSessionId) return null;
+  if (!drawerVisible || !activeSessionId) return null;
 
   const openFileDiff = async (filePath: string) => {
     setSelectedFile(filePath);

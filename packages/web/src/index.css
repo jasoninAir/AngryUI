@@ -50,6 +50,12 @@
   --color-track: rgba(235, 235, 245, 0.16);
   /* The frosted material used by the top bar, composer and sheets. */
   --color-glass: rgba(28, 28, 30, 0.72);
+  /*
+   * The title bar's top edge. It must not match the page colour: on a dark
+   * page a `#1c1c1e`-ish glass is invisible, so the bar sits *lighter*
+   * than the page and reads as a slab of frost.
+   */
+  --color-bar: rgba(44, 44, 48, 0.92);
   /* Scrollbar thumb and track: the thumb keeps 3:1 against the surface. */
   --scrollbar-thumb: rgba(203, 213, 225, 0.38);
   --scrollbar-track: transparent;
@@ -116,6 +122,8 @@ html.light {
   --color-veil-strong: rgba(60, 60, 67, 0.12);
   --color-track: rgba(60, 60, 67, 0.12);
   --color-glass: rgba(255, 255, 255, 0.72);
+  /* On the light page the bar sits *darker* than the page so the frost shows. */
+  --color-bar: rgba(224, 224, 231, 0.92);
   --color-glass-line: rgba(255, 255, 255, 0.9);
   --scrollbar-thumb: rgba(60, 60, 67, 0.34);
   --color-glass-frame: rgba(255, 255, 255, 0.9);
@@ -242,38 +250,37 @@ textarea:focus-visible {
  * The title bar is a gradient of frosted material rather than a slab: dense
  * at the top where the title sits, dissolving downward into the conversation.
  *
- * The blur lives on ::before so the mask can fade it. A mask on the element
- * itself would fade the title and the buttons with it; on the pseudo-element
- * only the material dissolves, and the text behind it stays readable instead
- * of being cut by a hard edge.
+ * Deliberately NO `position` and NO `isolation` on the element:
+ *  - the header already carries Tailwind's `absolute`, and a plain
+ *    `position: relative` here is unlayered CSS, so it beats that utility and
+ *    drops the bar back into normal flow — where it pushes the conversation
+ *    down instead of overlapping it (nothing behind to frost);
+ *  - `isolation: isolate` makes the header a backdrop root, so the
+ *    pseudo-element's backdrop-filter would have nothing to sample.
  *
- * Both the tint and the mask ramp over the full height, so the bar ends on
- * nothing at all: the conversation shows through it and keeps going.
+ * No `mask-image` either: in Chromium a mask on the same element silently
+ * kills its `backdrop-filter` (measured against a text backdrop: blur alone
+ * leaves an edge sharpness of ~1.4, blur + mask jumps back to ~5.2, which is
+ * no better than no blur at all). The tint carries the gradient instead —
+ * it ramps from the bar colour at the top edge to fully transparent at the
+ * bottom — and the blur runs at full strength across the whole bar.
+ *
+ * The tint lives on ::before rather than the element itself because the same
+ * gradient on the element would fade the title and the buttons with it.
  */
-.topbar-fade {
-  position: relative;
-  isolation: isolate;
-}
-
 .topbar-fade::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    color-mix(in oklab, var(--color-glass) 40%, transparent) 0%,
-    transparent 100%
-  );
-  @apply backdrop-blur-[8px] backdrop-saturate-[1.6];
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+  background: linear-gradient(to bottom, var(--color-bar) 0%, transparent 100%);
+  @apply backdrop-blur-xl backdrop-saturate-[1.8];
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .topbar-fade::before {
-    background: var(--color-canvas);
+    background: linear-gradient(to bottom, var(--color-canvas) 0%, transparent 100%);
   }
 }
 
