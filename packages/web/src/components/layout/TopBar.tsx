@@ -59,7 +59,7 @@ export function TopBar() {
   return (
     <header
       data-topbar="true"
-      className="safe-top topbar-fade absolute inset-x-0 top-0 z-30"
+      className="safe-top absolute inset-x-0 top-0 z-30 bg-page"
     >
       <div className="flex h-10 items-center justify-between gap-3 px-3 sm:px-5">
         {/* Left: Sidebar trigger — on wide screens the drawer (or its icon

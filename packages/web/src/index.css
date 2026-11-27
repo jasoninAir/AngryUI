@@ -50,12 +50,6 @@
   --color-track: rgba(235, 235, 245, 0.16);
   /* The frosted material used by the top bar, composer and sheets. */
   --color-glass: rgba(28, 28, 30, 0.72);
-  /*
-   * The title bar's top edge, fully opaque. It must not match the page
-   * colour: on a dark page a `#1c1c1e`-ish tone is invisible, so the bar sits
-   * *lighter* than the page and reads as a slab that dissolves downward.
-   */
-  --color-bar: #2c2c30;
   /* Scrollbar thumb and track: the thumb keeps 3:1 against the surface. */
   --scrollbar-thumb: rgba(203, 213, 225, 0.38);
   --scrollbar-track: transparent;
@@ -122,8 +116,6 @@ html.light {
   --color-veil-strong: rgba(60, 60, 67, 0.12);
   --color-track: rgba(60, 60, 67, 0.12);
   --color-glass: rgba(255, 255, 255, 0.72);
-  /* On the light page the bar sits *darker* than the page so the ramp shows. */
-  --color-bar: #e0e0e7;
   --color-glass-line: rgba(255, 255, 255, 0.9);
   --scrollbar-thumb: rgba(60, 60, 67, 0.34);
   --color-glass-frame: rgba(255, 255, 255, 0.9);
@@ -244,54 +236,6 @@ textarea:focus-visible {
   .glass {
     background: var(--color-canvas);
   }
-}
-
-/*
- * The title bar is a vertical alpha ramp, not a frosted slab: fully opaque at
- * the top edge, fully transparent at the bottom, so the conversation is
- * progressively revealed as it scrolls under the bar.
- *
- * Deliberately NO `position` and NO `isolation` on the element:
- *  - the header already carries Tailwind's `absolute`, and a plain
- *    `position: relative` in this file is unlayered CSS, so it beats that
- *    utility and drops the bar back into normal flow — where it pushes the
- *    conversation down instead of overlapping it (nothing behind to show);
- *  - `isolation: isolate` makes the header a backdrop root and breaks any
- *    backdrop effect the bar may carry.
- *
- * No `backdrop-filter` and no `mask-image`: a blur smears the content behind
- * the bar into one flat tone, which is exactly what made it read as a solid
- * block, and Chromium drops `backdrop-filter` entirely when a mask sits on the
- * same element. The alpha ramp alone is what produces the reveal.
- *
- * The ramp lives on ::before rather than the element itself, so the title and
- * the buttons keep full contrast while the material behind them fades.
- */
-.topbar-fade::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  /*
-   * Eased rather than linear. Tuned against a measured target: the bar is
-   * 40px tall, and the conversation should be 30% visible at y=20 (halfway)
-   * and 50% visible at y=30 (three-quarters down).
-   *
-   *   0% → opaque        (title stays legible)
-   *  30% → 82%
-   *  50% → 70%          y=20, 30% of the content shows through
-   *  75% → 50%          y=30, half of the content shows through
-   * 100% → clear
-   */
-  background: linear-gradient(
-    to bottom,
-    var(--color-bar) 0%,
-    color-mix(in oklab, var(--color-bar) 82%, transparent) 30%,
-    color-mix(in oklab, var(--color-bar) 66%, transparent) 50%,
-    color-mix(in oklab, var(--color-bar) 44%, transparent) 75%,
-    transparent 100%
-  );
 }
 
 /*
