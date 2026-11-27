@@ -19,7 +19,7 @@
   --color-raised: #3a3a3c;
   --color-fill: #3a3a3c;
   /* The drawer sits between canvas and page: present, but never the focus. */
-  --color-drawer: rgba(20, 20, 22, 0.94);
+  --color-drawer: #141416;
   --color-ink: #ebebf5;
   --color-ink-2: rgba(235, 235, 245, 0.62);
   --color-ink-3: rgba(235, 235, 245, 0.32);
@@ -95,7 +95,7 @@ html.light {
   --color-raised: #ffffff;
   --color-fill: #e9e9ee;
   /* The drawer is a low-saturation grey: it never competes with the page. */
-  --color-drawer: rgba(234, 234, 239, 0.96);
+  --color-drawer: #eaeaef;
   /* Light-theme page surface: pure white card */
   --color-page: #ffffff;
   --color-page-inset: #ffffff;
@@ -261,8 +261,12 @@ textarea:focus-visible {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(to bottom, var(--color-glass) 0%, transparent 100%);
-  @apply backdrop-blur-xl backdrop-saturate-[1.8];
+  background: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--color-glass) 40%, transparent) 0%,
+    transparent 100%
+  );
+  @apply backdrop-blur-[8px] backdrop-saturate-[1.6];
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
   mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
 }

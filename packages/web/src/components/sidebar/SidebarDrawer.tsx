@@ -797,7 +797,7 @@ export function SidebarDrawer() {
 
                 {!group.isUnassigned && !showArchived && editingWorkspaceId !== group.id && (
                   <div className="hover-actions absolute inset-y-0 right-0 flex items-center gap-0.5 pl-2 translate-x-[calc(100%-1.75rem)] group-hover/ws:translate-x-0 [@media(hover:none)]:static [@media(hover:none)]:translate-x-0">
-                    <div className="hover-fade pointer-events-none absolute inset-y-0 right-0 -left-14 bg-linear bg-linear-to-l from-surface to-transparent group-hover/ws:opacity-100" />
+                    <div className="hover-fade pointer-events-none absolute inset-y-0 right-0 -left-14 bg-linear bg-linear-to-l from-drawer to-transparent group-hover/ws:opacity-100" />
                     <button
                       type="button"
                       disabled={loadingSessionId === '__new__'}
@@ -941,7 +941,7 @@ export function SidebarDrawer() {
                               </button>
 
                               <div className="hover-actions absolute inset-y-0 right-0 flex items-center gap-0.5 pl-2 translate-x-full group-hover/sess:translate-x-0 [@media(hover:none)]:static [@media(hover:none)]:translate-x-0">
-                                <div className="hover-fade pointer-events-none absolute inset-y-0 right-0 -left-20 bg-linear bg-linear-to-l from-surface to-transparent group-hover/sess:opacity-100" />
+                                <div className="hover-fade pointer-events-none absolute inset-y-0 right-0 -left-20 bg-linear bg-linear-to-l from-drawer to-transparent group-hover/sess:opacity-100" />
                                 {group.isUnassigned && !s.archived && workspaces.length > 0 && (
                                   <button
                                     type="button"
