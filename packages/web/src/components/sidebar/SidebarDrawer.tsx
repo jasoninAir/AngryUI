@@ -35,6 +35,7 @@ import { useModalDialog } from '../../lib/useModalDialog';
 import { useResizableWidth } from '../../lib/useResizableWidth';
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
+import { isActiveSession } from './sessionFilters';
 
 type Translate = ReturnType<typeof useT>;
 
@@ -507,13 +508,7 @@ export function SidebarDrawer() {
       const filteredSessions = group.sessions.filter((s) => {
         if (showArchived ? !s.archived : s.archived) return false;
         if (sessionFilter === 'starred') return Boolean(s.starred);
-        if (sessionFilter === 'active') {
-          return (
-            s.status === 'running' ||
-            s.status === 'awaiting_permission' ||
-            s.pendingPermissionCount > 0
-          );
-        }
+        if (sessionFilter === 'active') return isActiveSession(s);
         return true;
       });
       return {

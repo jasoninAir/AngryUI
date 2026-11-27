@@ -233,7 +233,8 @@ export const ja = {
   'sidebar.filterStarred': 'スター',
   'sidebar.filterActive': '活動中',
   'sidebar.filterStarredHint': 'スター付きセッションのみ表示',
-  'sidebar.filterActiveHint': '実行中のセッションのみ表示',
+  'sidebar.filterActiveHint':
+    'このマシンで生きているセッションを表示します：実行中、承認待ち、待機中、または作業ありで完了したセッション。',
   'sidebar.addFirstWorkspace': '最初のローカルワークスペースを追加',
   'sidebar.noArchived': 'アーカイブされたセッションはありません',
   'sidebar.pendingBadge': '{count} 件承認待ち',

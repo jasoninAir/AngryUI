@@ -232,7 +232,8 @@ export const zhTW = {
   'sidebar.filterStarred': '加星號',
   'sidebar.filterActive': '活動',
   'sidebar.filterStarredHint': '僅顯示加星號的工作階段',
-  'sidebar.filterActiveHint': '僅顯示執行中的工作階段',
+  'sidebar.filterActiveHint':
+    '顯示本機還活著的工作階段：執行中、等待核准、待命，或剛跑完還有產出。',
   'sidebar.addFirstWorkspace': '新增第一個本機工作區目錄',
   'sidebar.noArchived': '尚無已封存的工作階段',
   'sidebar.pendingBadge': '{count} 待核准',

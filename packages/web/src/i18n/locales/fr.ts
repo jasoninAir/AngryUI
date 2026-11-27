@@ -234,7 +234,8 @@ export const fr = {
   'sidebar.filterStarred': 'Favoris',
   'sidebar.filterActive': 'Actives',
   'sidebar.filterStarredHint': 'Sessions favorites uniquement',
-  'sidebar.filterActiveHint': 'Sessions en cours uniquement',
+  'sidebar.filterActiveHint':
+    "Affiche les sessions encore vivantes sur cette machine : en cours, en attente d'approbation, en veille ou terminées avec du travail.",
   'sidebar.addFirstWorkspace': 'Ajoutez votre premier dossier d’espace de travail local',
   'sidebar.noArchived': 'Aucune session archivée',
   'sidebar.pendingBadge': '{count} en attente',

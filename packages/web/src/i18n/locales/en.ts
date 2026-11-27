@@ -232,7 +232,8 @@ export const en = {
   'sidebar.filterStarred': 'Starred',
   'sidebar.filterActive': 'Active',
   'sidebar.filterStarredHint': 'Showing starred sessions only',
-  'sidebar.filterActiveHint': 'Showing running sessions only',
+  'sidebar.filterActiveHint':
+    'Showing the sessions that are still alive on this machine: running, waiting for approval, on standby, or finished with work.',
   'sidebar.addFirstWorkspace': 'Add your first local workspace directory',
   'sidebar.noArchived': 'No archived sessions',
   'sidebar.pendingBadge': '{count} pending',

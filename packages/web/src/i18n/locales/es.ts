@@ -234,7 +234,8 @@ export const es = {
   'sidebar.filterStarred': 'Con estrella',
   'sidebar.filterActive': 'Activas',
   'sidebar.filterStarredHint': 'Mostrando solo sesiones con estrella',
-  'sidebar.filterActiveHint': 'Mostrando solo sesiones en ejecución',
+  'sidebar.filterActiveHint':
+    'Muestra las sesiones que siguen vivas en esta máquina: en ejecución, esperando aprobación, en espera o terminadas con trabajo.',
   'sidebar.addFirstWorkspace': 'Añade tu primer directorio de espacio de trabajo local',
   'sidebar.noArchived': 'No hay sesiones archivadas',
   'sidebar.pendingBadge': '{count} pendientes',

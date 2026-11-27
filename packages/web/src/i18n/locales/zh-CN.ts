@@ -233,7 +233,8 @@ export const zhCN = {
   'sidebar.filterStarred': '加星',
   'sidebar.filterActive': '活动',
   'sidebar.filterStarredHint': '仅显示加星会话',
-  'sidebar.filterActiveHint': '仅显示正在运行的会话',
+  'sidebar.filterActiveHint':
+    '显示本机还活着的会话：运行中、等待审批、待命，或刚跑完还有产出。',
   'sidebar.addFirstWorkspace': '添加第一个本地工作区目录',
   'sidebar.noArchived': '暂无已归档的会话',
   'sidebar.pendingBadge': '{count} 待审批',
