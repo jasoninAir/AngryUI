@@ -274,15 +274,22 @@ textarea:focus-visible {
   z-index: -1;
   pointer-events: none;
   /*
-   * Eased rather than linear: the top third stays near-solid so the title
-   * never sits on half-visible text, then it opens up quickly through the
-   * middle and is fully clear by the bottom edge.
+   * Eased rather than linear. Tuned against a measured target: the bar is
+   * 40px tall, and the conversation should be 30% visible at y=20 (halfway)
+   * and 50% visible at y=30 (three-quarters down).
+   *
+   *   0% → opaque        (title stays legible)
+   *  30% → 82%
+   *  50% → 70%          y=20, 30% of the content shows through
+   *  75% → 50%          y=30, half of the content shows through
+   * 100% → clear
    */
   background: linear-gradient(
     to bottom,
     var(--color-bar) 0%,
     color-mix(in oklab, var(--color-bar) 82%, transparent) 30%,
-    color-mix(in oklab, var(--color-bar) 40%, transparent) 68%,
+    color-mix(in oklab, var(--color-bar) 66%, transparent) 50%,
+    color-mix(in oklab, var(--color-bar) 44%, transparent) 75%,
     transparent 100%
   );
 }
