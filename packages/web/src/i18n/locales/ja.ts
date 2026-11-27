@@ -20,6 +20,7 @@ export const ja = {
   'topbar.localHistory': 'ローカル履歴',
   'topbar.noSession': 'セッション未選択',
   'topbar.inspector': 'サイドパネルを開く',
+  'topbar.inspectorPin': 'サイドパネルを会話の横に固定する',
   'topbar.settings': 'サービス状態と設定',
   'topbar.pendingBanner': 'バックグラウンドのセッション「{title}」がツール権限の承認を待っています',
   'topbar.viewNow': '今すぐ見る',

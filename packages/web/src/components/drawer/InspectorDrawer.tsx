@@ -457,13 +457,16 @@ export function InspectorDrawer() {
     <section className="safe-top safe-bottom glass-frame glass-edge relative z-10 flex h-full w-full flex-col border-l border-[0.5px] border-line shadow-2xl">
         {/* Header: icon tabs (outline first) and a single close button.
             The dock toggle lives in the panel footer, so the header has one
-            obvious way out. */}
-        <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
+            obvious way out.
+
+            Nothing here is a plate of its own: no rule under it and no fill
+            behind the tabs, so they read as floating on the drawer surface. */}
+        <div className="flex items-center justify-between gap-2 px-3 py-2">
           <div
             role="tablist"
             aria-label={t('inspector.tabsLabel')}
             onKeyDown={handleTabKeyDown}
-            className="flex items-center gap-1 rounded-xl bg-surface p-1"
+            className="flex items-center gap-1 rounded-xl p-1"
           >
             {TABS.map(({ id, label, Icon }) => (
               <button

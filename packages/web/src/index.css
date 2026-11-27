@@ -246,6 +246,9 @@ textarea:focus-visible {
  * itself would fade the title and the buttons with it; on the pseudo-element
  * only the material dissolves, and the text behind it stays readable instead
  * of being cut by a hard edge.
+ *
+ * Both the tint and the mask ramp over the full height, so the bar ends on
+ * nothing at all: the conversation shows through it and keeps going.
  */
 .topbar-fade {
   position: relative;
@@ -260,8 +263,8 @@ textarea:focus-visible {
   pointer-events: none;
   background: linear-gradient(to bottom, var(--color-glass) 0%, transparent 100%);
   @apply backdrop-blur-xl backdrop-saturate-[1.8];
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

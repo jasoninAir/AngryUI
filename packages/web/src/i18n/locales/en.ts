@@ -18,6 +18,7 @@ export const en = {
   'topbar.localHistory': 'Local history',
   'topbar.noSession': 'No session selected',
   'topbar.inspector': 'Open the side panel',
+  'topbar.inspectorPin': 'Dock the side panel next to the conversation',
   'topbar.settings': 'Service status and settings',
   'topbar.pendingBanner': 'Background session "{title}" is waiting for tool permission approval',
   'topbar.viewNow': 'View now',

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { AlertTriangle, EllipsisVertical, Menu, ShieldAlert, X } from 'lucide-react';
 import { useT } from '../../i18n';
+import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useAppStore } from '../../stores/appStore';
 
 export function TopBar() {
@@ -14,6 +15,8 @@ export function TopBar() {
   const globalError = useAppStore((s) => s.globalError);
   const setSidebarOpen = useAppStore((s) => s.setSidebarOpen);
   const setInspectorOpen = useAppStore((s) => s.setInspectorOpen);
+  const inspectorPinned = useAppStore((s) => s.inspectorPinned);
+  const setInspectorPinned = useAppStore((s) => s.setInspectorPinned);
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
   const selectSession = useAppStore((s) => s.selectSession);
   const refreshHealth = useAppStore((s) => s.refreshHealth);
@@ -38,6 +41,10 @@ export function TopBar() {
   );
 
   const changedFileCount = diffSummary?.isGitRepo ? diffSummary.files.length : 0;
+
+  // The drawer only docks on a wide screen; below that it is a sheet.
+  const isWide = useMediaQuery('(min-width: 1024px)');
+  const drawerDocked = inspectorPinned && isWide;
 
   const showAuthBanner =
     health?.authHealthy === false || activeSnapshot?.error?.isAuthError === true;
@@ -87,14 +94,29 @@ export function TopBar() {
         </button>
 
         {/* Right: the inspector drawer. Three dots rather than the diff icon,
-            which the drawer's own Changes tab already uses. */}
+            which the drawer's own Changes tab already uses.
+
+            On a wide screen the button docks the drawer next to the
+            conversation. Once it is docked there is nothing left for the
+            button to do, so it slides away and the drawer's own unpin
+            button takes over. */}
         <div className="flex shrink-0 items-center gap-1">
           {activeSnapshot && (
             <button
               type="button"
-              onClick={() => setInspectorOpen(true)}
-              className="relative flex h-10 w-10 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-veil hover:text-ink"
-              aria-label={t('topbar.inspector')}
+              onClick={() => {
+                if (isWide) {
+                  setInspectorPinned(true);
+                  setInspectorOpen(true);
+                  return;
+                }
+                setInspectorOpen(true);
+              }}
+              className={`relative flex h-10 items-center justify-center rounded-full text-ink-2 transition-all duration-200 ease-out hover:bg-veil hover:text-ink ${
+                drawerDocked ? 'pointer-events-none w-0 opacity-0' : 'w-10 opacity-100'
+              }`}
+              aria-label={isWide ? t('topbar.inspectorPin') : t('topbar.inspector')}
+              tabIndex={drawerDocked ? -1 : 0}
             >
               <EllipsisVertical className="h-5 w-5" />
               {changedFileCount > 0 && (

@@ -19,6 +19,7 @@ export const zhCN = {
   'topbar.localHistory': '本机历史',
   'topbar.noSession': '未选择会话',
   'topbar.inspector': '打开侧边面板',
+  'topbar.inspectorPin': '把侧边面板固定在对话区旁边',
   'topbar.settings': '服务状态与设置',
   'topbar.pendingBanner': '后台会话「{title}」正在等待工具权限审批',
   'topbar.viewNow': '立即查看',

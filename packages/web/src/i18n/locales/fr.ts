@@ -20,6 +20,7 @@ export const fr = {
   'topbar.localHistory': 'Historique local',
   'topbar.noSession': 'Aucune session sélectionnée',
   'topbar.inspector': 'Ouvrir le panneau latéral',
+  'topbar.inspectorPin': 'Épingler le panneau latéral à côté de la conversation',
   'topbar.settings': 'État du service et réglages',
   'topbar.pendingBanner': 'La session en arrière-plan « {title} » attend l’approbation d’une permission d’outil',
   'topbar.viewNow': 'Voir maintenant',

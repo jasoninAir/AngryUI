@@ -20,6 +20,7 @@ export const es = {
   'topbar.localHistory': 'Historial local',
   'topbar.noSession': 'Ninguna sesión seleccionada',
   'topbar.inspector': 'Abrir el panel lateral',
+  'topbar.inspectorPin': 'Fijar el panel lateral junto a la conversación',
   'topbar.settings': 'Estado del servicio y ajustes',
   'topbar.pendingBanner': 'La sesión en segundo plano «{title}» espera aprobación de permisos de herramienta',
   'topbar.viewNow': 'Ver ahora',
