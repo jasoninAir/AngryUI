@@ -38,6 +38,71 @@ export interface WorkspacesResponse {
   homeDir: string;
 }
 
+/**
+ * A plain-language reading of what the agent's own log says went wrong.
+ * The agent writes upstream rejections to its log, never to the console, so
+ * without this the user only sees a bare HTTP status.
+ */
+export type WorkerVerdictKind = 'region' | 'auth' | 'quota' | 'unknown';
+
+export interface WorkerVerdict {
+  kind: WorkerVerdictKind;
+  /** The raw log line the verdict came from, shown verbatim. */
+  detail: string;
+}
+
+/**
+ * What the console knows about the `agy acp` worker behind one session.
+ *
+ * Every session gets its own worker process; the process is what actually
+ * talks to Google. When a turn fails, the reason usually lives in that
+ * process — not in the console — so the drawer surfaces it here.
+ */
+export interface SessionDiagnostics {
+  sessionId: string;
+  cwd: string;
+  worker: {
+    /** Whether a worker process is alive for this session right now. */
+    running: boolean;
+    /** The OS process id of the worker, for `ps` and log-file lookups. */
+    pid: number | null;
+    /** The argument list the worker was spawned with. */
+    args: string[];
+    spawnedAt: string | null;
+    lastActivityAt: string | null;
+    /** Server-wide idle threshold after which the worker is reclaimed. */
+    idleTimeoutMinutes: number;
+    /** Seconds until this worker is reclaimed for idling; null when not running. */
+    reapsInSeconds: number | null;
+    /** The tail of the worker's stderr. */
+    stderr: string[];
+  };
+  agent: {
+    name: string | null;
+    version: string | null;
+    protocolVersion: number | null;
+    authHealthy: boolean;
+    authErrorMessage?: string;
+  };
+  /** The model / thinking level / mode currently applied to the session. */
+  config: Record<string, string>;
+  /** The last error the session reported, if any. */
+  lastError: { message: string; timestamp: string; isAuthError?: boolean } | null;
+  /** What the agent's log says went wrong, in plain terms. */
+  verdict: WorkerVerdict | null;
+  /**
+   * The agent's own log file for this worker, with the lines that explain a
+   * failure. The agent writes upstream errors there, not to stderr.
+   */
+  agentLog: {
+    path: string;
+    /** Error-ish lines from the tail of that log. */
+    errors: string[];
+    /** The last lines of the log, whatever they are. */
+    tail: string[];
+  } | null;
+}
+
 export interface CreateWorkspaceRequest {
   path: string;
   name?: string;

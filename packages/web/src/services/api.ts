@@ -8,6 +8,7 @@ import type {
   QuotaSnapshot,
   SearchFilesResponse,
   SessionActionResponse,
+  SessionDiagnostics,
   SessionSnapshot,
   SessionsListResponse,
   SkillToggleResponse,
@@ -204,6 +205,12 @@ export const api = {
   fetchArtifacts(sessionId: string): Promise<ArtifactsListResponse> {
     return requestJson<ArtifactsListResponse>(
       `/api/sessions/${encodeURIComponent(sessionId)}/artifacts`,
+    );
+  },
+
+  fetchSessionDiagnostics(sessionId: string): Promise<SessionDiagnostics> {
+    return requestJson<SessionDiagnostics>(
+      `/api/sessions/${encodeURIComponent(sessionId)}/diagnostics`,
     );
   },
 

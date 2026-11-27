@@ -113,7 +113,7 @@ function writeStoredActiveSessionId(id: string | null): void {
 }
 
 /** Tabs of the right-hand drawer. */
-export type InspectorTab = 'changes' | 'artifacts' | 'files' | 'outline' | 'skills';
+export type InspectorTab = 'changes' | 'artifacts' | 'files' | 'outline' | 'skills' | 'worker';
 
 /** Branches of the settings modal. */
 export type SettingsTab = 'general' | 'agent' | 'shortcuts';

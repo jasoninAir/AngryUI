@@ -1,5 +1,6 @@
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs/promises';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import type {
   AgyConfig,
@@ -10,7 +11,9 @@ import type {
   DomainEvent,
   HealthResponse,
   PromptMode,
+  SessionDiagnostics,
   SessionListItem,
+  WorkerVerdict,
   SessionSnapshot,
   WorkspaceSessionGroup,
 } from '@agy-acp/shared';
@@ -47,6 +50,47 @@ const MAX_QUEUED_PROMPTS = 20;
 const ALLOWED_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const SERVER_VERSION = '0.1.0';
 
+/**
+ * Lines worth showing when a turn failed. The agent logs a lot of benign
+ * reconciliation noise at startup ("summary ... conversation not found"), so
+ * matching on the word "error" would bury the one line that matters.
+ */
+const UPSTREAM_ERROR_LINE =
+  /agent executor error|transport error|FAILED_PRECONDITION|PERMISSION_DENIED|LOCATION_NOT_ELIGIBLE|not eligible for this service|location is not supported|RESOURCE_EXHAUSTED|quota exceeded|unauthenticated|token has been expired|invalid_grant/i;
+
+/**
+ * Reads the agent's log tail into one of the failures a user can act on.
+ *
+ * The agent reports these to its own log only: the console just sees a bare
+ * HTTP status, which is useless for deciding whether to change a proxy, log
+ * in again, or wait for a quota window.
+ */
+export function classifyAgentLog(lines: string[]): WorkerVerdict | null {
+  const match = (re: RegExp): string | null => {
+    for (let i = lines.length - 1; i >= 0; i -= 1) {
+      const line = lines[i]!;
+      if (re.test(line)) return line.trim();
+    }
+    return null;
+  };
+
+  const region =
+    match(/LOCATION_NOT_ELIGIBLE|location is not eligible for this service/i) ??
+    match(/User location is not supported for the API use/i);
+  if (region) return { kind: 'region', detail: region };
+
+  const quota = match(/RESOURCE_EXHAUSTED|quota exceeded/i);
+  if (quota) return { kind: 'quota', detail: quota };
+
+  const auth = match(/unauthenticated|token has been expired|invalid_grant/i);
+  if (auth) return { kind: 'auth', detail: auth };
+
+  const other = match(/FAILED_PRECONDITION|PERMISSION_DENIED|agent executor error|transport error/i);
+  if (other) return { kind: 'unknown', detail: other };
+
+  return null;
+}
+
 export interface SessionManagerOptions {
   runtimeConfig: AppConfig;
   spawnArgs?: string[];
@@ -74,6 +118,8 @@ interface ManagedWorker {
   sessionId: string;
   adapter: AcpAdapter;
   lastActivityAt: number;
+  /** When this worker process was spawned. */
+  startedAt: number;
   closing: boolean;
   turnPromise: Promise<void> | null;
   /** At most one prompt may be in flight; this is that one. */
@@ -733,6 +779,7 @@ export class SessionManager {
         sessionId: setup.sessionId,
         adapter,
         lastActivityAt: this.now(),
+        startedAt: this.now(),
         closing: false,
         turnPromise: null,
         inFlight: null,
@@ -851,6 +898,7 @@ export class SessionManager {
         sessionId,
         adapter,
         lastActivityAt: this.now(),
+        startedAt: this.now(),
         closing: false,
         turnPromise: null,
         inFlight: null,
@@ -1564,6 +1612,114 @@ export class SessionManager {
   async getSessionCwd(sessionId: string): Promise<string> {
     const roots = await this.getSessionRoots(sessionId);
     return roots[0]!;
+  }
+
+  /**
+   * Everything the console knows about the worker behind one session.
+   *
+   * A turn that fails usually fails inside the `agy acp` process, not in the
+   * console: upstream rejections (region, auth, quota) only show up in that
+   * process' own log file. This gathers the worker's state plus the tail of
+   * its log so the drawer can explain what happened.
+   */
+  async getSessionDiagnostics(sessionId: string): Promise<SessionDiagnostics> {
+    validateSessionId(sessionId);
+    const worker = this.workers.get(sessionId);
+    const snapshot = this.hub.getSnapshot(sessionId);
+    const timeoutMs = await this.getIdleTimeoutMs();
+    const idleTimeoutMinutes = Math.round(timeoutMs / 60_000);
+
+    const running = Boolean(worker) && worker!.adapter.isRunning();
+    const lastActivityAt = worker ? new Date(worker.lastActivityAt).toISOString() : null;
+
+    const config: Record<string, string> = {};
+    for (const option of snapshot?.configOptions ?? []) {
+      config[option.id] = option.currentValue;
+    }
+
+    const pid = worker?.adapter.getPid() ?? null;
+    const agentLog = pid ? await this.readAgentLogTail(pid) : null;
+
+    return {
+      sessionId,
+      cwd: snapshot?.cwd ?? '',
+      worker: {
+        running,
+        pid,
+        args: worker?.adapter.getSpawnArgs() ?? [],
+        spawnedAt: worker ? new Date(worker.startedAt).toISOString() : null,
+        lastActivityAt,
+        idleTimeoutMinutes,
+        reapsInSeconds:
+          running && worker && lastActivityAt
+            ? Math.max(
+                0,
+                Math.round((timeoutMs - (this.now() - worker.lastActivityAt)) / 1000),
+              )
+            : null,
+        stderr: worker?.adapter.getStderrLines().slice(-20) ?? [],
+      },
+      agent: {
+        name: this.healthState.agentInfo?.name ?? null,
+        version: this.healthState.agentInfo?.version ?? null,
+        protocolVersion: this.healthState.protocolVersion,
+        authHealthy: this.healthState.authHealthy,
+        authErrorMessage: this.healthState.authErrorMessage,
+      },
+      config,
+      lastError: snapshot?.error
+        ? {
+            message: snapshot.error.message,
+            timestamp: snapshot.error.timestamp,
+            isAuthError: snapshot.error.isAuthError,
+          }
+        : null,
+      verdict: agentLog?.verdict ?? null,
+      agentLog,
+    };
+  }
+
+  /**
+   * The tail of the agent's own log file for one worker process.
+   *
+   * The agent names its log files `acp-server-<timestamp>-<pid>.log`, so the
+   * pid identifies the file. Upstream errors (region, auth) are only written
+   * there — the console never sees them otherwise.
+   */
+  private async readAgentLogTail(
+    pid: number,
+  ): Promise<(NonNullable<SessionDiagnostics['agentLog']> & { verdict: WorkerVerdict | null }) | null> {
+    const logDir = path.join(os.homedir(), '.gemini', 'antigravity-cli', 'log');
+    let entries: string[];
+    try {
+      entries = await fs.readdir(logDir);
+    } catch {
+      return null;
+    }
+    const match = entries
+      .filter((name) => name.endsWith(`-${pid}.log`))
+      .sort()
+      .pop();
+    if (!match) return null;
+
+    const filePath = path.join(logDir, match);
+    let content: string;
+    try {
+      content = await fs.readFile(filePath, 'utf8');
+    } catch {
+      return null;
+    }
+    const lines = content.split('\n').filter((line) => line.trim() !== '');
+    // A turn that failed leaves the reason in the last few hundred lines; the
+    // startup chatter above it is noise.
+    const recent = lines.slice(-300);
+    const errors = recent.filter((line) => UPSTREAM_ERROR_LINE.test(line)).slice(-12);
+    return {
+      path: filePath,
+      errors,
+      tail: lines.slice(-40),
+      verdict: classifyAgentLog(recent),
+    };
   }
 
   async reapIdleWorkers(): Promise<string[]> {

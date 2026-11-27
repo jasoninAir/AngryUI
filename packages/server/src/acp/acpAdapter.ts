@@ -237,6 +237,16 @@ export class AcpAdapter {
     return [...this.stderrLines];
   }
 
+  /** The OS process id of the running worker, or null when it is not up. */
+  getPid(): number | null {
+    return this.proc?.pid ?? null;
+  }
+
+  /** The argument list this worker was spawned with. */
+  getSpawnArgs(): string[] {
+    return [...(this.options.args ?? ['acp', '--stdio'])];
+  }
+
   isRunning(): boolean {
     return this.proc !== null && !this.disposed && this.proc.exitCode === null && !this.proc.killed;
   }

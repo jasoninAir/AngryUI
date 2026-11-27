@@ -614,6 +614,12 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
     return c.json(list);
   });
 
+  // Worker diagnostics: what the `agy acp` process behind this session is
+  // doing, and what it logged when a turn failed.
+  app.get('/api/sessions/:id/diagnostics', async (c) => {
+    return c.json(await deps.sessionManager.getSessionDiagnostics(c.req.param('id')));
+  });
+
   app.get('/api/sessions/:id/artifacts/content', async (c) => {
     const relPath = c.req.query('path');
     if (!relPath) {

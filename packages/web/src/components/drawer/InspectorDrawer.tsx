@@ -10,6 +10,7 @@ import type {
 } from '@agy-acp/shared';
 import {
   ArrowLeft,
+  Cpu,
   ChevronDown,
   ChevronRight,
   FileCode2,
@@ -41,6 +42,7 @@ import { MarkdownRenderer } from '../markdown/MarkdownRenderer';
 import { ScrollablePre } from '../markdown/ScrollablePre';
 import { OutlinePanel } from '../outline/OutlinePanel';
 import { SkillsPanel } from '../skills/SkillsPanel';
+import { WorkerPanel } from './WorkerPanel';
 import { UnifiedDiffViewer } from './UnifiedDiffViewer';
 
 const STATUS_BADGE: Record<DiffFileSummary['status'], { label: string; cls: string }> = {
@@ -413,6 +415,7 @@ export function InspectorDrawer() {
     { id: 'artifacts', label: t('inspector.artifacts'), Icon: Package },
     { id: 'files', label: t('inspector.files'), Icon: FolderTree },
     { id: 'skills', label: t('skills.title'), Icon: Sparkles },
+    { id: 'worker', label: t('worker.tab'), Icon: Cpu },
   ] as const;
 
   /**
@@ -557,6 +560,8 @@ export function InspectorDrawer() {
             <OutlinePanel />
           ) : inspectorTab === 'skills' ? (
             <SkillsPanel />
+          ) : inspectorTab === 'worker' ? (
+            <WorkerPanel />
           ) : inspectorTab === 'changes' ? (
             !diffSummary ? (
               <div className="flex items-center justify-center py-12 text-xs text-ink-2">
