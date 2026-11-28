@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { SafeImage } from '../common/SafeImage';
 import { useT, type Locale } from '../../i18n';
+import { useAutoHideScrollbar } from '../../lib/useAutoHideScrollbar';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useModalDialog } from '../../lib/useModalDialog';
 import { useResizableWidth } from '../../lib/useResizableWidth';
@@ -486,6 +487,7 @@ export function SidebarDrawer() {
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const [editingSessionTitle, setEditingSessionTitle] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const workspaceScroll = useAutoHideScrollbar<HTMLDivElement>();
   /** Wide layout: the drawer either sits pinned beside the page or collapses
    *  into a narrow icon rail. Narrow layout: it slides over the page. */
   const isWide = useMediaQuery('(min-width: 1024px)');
@@ -691,6 +693,9 @@ export function SidebarDrawer() {
       <nav
         aria-label={t('sidebar.title')}
         className="flex-1 overflow-y-auto px-3.5 py-4"
+        data-autohide-scrollbar=""
+        ref={workspaceScroll.ref}
+        onScroll={workspaceScroll.onScroll}
       >
         {!showArchived && workspaces.length === 0 && (
           <button

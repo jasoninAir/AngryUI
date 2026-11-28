@@ -26,6 +26,7 @@ import { ScrollablePre } from '../markdown/ScrollablePre';
 import { LogoLoader } from '../common/LogoLoader';
 import { SafeImage } from '../common/SafeImage';
 import { copyToClipboard, toPlainText } from '../../lib/copyText';
+import { useAutoHideScrollbar } from '../../lib/useAutoHideScrollbar';
 import { useReadingOutline } from '../../lib/useReadingOutline';
 import { useT } from '../../i18n';
 
@@ -568,6 +569,7 @@ export function ChatStream() {
   const recoverErroredSession = useAppStore((s) => s.recoverErroredSession);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const chatScroll = useAutoHideScrollbar<HTMLDivElement>({ ref: scrollRef });
   const [stickToBottom, setStickToBottom] = useState(true);
   /**
    * How many messages (counting both roles) are rendered. The snapshot can hold
@@ -631,6 +633,9 @@ export function ChatStream() {
   const handleScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
+    // Reveal the scrollbar while the user scrolls; it hides again when the
+    // scrolling stops.
+    chatScroll.onScroll();
     const bottom = el.scrollHeight - el.scrollTop - el.clientHeight;
     setStickToBottom(bottom < 80);
     setDistanceFromBottom(bottom);
@@ -691,6 +696,7 @@ export function ChatStream() {
         ref={scrollRef}
         onScroll={handleScroll}
         className="flex-1 overflow-y-auto px-4 below-topbar pb-6 @min-[40rem]:px-6"
+        data-autohide-scrollbar=""
         lang={locale}
         tabIndex={-1}
       >

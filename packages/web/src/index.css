@@ -437,6 +437,29 @@ dialog.canvas-backdrop::backdrop {
   background: var(--scrollbar-track);
 }
 
+/*
+ * Auto-hiding scrollbars.
+ *
+ * The thumb stays invisible until the element reports that the user is
+ * scrolling, so an idle pane shows no scrollbar at all. The gutter keeps
+ * its width throughout, so revealing the thumb shifts nothing.
+ */
+[data-autohide-scrollbar] {
+  scrollbar-color: transparent transparent;
+}
+
+[data-autohide-scrollbar][data-scrolling='true'] {
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+[data-autohide-scrollbar]::-webkit-scrollbar-thumb {
+  background: transparent;
+}
+
+[data-autohide-scrollbar][data-scrolling='true']::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+}
+
 /* Engines that know `scrollbar-width` but not `scrollbar-color` would
    otherwise drop the custom thumb; let them keep the WebKit rules. */
 @supports not (scrollbar-color: auto) {
