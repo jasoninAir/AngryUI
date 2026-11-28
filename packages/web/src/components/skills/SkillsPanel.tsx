@@ -4,13 +4,10 @@ import { RefreshCw, Sparkles } from 'lucide-react';
 import { useT } from '../../i18n';
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
+import { M3Switch } from '../common/M3Switch';
 
 /**
  * The skills the agent loads for this workspace.
- *
- * Turning one off parks its directory (`<name>.disabled`) so the agent stops
- * loading it — that is the only lever the protocol gives us, so this panel is
- * a switch board rather than a picker.
  */
 export function SkillsPanel() {
   const t = useT();
@@ -53,34 +50,36 @@ export function SkillsPanel() {
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-2 px-1">
-        <div className="flex items-center gap-1.5 text-ink">
-          <Sparkles className="h-3.5 w-3.5 text-accent" />
-          <span className="text-xs font-medium">{t('skills.title')}</span>
+        <div className="flex items-center gap-2 text-title-small font-medium text-on-surface">
+          <Sparkles className="h-4 w-4 text-primary" />
+          <span>{t('skills.title')}</span>
         </div>
         <button
           type="button"
           onClick={() => void loadSkills()}
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink"
+          className="m3-touch m3-state-surface flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant"
           aria-label={t('common.refresh')}
           data-tip={t('common.refresh')}
         >
-          <RefreshCw className="h-3.5 w-3.5" />
+          <RefreshCw className="h-4 w-4" />
         </button>
       </div>
 
-      <div className="px-1 text-[0.6875rem] leading-relaxed text-ink-3">{t('skills.hint')}</div>
+      <div className="px-1 text-body-small leading-relaxed text-on-surface-variant">
+        {t('skills.hint')}
+      </div>
 
-      {error && <div className="px-1 text-[0.6875rem] text-danger">{error}</div>}
+      {error && <div className="px-1 text-body-small text-error">{error}</div>}
 
       {skills === null ? (
-        <div className="flex items-center gap-2 py-2 text-[0.6875rem] text-ink-3">
-          <RefreshCw className="h-3 w-3 animate-spin" />
+        <div className="flex items-center gap-2 py-2 text-body-small text-on-surface-variant">
+          <RefreshCw className="h-3.5 w-3.5 animate-spin text-primary" />
           {t('skills.loading')}
         </div>
       ) : skills.length === 0 ? (
-        <div className="py-2 text-[0.6875rem] text-ink-3">{t('skills.empty')}</div>
+        <div className="py-2 text-body-small text-on-surface-variant">{t('skills.empty')}</div>
       ) : (
         <div className="space-y-1">
           {skills.map((skill) => {
@@ -88,45 +87,35 @@ export function SkillsPanel() {
             return (
               <div
                 key={skill.id}
-                className="flex items-start justify-between gap-2 rounded-lg px-1.5 py-1.5 hover:bg-veil/60"
+                className="flex items-start justify-between gap-3 rounded-2xl px-2.5 py-2.5 transition-colors hover:bg-surface-container"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate text-[0.75rem] font-medium text-ink">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate text-body-medium font-medium text-on-surface">
                       {skill.name}
                     </span>
-                    <span className="shrink-0 rounded-full bg-fill px-1.5 py-px text-[0.5625rem] font-medium text-ink-3">
+                    <span className="shrink-0 rounded-full bg-surface-container-high px-2 py-0.5 text-label-small font-medium text-on-surface-variant">
                       {skill.scope === 'workspace'
                         ? t('skills.scopeWorkspace')
                         : t('skills.scopeGlobal')}
                     </span>
                   </div>
                   {skill.description && (
-                    <div className="mt-0.5 line-clamp-2 text-[0.625rem] leading-relaxed text-ink-3">
+                    <div className="mt-0.5 line-clamp-2 text-body-small leading-relaxed text-on-surface-variant">
                       {skill.description}
                     </div>
                   )}
-                  <div className="mt-0.5 truncate font-mono text-[0.5625rem] text-ink-3/70">
+                  <div className="mt-0.5 truncate font-mono text-label-small text-on-surface-variant">
                     {skill.source}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={skill.enabled}
-                  aria-label={skill.name}
+                <M3Switch
+                  label={skill.name}
+                  size="sm"
+                  checked={skill.enabled}
                   disabled={isBusy}
-                  onClick={() => void toggleSkill(skill)}
-                  className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-50 ${
-                    skill.enabled ? 'bg-accent' : 'bg-track'
-                  }`}
-                >
-                  <span
-                    className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${
-                      skill.enabled ? 'left-[18px]' : 'left-0.5'
-                    }`}
-                  />
-                </button>
+                  onChange={() => void toggleSkill(skill)}
+                />
               </div>
             );
           })}

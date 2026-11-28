@@ -7,27 +7,27 @@ export function SettingsShortcutsSection() {
   const t = useT();
 
   return (
-    <div className="rounded-xl bg-canvas/40 p-3.5">
-      <div className="mb-2 flex items-center gap-1.5 text-ink">
-        <Keyboard className="h-3.5 w-3.5 text-accent" />
+    <section className="py-4 first:pt-0 last:pb-0">
+      <div className="mb-1 flex items-center gap-2 text-title-small font-medium text-on-surface">
+        <Keyboard className="h-4 w-4 text-primary" />
         {t('settings.shortcutsTitle')}
       </div>
-      <div className="mb-3 text-[0.6875rem] leading-relaxed text-ink-3">
+      <div className="mb-3 text-body-small leading-relaxed text-on-surface-variant">
         {t('settings.shortcutsHint')}
       </div>
       <div className="space-y-1.5">
         {HOTKEY_BINDINGS.map((binding) => (
           <div
             key={binding.id}
-            className="flex items-center justify-between gap-3 rounded-lg bg-veil/40 px-2.5 py-1.5"
+            className="flex items-center justify-between gap-3 rounded-xl bg-surface-container px-3.5 py-2.5"
           >
-            <span className="min-w-0 text-[0.6875rem] text-ink-2">{t(binding.label)}</span>
-            <kbd className="shrink-0 rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[0.6875rem] text-ink">
+            <span className="min-w-0 text-body-medium text-on-surface">{t(binding.label)}</span>
+            <kbd className="shrink-0 rounded-md border border-outline-variant bg-surface-container-lowest px-2 py-0.5 font-mono text-label-medium text-on-surface">
               {formatHotkey(binding)}
             </kbd>
           </div>
         ))}
       </div>
-    </div>
+    </section>
   );
 }

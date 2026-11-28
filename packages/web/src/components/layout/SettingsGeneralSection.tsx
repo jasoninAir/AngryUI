@@ -1,5 +1,6 @@
 import { BookOpen, Languages, Monitor, Moon, Palette, Sun, type LucideIcon } from 'lucide-react';
 import { LOCALES, useT, type MessageKey } from '../../i18n';
+import { useIsDesktopBrowser } from '../../lib/device';
 import { useAppStore } from '../../stores/appStore';
 import type { ReadingWidth, ThemeMode } from '../../theme';
 import { SoundSettingsSection } from './SoundSettingsSection';
@@ -26,18 +27,19 @@ export function SettingsGeneralSection() {
   const setTheme = useAppStore((s) => s.setTheme);
   const readingWidth = useAppStore((s) => s.readingWidth);
   const setReadingWidth = useAppStore((s) => s.setReadingWidth);
+  const isDesktop = useIsDesktopBrowser();
 
   return (
     <>
-      <div className="rounded-xl bg-canvas/40 p-3.5">
-        <div className="mb-2 flex items-center gap-1.5 text-ink">
-          <Palette className="h-3.5 w-3.5 text-accent" />
+      <section className="py-4 first:pt-0">
+        <div className="mb-1 flex items-center gap-2 text-title-small font-medium text-on-surface">
+          <Palette className="h-4 w-4 text-primary" />
           {t('settings.appearance')}
         </div>
-        <div className="mb-2 text-[0.6875rem] leading-relaxed text-ink-3">
+        <div className="mb-3 text-body-small leading-relaxed text-on-surface-variant">
           {t('settings.themeHint')}
         </div>
-        <div className="grid grid-cols-3 gap-1 rounded-lg bg-veil p-1">
+        <div className="grid w-full grid-cols-3 gap-1 rounded-full bg-segment-track p-1">
           {THEME_OPTIONS.map((themeOption) => {
             const selected = theme === themeOption.value;
             return (
@@ -46,60 +48,64 @@ export function SettingsGeneralSection() {
                 type="button"
                 onClick={() => setTheme(themeOption.value)}
                 aria-pressed={selected}
-                className={`flex min-h-[34px] items-center justify-center gap-1 rounded-md px-2 text-[0.6875rem] transition-colors ${
+                className={`m3-touch-y flex min-h-[36px] items-center justify-center gap-1.5 rounded-full px-2 text-label-large font-medium transition-all ${
                   selected
-                    ? 'bg-surface text-ink shadow-sm'
-                    : 'text-ink-2 hover:bg-veil hover:text-ink'
+                    ? 'bg-segment-active text-on-surface shadow-level-1'
+                    : 'm3-state-surface text-on-surface-variant hover:text-on-surface'
                 }`}
               >
-                <themeOption.icon className="h-3.5 w-3.5 shrink-0" />
+                <themeOption.icon className="h-4 w-4 shrink-0" />
                 <span>{t(themeOption.label)}</span>
               </button>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      <div className="rounded-xl bg-canvas/40 p-3.5">
-        <div className="mb-2 flex items-center gap-1.5 text-ink">
-          <BookOpen className="h-3.5 w-3.5 text-accent" />
-          {t('settings.readingWidth')}
-        </div>
-        <div className="mb-2 text-[0.6875rem] leading-relaxed text-ink-3">
-          {t('settings.readingWidthHint')}
-        </div>
-        <div className="grid grid-cols-4 gap-1 rounded-lg bg-veil p-1">
-          {WIDTH_OPTIONS.map((option) => {
-            const selected = readingWidth === option.id;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                onClick={() => setReadingWidth(option.id)}
-                aria-pressed={selected}
-                className={`flex min-h-[34px] items-center justify-center rounded-md px-2 text-[0.6875rem] transition-colors ${
-                  selected ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:bg-veil hover:text-ink'
-                }`}
-              >
-                {t(option.label)}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      {isDesktop && (
+        <section className="py-4">
+          <div className="mb-1 flex items-center gap-2 text-title-small font-medium text-on-surface">
+            <BookOpen className="h-4 w-4 text-primary" />
+            {t('settings.readingWidth')}
+          </div>
+          <div className="mb-3 text-body-small leading-relaxed text-on-surface-variant">
+            {t('settings.readingWidthHint')}
+          </div>
+          <div className="grid w-full grid-cols-4 gap-1 rounded-full bg-segment-track p-1">
+            {WIDTH_OPTIONS.map((option) => {
+              const selected = readingWidth === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => setReadingWidth(option.id)}
+                  aria-pressed={selected}
+                  className={`m3-touch-y flex min-h-[36px] min-w-0 items-center justify-center rounded-full px-1.5 text-label-medium font-medium transition-all sm:text-label-large ${
+                    selected
+                      ? 'bg-segment-active text-on-surface shadow-level-1'
+                      : 'm3-state-surface text-on-surface-variant hover:text-on-surface'
+                  }`}
+                >
+                  <span className="truncate">{t(option.label)}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <SoundSettingsSection />
 
-      <div className="rounded-xl bg-canvas/40 p-3.5">
-        <div className="mb-2 flex items-center gap-1.5 text-ink">
-          <Languages className="h-3.5 w-3.5 text-accent" />
+      <section className="py-4 last:pb-0">
+        <div className="mb-2 flex items-center gap-2 text-title-small font-medium text-on-surface">
+          <Languages className="h-4 w-4 text-primary" />
           {t('settings.language')}
         </div>
         <select
           value={locale}
           onChange={(e) => setLocale(e.target.value as typeof locale)}
           aria-label={t('settings.language')}
-          className="w-full rounded-md border border-line bg-surface px-2 py-1.5 text-[0.75rem] text-ink outline-none"
+          className="min-h-[44px] w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3 py-2 text-body-medium text-on-surface transition-shadow focus:border-outline focus:shadow-level-1 focus:outline-none"
         >
           {LOCALES.map((item) => (
             <option key={item.code} value={item.code}>
@@ -107,10 +113,10 @@ export function SettingsGeneralSection() {
             </option>
           ))}
         </select>
-        <div className="mt-1.5 text-[0.6875rem] leading-relaxed text-ink-3">
+        <div className="mt-2 text-body-small leading-relaxed text-on-surface-variant">
           {t('settings.languageHint')}
         </div>
-      </div>
+      </section>
     </>
   );
 }

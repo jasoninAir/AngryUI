@@ -5,6 +5,7 @@ import {
   AlertCircle,
   Archive,
   ArchiveRestore,
+  ArrowLeft,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -17,8 +18,6 @@ import {
   Loader2,
   Menu,
   Pencil,
-  Pin,
-  PinOff,
   Plus,
   Power,
   RefreshCw,
@@ -28,6 +27,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { M3AlertDialog } from '../common/M3AlertDialog';
 import { SafeImage } from '../common/SafeImage';
 import { useT, type Locale } from '../../i18n';
 import { useAutoHideScrollbar } from '../../lib/useAutoHideScrollbar';
@@ -66,7 +66,7 @@ function SessionStatusIcon({
   if (session.status === 'awaiting_permission' || session.pendingPermissionCount > 0) {
     return (
       <ShieldAlert
-        className="h-3.5 w-3.5 shrink-0 animate-pulse text-danger"
+        className="h-4 w-4 shrink-0 animate-pulse text-error"
         aria-label={t('status.iconAwaiting')}
       />
     );
@@ -74,23 +74,23 @@ function SessionStatusIcon({
   if (session.status === 'running') {
     return (
       <Loader2
-        className="h-3.5 w-3.5 shrink-0 animate-spin text-accent"
+        className="h-4 w-4 shrink-0 animate-spin text-primary"
         aria-label={t('status.iconWorking')}
       />
     );
   }
   if (session.status === 'error') {
-    return <AlertCircle className="h-3.5 w-3.5 shrink-0 text-warning" aria-label={t('status.iconError')} />;
+    return <AlertCircle className="h-4 w-4 shrink-0 text-warning" aria-label={t('status.iconError')} />;
   }
   if (unread || session.hasCompletedWork) {
     return (
       <span className="relative flex shrink-0 items-center justify-center">
         <CheckCircle2
-          className={`h-3.5 w-3.5 ${unread ? 'text-success' : 'text-success/85'}`}
+          className="h-4 w-4 text-success"
           aria-label={t('status.iconCompleted')}
         />
         {unread && (
-          <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-success ring-2 ring-canvas" />
+          <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-success ring-2 ring-surface-container-low" />
         )}
       </span>
     );
@@ -98,17 +98,17 @@ function SessionStatusIcon({
   if (session.isLoaded) {
     return (
       <span
-        className="inline-block h-2 w-2 shrink-0 rounded-full bg-accent/80"
+        className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-primary"
         aria-label={t('status.iconLoaded')}
       />
     );
   }
   if (session.archived) {
-    return <Archive className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-label={t('status.archived')} />;
+    return <Archive className="h-4 w-4 shrink-0 text-on-surface-variant" aria-label={t('status.archived')} />;
   }
   return (
     <CheckCircle2
-      className="h-3.5 w-3.5 shrink-0 text-ink-3/75"
+      className="h-4 w-4 shrink-0 text-on-surface-variant"
       aria-label={t('status.iconHistory')}
     />
   );
@@ -118,50 +118,50 @@ function StatusBadge({ session, unread }: { session: SessionListItem; unread: bo
   const t = useT();
   if (session.status === 'awaiting_permission' || session.pendingPermissionCount > 0) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-danger/20 px-1.5 py-0.5 text-caption-3 font-medium text-danger">
-        <span className="h-1.5 w-1.5 animate-ping rounded-full bg-danger" />
+      <span className="inline-flex items-center gap-1 rounded-full bg-error-container px-2 py-0.5 text-label-small font-medium text-on-error-container">
+        <span className="h-1.5 w-1.5 animate-ping rounded-full bg-error" />
         {t('status.awaitingPermission')}
       </span>
     );
   }
   if (session.status === 'running') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-accent/20 px-1.5 py-0.5 text-caption-3 font-medium text-accent">
+      <span className="inline-flex items-center gap-1 rounded-full bg-primary-container px-2 py-0.5 text-label-small font-medium text-on-primary-container">
         {t('status.running')}
       </span>
     );
   }
   if (session.status === 'error') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-warning/20 px-1.5 py-0.5 text-caption-3 font-medium text-warning">
+      <span className="inline-flex items-center gap-1 rounded-full bg-warning-container px-2 py-0.5 text-label-small font-medium text-on-warning-container">
         {t('status.error')}
       </span>
     );
   }
   if (unread) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-success/20 px-1.5 py-0.5 text-caption-3 font-medium text-success">
+      <span className="inline-flex items-center gap-1 rounded-full bg-success-container px-2 py-0.5 text-label-small font-medium text-on-success-container">
         {t('status.newResult')}
       </span>
     );
   }
   if (session.hasCompletedWork) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-1.5 py-0.5 text-caption-3 font-medium text-success">
+      <span className="inline-flex items-center gap-1 rounded-full bg-success-container px-2 py-0.5 text-label-small font-medium text-on-success-container">
         {t('status.completed')}
       </span>
     );
   }
   if (session.isLoaded) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-1.5 py-0.5 text-caption-3 font-medium text-accent">
+      <span className="inline-flex items-center gap-1 rounded-full bg-secondary-container px-2 py-0.5 text-label-small font-medium text-on-secondary-container">
         {t('status.standby')}
       </span>
     );
   }
   if (session.archived) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-fill px-1.5 py-0.5 text-caption-3 font-medium text-ink-2">
+      <span className="inline-flex items-center gap-1 rounded-full bg-surface-container-highest px-2 py-0.5 text-label-small font-medium text-on-surface-variant">
         {t('status.archived')}
       </span>
     );
@@ -169,158 +169,10 @@ function StatusBadge({ session, unread }: { session: SessionListItem; unread: bo
   return null;
 }
 
-function DirBrowserModal({
-  title,
-  initialPath,
-  onPick,
-  onClose,
-}: {
-  title: string;
-  initialPath?: string;
-  onPick: (selectedPath: string) => Promise<void> | void;
-  onClose: () => void;
-}) {
-  const t = useT();
-  const [currentPath, setCurrentPath] = useState(initialPath || '');
-  const [parentPath, setParentPath] = useState<string | null>(null);
-  const [dirs, setDirs] = useState<Array<{ name: string; path: string }>>([]);
-  const [manualPath, setManualPath] = useState(initialPath || '');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const dirDialogRef = useModalDialog<HTMLDialogElement>(true);
-
-  const loadDir = async (target?: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await api.listDirs(target);
-      setCurrentPath(res.currentPath);
-      setParentPath(res.parentPath);
-      setDirs(res.dirs);
-      setManualPath(res.currentPath);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('dirBrowser.readFailed'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void loadDir(initialPath);
-  }, [initialPath]);
-
-  const handleConfirm = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      await onPick(manualPath.trim() || currentPath);
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('dirBrowser.actionFailed'));
-      setLoading(false);
-    }
-  };
-
-  return (
-    <dialog
-      ref={dirDialogRef}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onClick={(e) => {
-        if (e.target === dirDialogRef.current) onClose();
-      }}
-      className="fixed inset-0 m-0 flex h-full max-h-none w-full max-w-none items-end justify-center bg-transparent p-0 sm:items-center"
-    >
-      <div className="safe-bottom flex max-h-[85dvh] w-full max-w-lg flex-col rounded-t-2xl bg-surface shadow-2xl sm:rounded-2xl">
-        <div className="flex items-center justify-between px-4 py-3">
-          <h3 className="text-sm font-semibold text-ink">{title}</h3>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-ink-2 hover:bg-fill"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <div className="space-y-2 p-3">
-          <label className="block text-[0.6875rem] font-medium text-ink-2">{t('dirBrowser.pathLabel')}</label>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={manualPath}
-              onChange={(e) => setManualPath(e.target.value)}
-              placeholder="/Users/..."
-              className="min-h-[40px] flex-1 rounded-lg border border-line-strong bg-fill px-3 text-xs text-ink outline-none focus:border-accent"
-            />
-            <button
-              type="button"
-              onClick={() => void loadDir(manualPath)}
-              className="min-h-[40px] rounded-lg border border-line-strong bg-fill px-3 text-xs text-ink hover:bg-raised"
-            >
-              {t('dirBrowser.go')}
-            </button>
-          </div>
-          {error && <div className="text-xs text-danger">{error}</div>}
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-2 space-y-1">
-          {parentPath && (
-            <button
-              type="button"
-              onClick={() => void loadDir(parentPath)}
-              className="flex min-h-[44px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs text-accent hover:bg-fill"
-            >
-              <FolderOpen className="h-4 w-4 shrink-0" />
-              <span>{t('dirBrowser.parent')}</span>
-            </button>
-          )}
-          {loading ? (
-            <div className="flex items-center justify-center py-8 text-xs text-ink-2">
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              {t('dirBrowser.loading')}
-            </div>
-          ) : dirs.length === 0 ? (
-            <div className="py-8 text-center text-xs text-ink-3">{t('dirBrowser.empty')}</div>
-          ) : (
-            dirs.map((dir) => (
-              <button
-                key={dir.path}
-                type="button"
-                onClick={() => void loadDir(dir.path)}
-                className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-ink hover:bg-fill active:bg-raised"
-              >
-                <Folder className="h-4 w-4 shrink-0 text-warning/80" />
-                <span className="truncate">{dir.name}</span>
-              </button>
-            ))
-          )}
-        </div>
-
-        <div className="flex items-center justify-end gap-2 p-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[44px] rounded-xl px-4 text-xs font-medium text-ink-2 hover:bg-fill"
-          >
-            {t('common.cancel')}
-          </button>
-          <button
-            type="button"
-            disabled={loading}
-            onClick={() => void handleConfirm()}
-            className="min-h-[44px] rounded-xl bg-accent px-4 text-xs font-semibold text-on-accent hover:bg-accent/85 disabled:opacity-50"
-          >
-            {t('dirBrowser.select')}
-          </button>
-        </div>
-      </div>
-    </dialog>
-  );
-}
-
+/**
+ * Single-dialog workspace creation with an inline directory browser view,
+ * avoiding stacked modal dialogs per M3 overlay guidelines.
+ */
 function AddWorkspaceModal({
   homeDir,
   onAdd,
@@ -331,12 +183,42 @@ function AddWorkspaceModal({
   onClose: () => void;
 }) {
   const t = useT();
+  const [view, setView] = useState<'form' | 'browse'>('form');
   const [selectedPath, setSelectedPath] = useState(homeDir || '');
   const [name, setName] = useState('');
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const [currentPath, setCurrentPath] = useState(homeDir || '');
+  const [parentPath, setParentPath] = useState<string | null>(null);
+  const [dirs, setDirs] = useState<Array<{ name: string; path: string }>>([]);
+  const [manualPath, setManualPath] = useState(homeDir || '');
+  const [browseLoading, setBrowseLoading] = useState(false);
+  const [browseError, setBrowseError] = useState<string | null>(null);
+
   const addWsDialogRef = useModalDialog<HTMLDialogElement>(true);
+
+  const loadDir = async (target?: string) => {
+    setBrowseLoading(true);
+    setBrowseError(null);
+    try {
+      const res = await api.listDirs(target);
+      setCurrentPath(res.currentPath);
+      setParentPath(res.parentPath);
+      setDirs(res.dirs);
+      setManualPath(res.currentPath);
+    } catch (err) {
+      setBrowseError(err instanceof Error ? err.message : t('dirBrowser.readFailed'));
+    } finally {
+      setBrowseLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (view === 'browse') {
+      void loadDir(selectedPath || homeDir);
+    }
+  }, [view]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -356,47 +238,54 @@ function AddWorkspaceModal({
   };
 
   return (
-    <>
-      <dialog
-        ref={addWsDialogRef}
-        onCancel={(e) => {
-          e.preventDefault();
-          onClose();
-        }}
-        onClick={(e) => {
-          if (e.target === addWsDialogRef.current) onClose();
-        }}
-        className="fixed inset-0 m-0 flex h-full max-h-none w-full max-w-none items-end justify-center bg-transparent p-0 sm:items-center"
-      >
+    <dialog
+      ref={addWsDialogRef}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (view === 'browse') {
+          setView('form');
+          return;
+        }
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === addWsDialogRef.current) onClose();
+      }}
+      className="fixed inset-0 m-0 flex h-full max-h-none w-full max-w-none items-end justify-center bg-transparent p-0 sm:items-center sm:p-4"
+    >
+      {view === 'form' ? (
         <form
           onSubmit={(e) => void handleSubmit(e)}
-          className="safe-bottom w-full max-w-md space-y-4 rounded-t-2xl bg-surface p-4 shadow-2xl sm:rounded-2xl"
+          className="safe-bottom flex max-h-[85dvh] w-full max-w-lg flex-col gap-4 overflow-hidden rounded-t-[28px] bg-surface-container-high p-6 shadow-level-3 sm:rounded-[28px]"
         >
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-ink">{t('addWs.title')}</h3>
+            <h3 className="text-title-large font-medium text-on-surface">{t('addWs.title')}</h3>
             <button
               type="button"
               onClick={onClose}
-              className="flex h-10 w-10 items-center justify-center rounded-full text-ink-2 hover:bg-fill"
+              className="m3-touch m3-state-surface flex h-10 w-10 items-center justify-center rounded-full text-on-surface-variant"
+              aria-label={t('common.close')}
             >
               <X className="h-5 w-5" />
             </button>
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-ink-2">{t('addWs.pathLabel')}</label>
+            <label className="block text-label-medium font-medium text-on-surface-variant">
+              {t('addWs.pathLabel')}
+            </label>
             <div className="flex gap-2">
               <input
                 type="text"
                 value={selectedPath}
                 onChange={(e) => setSelectedPath(e.target.value)}
                 placeholder="/Users/jason/myprojects/..."
-                className="min-h-[44px] flex-1 rounded-xl border border-line-strong bg-fill px-3 text-xs text-ink outline-none focus:border-accent"
+                className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-body-medium text-on-surface placeholder:text-on-surface-variant transition-shadow focus:border-outline focus:shadow-level-1 focus:outline-none"
               />
               <button
                 type="button"
-                onClick={() => setPickerOpen(true)}
-                className="min-h-[44px] shrink-0 rounded-xl border border-line-strong bg-fill px-3 text-xs font-medium text-ink hover:bg-raised"
+                onClick={() => setView('browse')}
+                className="m3-touch m3-state-surface min-h-[44px] shrink-0 rounded-full bg-surface-container px-4 text-label-large font-medium text-primary"
               >
                 {t('addWs.browse')}
               </button>
@@ -404,46 +293,145 @@ function AddWorkspaceModal({
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-ink-2">{t('addWs.aliasLabel')}</label>
+            <label className="block text-label-medium font-medium text-on-surface-variant">
+              {t('addWs.aliasLabel')}
+            </label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t('addWs.aliasPlaceholder')}
-              className="min-h-[44px] w-full rounded-xl border border-line-strong bg-fill px-3 text-xs text-ink outline-none focus:border-accent"
+              className="min-h-[44px] w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-body-medium text-on-surface placeholder:text-on-surface-variant transition-shadow focus:border-outline focus:shadow-level-1 focus:outline-none"
             />
           </div>
 
-          {error && <div className="text-xs text-danger">{error}</div>}
+          {error && <div className="text-body-small text-error">{error}</div>}
 
-          <div className="flex justify-end gap-2 pt-1">
+          <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[44px] rounded-xl px-4 text-xs text-ink-2 hover:bg-fill"
+              className="m3-touch m3-state-surface min-h-[40px] rounded-full px-4 text-label-large font-medium text-primary"
             >
               {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="min-h-[44px] rounded-xl bg-accent px-5 text-xs font-semibold text-on-accent hover:bg-accent/85 disabled:opacity-50"
+              className="m3-touch m3-state-primary min-h-[40px] rounded-full bg-primary px-6 text-label-large font-medium text-on-primary disabled:bg-on-surface/12 disabled:text-on-surface/38"
             >
               {submitting ? t('addWs.adding') : t('addWs.confirm')}
             </button>
           </div>
         </form>
-      </dialog>
+      ) : (
+        <div className="safe-bottom flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-surface-container-high shadow-level-3 sm:rounded-[28px]">
+          <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setView('form')}
+                className="m3-touch m3-state-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-on-surface-variant"
+                aria-label={t('common.cancel')}
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </button>
+              <h3 className="truncate text-title-large font-medium text-on-surface">
+                {t('addWs.pickTitle')}
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="m3-touch m3-state-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-on-surface-variant"
+              aria-label={t('common.close')}
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
 
-      {pickerOpen && (
-        <DirBrowserModal
-          title={t('addWs.pickTitle')}
-          initialPath={selectedPath || homeDir}
-          onPick={(p) => setSelectedPath(p)}
-          onClose={() => setPickerOpen(false)}
-        />
+          <div className="space-y-2 px-6 py-2">
+            <label className="block text-label-medium font-medium text-on-surface-variant">
+              {t('dirBrowser.pathLabel')}
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={manualPath}
+                onChange={(e) => setManualPath(e.target.value)}
+                placeholder="/Users/..."
+                className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-body-medium text-on-surface transition-shadow focus:border-outline focus:shadow-level-1 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => void loadDir(manualPath)}
+                className="m3-touch m3-state-surface min-h-[44px] shrink-0 rounded-full bg-surface-container px-4 text-label-large font-medium text-primary"
+              >
+                {t('dirBrowser.go')}
+              </button>
+            </div>
+            {browseError && <div className="text-body-small text-error">{browseError}</div>}
+          </div>
+
+          <div className="flex-1 space-y-1 overflow-y-auto px-4 py-2">
+            {parentPath && (
+              <button
+                type="button"
+                onClick={() => void loadDir(parentPath)}
+                className="m3-state-surface flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-body-medium font-medium text-primary"
+              >
+                <FolderOpen className="h-4 w-4 shrink-0" />
+                <span>{t('dirBrowser.parent')}</span>
+              </button>
+            )}
+            {browseLoading ? (
+              <div className="flex items-center justify-center py-8 text-body-small text-on-surface-variant">
+                <Loader2 className="mr-2 h-4 w-4 animate-spin text-primary" />
+                {t('dirBrowser.loading')}
+              </div>
+            ) : dirs.length === 0 ? (
+              <div className="py-8 text-center text-body-small text-on-surface-variant">
+                {t('dirBrowser.empty')}
+              </div>
+            ) : (
+              dirs.map((dir) => (
+                <button
+                  key={dir.path}
+                  type="button"
+                  onClick={() => void loadDir(dir.path)}
+                  className="m3-state-surface flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-body-medium text-on-surface"
+                >
+                  <Folder className="h-4 w-4 shrink-0 text-warning" />
+                  <span className="truncate">{dir.name}</span>
+                </button>
+              ))
+            )}
+          </div>
+
+          <div className="flex items-center justify-end gap-2 border-t border-outline-variant/60 px-6 py-3">
+            <button
+              type="button"
+              onClick={() => setView('form')}
+              className="m3-touch m3-state-surface min-h-[40px] rounded-full px-4 text-label-large font-medium text-primary"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="button"
+              disabled={browseLoading}
+              onClick={() => {
+                setSelectedPath(manualPath.trim() || currentPath);
+                setError(null);
+                setView('form');
+              }}
+              className="m3-touch m3-state-primary min-h-[40px] rounded-full bg-primary px-6 text-label-large font-medium text-on-primary disabled:bg-on-surface/12 disabled:text-on-surface/38"
+            >
+              {t('dirBrowser.select')}
+            </button>
+          </div>
+        </div>
       )}
-    </>
+    </dialog>
   );
 }
 
@@ -481,6 +469,12 @@ export function SidebarDrawer() {
 
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [addWsOpen, setAddWsOpen] = useState(false);
+  const [removingWorkspace, setRemovingWorkspace] = useState<{
+    id: string;
+    name: string;
+    count: number;
+  } | null>(null);
+  const [removingBusy, setRemovingBusy] = useState(false);
   const [bindingSessionId, setBindingSessionId] = useState<string | null>(null);
   const [editingWorkspaceId, setEditingWorkspaceId] = useState<string | null>(null);
   const [editingWorkspaceName, setEditingWorkspaceName] = useState('');
@@ -488,14 +482,13 @@ export function SidebarDrawer() {
   const [editingSessionTitle, setEditingSessionTitle] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const workspaceScroll = useAutoHideScrollbar<HTMLDivElement>();
-  /** Wide layout: the drawer either sits pinned beside the page or collapses
-   *  into a narrow icon rail. Narrow layout: it slides over the page. */
-  const isWide = useMediaQuery('(min-width: 1024px)');
-  const drawerDialogRef = useModalDialog<HTMLDialogElement>(sidebarOpen && !isWide);
+
+  const isExpanded = useMediaQuery('(min-width: 1024px)');
+  const isMediumOrUp = useMediaQuery('(min-width: 768px)');
+  const drawerDialogRef = useModalDialog<HTMLDialogElement>(sidebarOpen && !isExpanded);
   const sidebarResize = useResizableWidth({
     storageKey: 'agy_acp_sidebar_width',
     initial: 320,
-    // The header needs the logo plus four icon buttons; below this they collide.
     min: 248,
     max: 640,
   });
@@ -520,28 +513,20 @@ export function SidebarDrawer() {
       };
     })
     .filter((group) => {
-      if (showArchived) {
-        return group.sessions.length > 0;
-      }
-      if (group.isUnassigned) {
-        return group.sessions.length > 0;
-      }
-      if (sessionFilter !== 'all') {
-        return group.sessions.length > 0;
-      }
+      if (showArchived) return group.sessions.length > 0;
+      if (group.isUnassigned) return group.sessions.length > 0;
+      if (sessionFilter !== 'all') return group.sessions.length > 0;
       return true;
     });
 
-  // Workspace groups start collapsed (a tidy overview); sessions without a
-  // workspace stay expanded so they remain reachable.
   const isGroupCollapsed = (id: string, isUnassigned: boolean) =>
     collapsedGroups[id] ?? !isUnassigned;
 
-  /** Drops the repetitive home prefix so the deepest folder stays visible. */
   const displayPath = (path: string): string => {
-    const stripped = homeDir && path.startsWith(homeDir)
-      ? path.slice(homeDir.length)
-      : path.replace(/^\/(?:Users|home)\/[^/]+/, '');
+    const stripped =
+      homeDir && path.startsWith(homeDir)
+        ? path.slice(homeDir.length)
+        : path.replace(/^\/(?:Users|home)\/[^/]+/, '');
     return stripped.replace(/^\//, '') || path;
   };
 
@@ -580,15 +565,57 @@ export function SidebarDrawer() {
     }
   };
 
-  /**
-   * The scope icons (tree / starred / active) are shared by the full drawer and
-   * the collapsed rail, so both offer the same one-tap shortcuts.
-   */
-  const scopeIcon = (
+  const confirmRemoveWorkspace = async () => {
+    if (!removingWorkspace) return;
+    setRemovingBusy(true);
+    try {
+      await removeWorkspace(removingWorkspace.id);
+    } catch {
+      /* store handles errors */
+    } finally {
+      setRemovingBusy(false);
+      setRemovingWorkspace(null);
+    }
+  };
+
+  const toggleDrawerControl = () => {
+    if (isExpanded) {
+      setSidebarPinned(!sidebarPinned);
+      setSidebarOpen(false);
+    } else {
+      setSidebarOpen(false);
+    }
+  };
+
+  const filterChip = (
     id: 'all' | 'starred' | 'active',
     label: string,
     Icon: typeof FolderTree,
-    extra?: 'ml-auto',
+  ) => {
+    const selected = sessionFilter === id;
+    return (
+      <button
+        key={id}
+        type="button"
+        onClick={() => setSessionFilter(id)}
+        className={`m3-touch flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${
+          selected
+            ? 'bg-secondary-container text-on-secondary-container'
+            : 'm3-state-surface text-on-surface-variant hover:text-on-surface'
+        }`}
+        aria-label={label}
+        data-tip={label}
+        aria-pressed={selected}
+      >
+        <Icon className="h-4 w-4" />
+      </button>
+    );
+  };
+
+  const railDestination = (
+    id: 'all' | 'starred' | 'active',
+    label: string,
+    Icon: typeof FolderTree,
   ) => {
     const selected = sessionFilter === id;
     return (
@@ -597,44 +624,58 @@ export function SidebarDrawer() {
         type="button"
         onClick={() => {
           setSessionFilter(id);
-          if (extra === 'ml-auto') return;
-          // The rail only shows the icon; open the drawer so the list is visible.
-          if (!sidebarPinned && isWide) setSidebarPinned(true);
-          else if (!isWide) setSidebarOpen(true);
+          if (isExpanded) setSidebarPinned(true);
+          else setSidebarOpen(true);
         }}
-        className={`${extra ?? ''} touch-44 flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
-          selected ? 'bg-accent-soft text-accent' : 'text-ink-3 hover:bg-veil hover:text-ink'
-        }`}
+        className="group m3-touch-y flex w-full flex-col items-center gap-1 py-1 text-center"
         aria-label={label}
         data-tip={label}
         aria-pressed={selected}
       >
-        <Icon className="h-[18px] w-[18px]" />
+        <span
+          className={`flex h-8 w-14 items-center justify-center rounded-full transition-colors ${
+            selected
+              ? 'bg-secondary-container text-on-secondary-container'
+              : 'text-on-surface-variant group-hover:bg-on-surface/8 group-active:bg-on-surface/12'
+          }`}
+        >
+          <Icon className="h-5 w-5" />
+        </span>
+        <span
+          className={`max-w-[72px] truncate text-label-medium font-medium ${
+            selected ? 'text-on-surface' : 'text-on-surface-variant'
+          }`}
+        >
+          {label}
+        </span>
       </button>
     );
   };
 
-  const toggleSidebar = () => {
-    if (isWide) {
-      setSidebarPinned(!sidebarPinned);
-      setSidebarOpen(false);
-    } else {
-      setSidebarOpen(true);
-    }
-  };
-
   const sidebarBody = (
     <>
-      {/* Row 1 — the menu button and the mark, nothing else */}
-      <div className="flex items-center gap-2 px-3.5 pt-3">
+      {/* Row 1 — drawer toggle/close and brand mark */}
+      <div className="flex items-center gap-2.5 px-3.5 pt-3">
         <button
           type="button"
-          onClick={toggleSidebar}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-veil hover:text-ink"
-          aria-label={sidebarPinned ? t('sidebar.unpin') : t('sidebar.pin')}
-          data-tip={sidebarPinned ? t('sidebar.unpin') : t('sidebar.pin')}
+          onClick={toggleDrawerControl}
+          className="m3-touch m3-state-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-on-surface-variant"
+          aria-label={
+            isExpanded
+              ? sidebarPinned
+                ? t('sidebar.unpin')
+                : t('sidebar.pin')
+              : t('sidebar.close')
+          }
+          data-tip={
+            isExpanded
+              ? sidebarPinned
+                ? t('sidebar.unpin')
+                : t('sidebar.pin')
+              : t('sidebar.close')
+          }
         >
-          <Menu className="h-5 w-5" />
+          {isExpanded ? <Menu className="h-5 w-5" /> : <X className="h-5 w-5" />}
         </button>
         <SafeImage
           src="/icon.png"
@@ -646,53 +687,60 @@ export function SidebarDrawer() {
         />
       </div>
 
-      {/* Row 2 — scope filters on the left, the new-workspace button on the right */}
-      <div className="flex items-center gap-0.5 px-3.5 pt-2 pb-2">
-        {scopeIcon('all', t('sidebar.filterAll'), FolderTree)}
-        {scopeIcon('starred', t('sidebar.filterStarred'), Star)}
-        {scopeIcon('active', t('sidebar.filterActive'), Activity)}
-        <button
-          type="button"
-          onClick={() => setShowArchived(!showArchived)}
-          className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
-            showArchived ? 'bg-accent-soft text-accent' : 'text-ink-3 hover:bg-veil hover:text-ink'
-          }`}
-          aria-label={showArchived ? t('sidebar.active') : t('sidebar.archived')}
-          data-tip={
-            showArchived
-              ? t('sidebar.active')
-              : totalArchivedCount > 0
-                ? t('sidebar.archivedCount', { count: totalArchivedCount })
-                : t('sidebar.archived')
-          }
-          aria-pressed={showArchived}
-        >
-          <Archive className="h-[18px] w-[18px]" />
-        </button>
-        <button
-          type="button"
-          onClick={() => void handleRefresh()}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink"
-          aria-label={t('sidebar.refresh')}
-          data-tip={t('sidebar.refresh')}
-        >
-          <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-        </button>
-        <button
-          type="button"
-          onClick={() => setAddWsOpen(true)}
-          className="ml-auto flex h-9 w-9 items-center justify-center rounded-lg text-accent transition-colors hover:bg-accent-soft"
-          aria-label={t('sidebar.addWorkspace')}
-          data-tip={t('sidebar.addWorkspace')}
-        >
-          <FolderPlus className="h-4 w-4" />
-        </button>
+      {/* Row 2 — Icon-only filter controls + refresh / add workspace */}
+      <div className="flex items-center justify-between gap-1 px-3.5 pt-2 pb-1.5">
+        <div className="flex items-center gap-1">
+          {filterChip('all', t('sidebar.filterAll'), FolderTree)}
+          {filterChip('starred', t('sidebar.filterStarred'), Star)}
+          {filterChip('active', t('sidebar.filterActive'), Activity)}
+          <button
+            type="button"
+            onClick={() => setShowArchived(!showArchived)}
+            className={`m3-touch flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${
+              showArchived
+                ? 'bg-secondary-container text-on-secondary-container'
+                : 'm3-state-surface text-on-surface-variant hover:text-on-surface'
+            }`}
+            aria-label={showArchived ? t('sidebar.active') : t('sidebar.archived')}
+            data-tip={
+              showArchived
+                ? t('sidebar.active')
+                : totalArchivedCount > 0
+                  ? t('sidebar.archivedCount', { count: totalArchivedCount })
+                  : t('sidebar.archived')
+            }
+            aria-pressed={showArchived}
+          >
+            <Archive className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => void handleRefresh()}
+            className="m3-touch m3-state-surface flex h-9 w-9 items-center justify-center rounded-full text-on-surface-variant"
+            aria-label={t('sidebar.refresh')}
+            data-tip={t('sidebar.refresh')}
+          >
+            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setAddWsOpen(true)}
+            className="m3-touch m3-state-tonal flex h-9 w-9 items-center justify-center rounded-full text-primary hover:bg-primary-container/60"
+            aria-label={t('sidebar.addWorkspace')}
+            data-tip={t('sidebar.addWorkspace')}
+          >
+            <FolderPlus className="h-4.5 w-4.5" />
+          </button>
+        </div>
       </div>
 
       {/* Workspace -> Sessions tree */}
       <nav
         aria-label={t('sidebar.title')}
-        className="flex-1 overflow-y-auto px-3.5 py-4"
+        className="flex-1 overflow-y-auto px-3 py-3"
         data-autohide-scrollbar=""
         ref={workspaceScroll.ref}
         onScroll={workspaceScroll.onScroll}
@@ -701,392 +749,402 @@ export function SidebarDrawer() {
           <button
             type="button"
             onClick={() => setAddWsOpen(true)}
-            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-dashed border-accent/40 bg-accent/5 px-3 py-3 text-xs font-medium text-accent hover:bg-accent/15"
+            className="m3-state-tonal flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-primary/50 bg-primary-container/40 px-4 py-3 text-label-large font-medium text-primary"
           >
             <FolderPlus className="h-4 w-4" />
             {t('sidebar.addFirstWorkspace')}
           </button>
         )}
         {showArchived && visibleGroups.length === 0 && (
-          <div className="rounded-xl border border-line bg-surface/40 p-6 text-center text-xs text-ink-3">
+          <div className="rounded-2xl bg-surface-container p-6 text-center text-body-small text-on-surface-variant">
             {t('sidebar.noArchived')}
           </div>
         )}
-        <ul className="list-none space-y-5">
-        {visibleGroups.map((group) => {
-          const collapsed = isGroupCollapsed(group.id, group.isUnassigned);
-          const runningCount = group.sessions.filter((s) => s.status === 'running').length;
-          const permCount = group.sessions.filter(
-            (s) => s.status === 'awaiting_permission' || s.pendingPermissionCount > 0,
-          ).length;
-          const unreadCount = group.sessions.filter((s) => unreadCompletedIds[s.sessionId]).length;
+        <ul className="list-none space-y-4">
+          {visibleGroups.map((group) => {
+            const collapsed = isGroupCollapsed(group.id, group.isUnassigned);
+            const runningCount = group.sessions.filter((s) => s.status === 'running').length;
+            const permCount = group.sessions.filter(
+              (s) => s.status === 'awaiting_permission' || s.pendingPermissionCount > 0,
+            ).length;
+            const unreadCount = group.sessions.filter((s) => unreadCompletedIds[s.sessionId]).length;
 
-          return (
-            <li key={group.id} className="overflow-hidden">
-              <div className="group/ws relative flex items-center justify-between gap-1 overflow-hidden px-0.5 pb-1.5">
-                {editingWorkspaceId === group.id ? (
-                  <form
-                    className="flex min-w-0 flex-1 items-center gap-1"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void commitWorkspaceRename(group.id);
-                    }}
-                  >
-                    <input
-                      type="text"
-                      autoFocus
-                      value={editingWorkspaceName}
-                      onChange={(e) => setEditingWorkspaceName(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Escape') setEditingWorkspaceId(null);
+            return (
+              <li key={group.id} className="overflow-hidden">
+                <div className="group/ws relative flex items-center justify-between gap-1 overflow-hidden px-1 pb-1.5">
+                  {editingWorkspaceId === group.id ? (
+                    <form
+                      className="flex min-w-0 flex-1 items-center gap-1"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void commitWorkspaceRename(group.id);
                       }}
-                      className="min-w-0 flex-1 rounded-lg border border-accent/60 bg-fill px-2 py-1 text-xs text-ink outline-none"
-                      aria-label={t('sidebar.newWorkspaceName')}
-                    />
-                    <button
-                      type="submit"
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent"
-                      aria-label={t('sidebar.saveWorkspaceName')}
                     >
-                      <Check className="h-3.5 w-3.5" />
-                    </button>
+                      <input
+                        type="text"
+                        autoFocus
+                        value={editingWorkspaceName}
+                        onChange={(e) => setEditingWorkspaceName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') setEditingWorkspaceId(null);
+                        }}
+                        className="min-h-[38px] min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-container-lowest px-2.5 py-1 text-body-medium text-on-surface transition-shadow focus:border-outline focus:shadow-level-1 focus:outline-none"
+                        aria-label={t('sidebar.newWorkspaceName')}
+                      />
+                      <button
+                        type="submit"
+                        className="m3-touch m3-state-primary flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary"
+                        aria-label={t('sidebar.saveWorkspaceName')}
+                      >
+                        <Check className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingWorkspaceId(null)}
+                        className="m3-touch m3-state-surface flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-on-surface-variant"
+                        aria-label={t('sidebar.cancelRename')}
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </form>
+                  ) : (
                     <button
                       type="button"
-                      onClick={() => setEditingWorkspaceId(null)}
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-2 hover:bg-fill"
-                      aria-label={t('sidebar.cancelRename')}
+                      onClick={() => toggleGroup(group.id, group.isUnassigned)}
+                      className="m3-touch-y flex min-h-[40px] min-w-0 flex-1 items-center gap-1.5 text-left"
                     >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </form>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup(group.id, group.isUnassigned)}
-                    className="flex min-h-[36px] min-w-0 flex-1 items-center gap-1.5 text-left"
-                  >
-                    {collapsed ? (
-                      <ChevronRight className="h-4 w-4 shrink-0 text-ink-2" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4 shrink-0 text-ink-2" />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate text-subhead font-semibold tracking-tight text-ink">
-                          {group.name}
-                        </span>
-                        {permCount > 0 && (
-                          <span className="shrink-0 rounded bg-danger/15 px-1.5 py-0.2 text-[0.5625rem] font-medium text-danger">
-                            {t('sidebar.pendingBadge', { count: permCount })}
+                      {collapsed ? (
+                        <ChevronRight className="h-4 w-4 shrink-0 text-on-surface-variant" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 shrink-0 text-on-surface-variant" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-title-small font-medium text-on-surface">
+                            {group.name}
                           </span>
-                        )}
-                        {runningCount > 0 && (
-                          <span className="shrink-0 rounded bg-accent-soft px-1.5 py-0.2 text-[0.5625rem] font-medium text-accent">
-                            {t('sidebar.runningBadge', { count: runningCount })}
-                          </span>
-                        )}
-                        {unreadCount > 0 && (
-                          <span className="shrink-0 rounded bg-success/15 px-1.5 py-0.2 text-[0.5625rem] font-medium text-success">
-                            {t('sidebar.unreadBadge', { count: unreadCount })}
-                          </span>
+                          {permCount > 0 && (
+                            <span className="shrink-0 rounded-full bg-error-container px-2 py-0.5 text-label-small font-medium text-on-error-container">
+                              {t('sidebar.pendingBadge', { count: permCount })}
+                            </span>
+                          )}
+                          {runningCount > 0 && (
+                            <span className="shrink-0 rounded-full bg-primary-container px-2 py-0.5 text-label-small font-medium text-on-primary-container">
+                              {t('sidebar.runningBadge', { count: runningCount })}
+                            </span>
+                          )}
+                          {unreadCount > 0 && (
+                            <span className="shrink-0 rounded-full bg-success-container px-2 py-0.5 text-label-small font-medium text-on-success-container">
+                              {t('sidebar.unreadBadge', { count: unreadCount })}
+                            </span>
+                          )}
+                        </div>
+                        {group.path && (
+                          <div className="truncate font-mono text-body-small text-on-surface-variant">
+                            {displayPath(group.path)}
+                          </div>
                         )}
                       </div>
-                      {group.path && (
-                        <div className="truncate font-mono text-caption-2 text-ink-3">
-                          {displayPath(group.path)}
-                        </div>
-                      )}
-                    </div>
-                  </button>
-                )}
-
-                {!group.isUnassigned && !showArchived && editingWorkspaceId !== group.id && (
-                  <div className="hover-actions absolute inset-y-0 right-0 flex items-center gap-0.5 pl-2 translate-x-[calc(100%-1.75rem)] group-hover/ws:translate-x-0 [@media(hover:none)]:static [@media(hover:none)]:translate-x-0">
-                    <div className="hover-fade pointer-events-none absolute inset-y-0 right-0 -left-14 bg-linear bg-linear-to-l from-drawer to-transparent group-hover/ws:opacity-100" />
-                    <button
-                      type="button"
-                      disabled={loadingSessionId === '__new__'}
-                      onClick={() => {
-                        void createNewSession(group.id).catch(() => {});
-                      }}
-                      aria-label={t('sidebar.new')}
-                      data-tip={t('sidebar.new')}
-                      className="flex h-7 w-7 items-center justify-center rounded-md text-accent transition-colors hover:bg-accent-soft disabled:opacity-50"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingWorkspaceId(group.id);
-                        setEditingWorkspaceName(group.name);
-                      }}
-                      className="flex h-7 w-7 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-veil hover:text-ink"
-                      data-tip={t('sidebar.renameWorkspace')}
-                      aria-label={t('sidebar.renameWorkspaceAria', { name: group.name })}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            t('sidebar.removeWorkspaceConfirm', {
-                              name: group.name,
-                              count: group.totalSessionCount,
-                            }),
-                          )
-                        ) {
-                          void removeWorkspace(group.id).catch(() => {});
-                        }
-                      }}
-                      className="flex h-7 w-7 items-center justify-center rounded-md text-ink-3 hover:bg-fill hover:text-danger"
-                      data-tip={t('sidebar.removeWorkspace')}
-                      aria-label={t('sidebar.removeWorkspaceAria', { name: group.name })}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {!collapsed && (
-                <ul className="mt-1 ml-1.5 list-none space-y-0.5">
-                  {group.sessions.length === 0 ? (
-                    <li className="px-2 py-2 text-center text-caption text-ink-3">
-                      {t('sidebar.noSessions')}
-                    </li>
-                  ) : (
-                    group.sessions.map((s) => {
-                      const isActive = s.sessionId === activeSessionId;
-                      const isLoading = loadingSessionId === s.sessionId;
-                      const isUnread = Boolean(unreadCompletedIds[s.sessionId]);
-                      const snap = snapshots[s.sessionId];
-                      const extraDirs = snap?.additionalDirectories ?? s.additionalDirectories ?? [];
-                      return (
-                        <li
-                          key={s.sessionId}
-                          className={`[contain-intrinsic-size:auto_60px] [content-visibility:auto] rounded-lg p-1.5 transition-colors ${
-                            isActive
-                              ? 'border border-accent/40 bg-accent/15'
-                              : 'border border-transparent hover:bg-fill/60'
-                          }`}
-                        >
-                          {editingSessionId === s.sessionId ? (
-                            <form
-                              className="flex items-center gap-1"
-                              onSubmit={(e) => {
-                                e.preventDefault();
-                                void commitSessionRename(s.sessionId);
-                              }}
-                            >
-                              <input
-                                type="text"
-                                autoFocus
-                                value={editingSessionTitle}
-                                onChange={(e) => setEditingSessionTitle(e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Escape') setEditingSessionId(null);
-                                }}
-                                className="min-w-0 flex-1 rounded-lg border border-accent/60 bg-fill px-2 py-1 text-xs text-ink outline-none"
-                                aria-label={t('sidebar.sessionTitle')}
-                              />
-                              <button
-                                type="submit"
-                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent"
-                                aria-label={t('sidebar.saveSessionTitle')}
-                              >
-                                <Check className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setEditingSessionId(null)}
-                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-2 hover:bg-fill"
-                                aria-label={t('sidebar.cancelRename')}
-                              >
-                                <X className="h-3.5 w-3.5" />
-                              </button>
-                            </form>
-                          ) : (
-                            <div className="group/sess relative flex items-start justify-between gap-1.5 overflow-hidden">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  void selectSession(s.sessionId).catch(() => {});
-                                }}
-                                className="min-w-0 flex-1 text-left"
-                              >
-                                <div className="flex items-center gap-1.5">
-                                  {isLoading ? (
-                                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-accent" />
-                                  ) : (
-                                    <SessionStatusIcon session={s} unread={isUnread} />
-                                  )}
-                                  <span className="truncate text-subhead text-ink">
-                                    {s.title || t('chat.newSession')}
-                                  </span>
-                                </div>
-                                <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-5">
-                                  <StatusBadge session={s} unread={isUnread} />
-                                  <span className="text-caption text-ink-3">
-                                    {formatSessionTime(t, locale, s.updatedAt)}
-                                  </span>
-                                  {s.skipPermissions && (
-                                    <span className="inline-flex items-center gap-1 rounded-full bg-warning/15 px-1.5 py-0.5 text-caption-3 font-medium text-warning">
-                                      {t('sidebar.skipPermissions')}
-                                    </span>
-                                  )}
-                                  {extraDirs.length > 0 && (
-                                    <span className="text-caption text-ink-3">
-                                      {t('sidebar.dirsCount', { count: extraDirs.length })}
-                                    </span>
-                                  )}
-                                </div>
-                              </button>
-
-                              <div className="hover-actions absolute inset-y-0 right-0 flex items-center gap-0.5 pl-2 translate-x-full group-hover/sess:translate-x-0 [@media(hover:none)]:static [@media(hover:none)]:translate-x-0">
-                                <div className="hover-fade pointer-events-none absolute inset-y-0 right-0 -left-20 bg-linear bg-linear-to-l from-drawer to-transparent group-hover/sess:opacity-100" />
-                                {group.isUnassigned && !s.archived && workspaces.length > 0 && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setBindingSessionId(
-                                        bindingSessionId === s.sessionId ? null : s.sessionId,
-                                      )
-                                    }
-                                    className="rounded-full px-2 py-1 text-caption-2 text-accent hover:bg-fill"
-                                  >
-                                    {t('sidebar.classify')}
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingSessionId(s.sessionId);
-                                    setEditingSessionTitle(s.title);
-                                  }}
-                                  className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-2 hover:bg-fill hover:text-ink"
-                                  data-tip={t('sidebar.renameSession')}
-                                  aria-label={t('sidebar.renameSessionAria', { title: s.title })}
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    void toggleSessionStar(s.sessionId, !s.starred);
-                                  }}
-                                  className={`flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
-                                    s.starred
-                                      ? 'text-warning hover:bg-warning/10'
-                                      : 'text-ink-3 hover:bg-fill hover:text-warning'
-                                  }`}
-                                  data-tip={s.starred ? t('sidebar.unstar') : t('sidebar.star')}
-                                  aria-label={
-                                    s.starred
-                                      ? t('sidebar.unstarAria', { title: s.title })
-                                      : t('sidebar.starAria', { title: s.title })
-                                  }
-                                >
-                                  <Star
-                                    className={`h-3.5 w-3.5 ${s.starred ? 'fill-current' : ''}`}
-                                  />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    void archiveSession(s.sessionId, !s.archived).catch(() => {});
-                                  }}
-                                  className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-2 hover:bg-fill hover:text-warning"
-                                  data-tip={s.archived ? t('sidebar.unarchive') : t('sidebar.archive')}
-                                  aria-label={
-                                    s.archived
-                                      ? t('sidebar.unarchiveAria', { title: s.title })
-                                      : t('sidebar.archiveAria', { title: s.title })
-                                  }
-                                >
-                                  {s.archived ? (
-                                    <ArchiveRestore className="h-3.5 w-3.5" />
-                                  ) : (
-                                    <Archive className="h-3.5 w-3.5" />
-                                  )}
-                                </button>
-                                {s.isLoaded && !s.archived && (
-                                  <button
-                                    type="button"
-                                    onClick={() => void closeActiveWorker(s.sessionId)}
-                                    className="flex h-7 w-7 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-veil hover:text-danger"
-                                    data-tip={t('sidebar.closeWorker')}
-                                    aria-label={t('sidebar.closeWorkerAria')}
-                                  >
-                                    <Power className="h-3.5 w-3.5" />
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          )}
-
-                          {bindingSessionId === s.sessionId && (
-                            <div className="mt-2 flex flex-wrap gap-1">
-                              {workspaces.map((ws) => (
-                                <button
-                                  key={ws.id}
-                                  type="button"
-                                  onClick={() => {
-                                    setBindingSessionId(null);
-                                    void bindSessionWorkspace(s.sessionId, ws.id);
-                                  }}
-                                  className="rounded-md border border-line-strong bg-fill px-2 py-1 text-[0.6875rem] text-ink hover:border-accent"
-                                >
-                                  {ws.name}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </li>
-                      );
-                    })
                   )}
-                </ul>
-              )}
-            </li>
-          );
-        })}
+
+                  {!group.isUnassigned && !showArchived && editingWorkspaceId !== group.id && (
+                    <div className="hover-actions absolute inset-y-0 right-0 flex translate-x-[calc(100%-2rem)] items-center gap-0.5 pl-2 group-hover/ws:translate-x-0 [@media(hover:none)]:static [@media(hover:none)]:translate-x-0">
+                      <div className="hover-fade pointer-events-none absolute inset-y-0 right-0 -left-14 bg-gradient-to-l from-surface-container-low to-transparent opacity-0 group-hover/ws:opacity-100" />
+                      <button
+                        type="button"
+                        disabled={loadingSessionId === '__new__'}
+                        onClick={() => {
+                          void createNewSession(group.id).catch(() => {});
+                        }}
+                        aria-label={t('sidebar.new')}
+                        data-tip={t('sidebar.new')}
+                        className="m3-touch m3-state-surface relative flex h-8 w-8 items-center justify-center rounded-full text-primary disabled:opacity-38"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingWorkspaceId(group.id);
+                          setEditingWorkspaceName(group.name);
+                        }}
+                        className="m3-touch m3-state-surface relative flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant"
+                        data-tip={t('sidebar.renameWorkspace')}
+                        aria-label={t('sidebar.renameWorkspaceAria', { name: group.name })}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRemovingWorkspace({
+                            id: group.id,
+                            name: group.name,
+                            count: group.totalSessionCount,
+                          })
+                        }
+                        className="m3-touch m3-state-surface relative flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant hover:text-error"
+                        data-tip={t('sidebar.removeWorkspace')}
+                        aria-label={t('sidebar.removeWorkspaceAria', { name: group.name })}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {!collapsed && (
+                  <ul className="mt-1 ml-1 list-none space-y-0.5">
+                    {group.sessions.length === 0 ? (
+                      <li className="px-3 py-2 text-center text-body-small text-on-surface-variant">
+                        {t('sidebar.noSessions')}
+                      </li>
+                    ) : (
+                      group.sessions.map((s) => {
+                        const isActive = s.sessionId === activeSessionId;
+                        const isLoading = loadingSessionId === s.sessionId;
+                        const isUnread = Boolean(unreadCompletedIds[s.sessionId]);
+                        const snap = snapshots[s.sessionId];
+                        const extraDirs =
+                          snap?.additionalDirectories ?? s.additionalDirectories ?? [];
+                        return (
+                          <li
+                            key={s.sessionId}
+                            className={`[contain-intrinsic-size:auto_60px] [content-visibility:auto] rounded-2xl px-3 py-2.5 transition-colors ${
+                              isActive
+                                ? 'bg-secondary-container text-on-secondary-container'
+                                : 'm3-state-surface text-on-surface'
+                            }`}
+                          >
+                            {editingSessionId === s.sessionId ? (
+                              <form
+                                className="flex items-center gap-1"
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  void commitSessionRename(s.sessionId);
+                                }}
+                              >
+                                <input
+                                  type="text"
+                                  autoFocus
+                                  value={editingSessionTitle}
+                                  onChange={(e) => setEditingSessionTitle(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Escape') setEditingSessionId(null);
+                                  }}
+                                  className="min-h-[38px] min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-container-lowest px-2.5 py-1 text-body-medium text-on-surface transition-shadow focus:border-outline focus:shadow-level-1 focus:outline-none"
+                                  aria-label={t('sidebar.sessionTitle')}
+                                />
+                                <button
+                                  type="submit"
+                                  className="m3-touch m3-state-primary flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary"
+                                  aria-label={t('sidebar.saveSessionTitle')}
+                                >
+                                  <Check className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingSessionId(null)}
+                                  className="m3-touch m3-state-surface flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-on-surface-variant"
+                                  aria-label={t('sidebar.cancelRename')}
+                                >
+                                  <X className="h-4 w-4" />
+                                </button>
+                              </form>
+                            ) : (
+                              <div className="group/sess relative flex items-start justify-between gap-1.5 overflow-hidden">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    void selectSession(s.sessionId).catch(() => {});
+                                  }}
+                                  className="min-w-0 flex-1 text-left"
+                                >
+                                  <div className="flex items-center gap-2">
+                                    {isLoading ? (
+                                      <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" />
+                                    ) : (
+                                      <SessionStatusIcon session={s} unread={isUnread} />
+                                    )}
+                                    <span
+                                      className={`truncate text-body-medium font-medium ${
+                                        isActive ? 'text-on-secondary-container' : 'text-on-surface'
+                                      }`}
+                                    >
+                                      {s.title || t('chat.newSession')}
+                                    </span>
+                                  </div>
+                                  <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-6">
+                                    <StatusBadge session={s} unread={isUnread} />
+                                    <span className="text-body-small text-on-surface-variant">
+                                      {formatSessionTime(t, locale, s.updatedAt)}
+                                    </span>
+                                    {s.skipPermissions && (
+                                      <span className="inline-flex items-center gap-1 rounded-full bg-warning-container px-2 py-0.5 text-label-small font-medium text-on-warning-container">
+                                        {t('sidebar.skipPermissions')}
+                                      </span>
+                                    )}
+                                    {extraDirs.length > 0 && (
+                                      <span className="text-body-small text-on-surface-variant">
+                                        {t('sidebar.dirsCount', { count: extraDirs.length })}
+                                      </span>
+                                    )}
+                                  </div>
+                                </button>
+
+                                <div className="hover-actions absolute inset-y-0 right-0 flex translate-x-full items-center gap-0.5 pl-2 group-hover/sess:translate-x-0 [@media(hover:none)]:static [@media(hover:none)]:translate-x-0">
+                                  <div
+                                    className={`hover-fade pointer-events-none absolute inset-y-0 right-0 -left-20 bg-gradient-to-l to-transparent opacity-0 group-hover/sess:opacity-100 ${
+                                      isActive
+                                        ? 'from-secondary-container'
+                                        : 'from-surface-container-low'
+                                    }`}
+                                  />
+                                  {group.isUnassigned && !s.archived && workspaces.length > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setBindingSessionId(
+                                          bindingSessionId === s.sessionId ? null : s.sessionId,
+                                        )
+                                      }
+                                      className="m3-touch-y m3-state-surface relative rounded-full px-2.5 py-1 text-label-medium font-medium text-primary"
+                                    >
+                                      {t('sidebar.classify')}
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingSessionId(s.sessionId);
+                                      setEditingSessionTitle(s.title);
+                                    }}
+                                    className="m3-touch m3-state-surface relative flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant"
+                                    data-tip={t('sidebar.renameSession')}
+                                    aria-label={t('sidebar.renameSessionAria', { title: s.title })}
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      void toggleSessionStar(s.sessionId, !s.starred);
+                                    }}
+                                    className={`m3-touch m3-state-surface relative flex h-8 w-8 items-center justify-center rounded-full ${
+                                      s.starred
+                                        ? 'text-warning'
+                                        : 'text-on-surface-variant hover:text-warning'
+                                    }`}
+                                    data-tip={s.starred ? t('sidebar.unstar') : t('sidebar.star')}
+                                    aria-label={
+                                      s.starred
+                                        ? t('sidebar.unstarAria', { title: s.title })
+                                        : t('sidebar.starAria', { title: s.title })
+                                    }
+                                  >
+                                    <Star
+                                      className={`h-3.5 w-3.5 ${s.starred ? 'fill-current' : ''}`}
+                                    />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      void archiveSession(s.sessionId, !s.archived).catch(() => {});
+                                    }}
+                                    className="m3-touch m3-state-surface relative flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant hover:text-warning"
+                                    data-tip={
+                                      s.archived ? t('sidebar.unarchive') : t('sidebar.archive')
+                                    }
+                                    aria-label={
+                                      s.archived
+                                        ? t('sidebar.unarchiveAria', { title: s.title })
+                                        : t('sidebar.archiveAria', { title: s.title })
+                                    }
+                                  >
+                                    {s.archived ? (
+                                      <ArchiveRestore className="h-3.5 w-3.5" />
+                                    ) : (
+                                      <Archive className="h-3.5 w-3.5" />
+                                    )}
+                                  </button>
+                                  {s.isLoaded && !s.archived && (
+                                    <button
+                                      type="button"
+                                      onClick={() => void closeActiveWorker(s.sessionId)}
+                                      className="m3-touch m3-state-surface relative flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant hover:text-error"
+                                      data-tip={t('sidebar.closeWorker')}
+                                      aria-label={t('sidebar.closeWorkerAria')}
+                                    >
+                                      <Power className="h-3.5 w-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+
+                            {bindingSessionId === s.sessionId && (
+                              <div className="mt-2 flex flex-wrap gap-1.5">
+                                {workspaces.map((ws) => (
+                                  <button
+                                    key={ws.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setBindingSessionId(null);
+                                      void bindSessionWorkspace(s.sessionId, ws.id);
+                                    }}
+                                    className="m3-touch-y m3-state-surface rounded-full bg-surface-container-high px-3 py-1 text-label-medium font-medium text-on-surface"
+                                  >
+                                    {ws.name}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </li>
+                        );
+                      })
+                    )}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </nav>
 
       {/* Footer: settings on the left, project link on the right */}
-      <footer className="mt-2 flex items-center justify-between gap-2 px-2.5 py-2">
+      <footer className="mt-auto flex items-center justify-between gap-2 px-3 py-2.5">
         <button
           type="button"
           onClick={() => setSettingsOpen(true)}
-          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-2 text-caption text-ink-2 transition-colors hover:bg-veil hover:text-ink"
+          className="m3-touch-y m3-state-surface inline-flex min-h-[36px] items-center gap-2 rounded-full px-3 text-label-medium font-medium text-on-surface-variant"
           data-tip={t('sidebar.settings')}
         >
-          <Settings className="h-3.5 w-3.5" />
+          <Settings className="h-4 w-4" />
           {t('sidebar.settings')}
         </button>
         <a
           href={GITHUB_REPO_URL}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-2 text-caption text-ink-3 transition-colors hover:bg-veil hover:text-ink"
+          className="m3-touch-y m3-state-surface inline-flex min-h-[36px] items-center gap-2 rounded-full px-3 text-label-medium font-medium text-on-surface-variant"
           data-tip={GITHUB_REPO_URL}
         >
-          <Github className="h-3.5 w-3.5" />
+          <Github className="h-4 w-4" />
           GitHub
         </a>
       </footer>
     </>
   );
 
+  const showRail = isMediumOrUp && (!isExpanded || !sidebarPinned);
+
   return (
     <>
-      {/* Wide layout, drawer open: a resizable column beside the page */}
-      {isWide && sidebarPinned && (
+      {/* Expanded layout, drawer pinned: resizable standard navigation drawer */}
+      {isExpanded && sidebarPinned && (
         <aside
-          className="glass-frame glass-edge relative hidden h-full shrink-0 flex-col lg:flex"
+          className="relative hidden h-full shrink-0 flex-col bg-surface-container-low lg:flex"
           style={{ width: sidebarResize.width }}
         >
           {sidebarBody}
@@ -1096,22 +1154,22 @@ export function SidebarDrawer() {
             aria-orientation="vertical"
             aria-label={t('common.resize')}
             data-tip={t('common.resize')}
-            className="absolute top-0 right-0 z-20 h-full w-1.5 cursor-col-resize touch-none transition-colors hover:bg-accent/40"
+            className="absolute top-0 right-0 z-20 h-full w-1.5 cursor-col-resize touch-none transition-colors hover:bg-primary/40"
           />
         </aside>
       )}
 
-      {/* Wide layout, drawer collapsed: a narrow icon rail that keeps the
-          one-tap shortcuts reachable without giving up the reading width */}
-      {isWide && !sidebarPinned && (
-        <aside className="glass-frame glass-edge relative hidden h-full w-20 shrink-0 flex-col items-center lg:flex">
-          {/* Collapsed rail: the mark opens the drawer again, so the three
-              bars have no place here. */}
-          <div className="mt-3 flex flex-col items-center gap-1">
+      {/* Medium layout or unpinned Expanded layout: M3 Navigation Rail */}
+      {showRail && (
+        <aside className="relative hidden h-full w-20 shrink-0 flex-col items-center bg-surface-container-low py-3 md:flex">
+          <div className="flex flex-col items-center">
             <button
               type="button"
-              onClick={() => setSidebarPinned(true)}
-              className="flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-veil"
+              onClick={() => {
+                if (isExpanded) setSidebarPinned(true);
+                else setSidebarOpen(true);
+              }}
+              className="m3-touch m3-state-surface flex h-12 w-12 items-center justify-center rounded-full"
               aria-label={t('sidebar.pin')}
               data-tip={t('sidebar.pin')}
             >
@@ -1119,55 +1177,56 @@ export function SidebarDrawer() {
                 src="/icon.png"
                 alt={t('sidebar.title')}
                 tip={t('sidebar.title')}
-                width={28}
-                height={28}
-                className="h-7 w-7"
+                width={32}
+                height={32}
+                className="h-8 w-8"
               />
             </button>
-            {scopeIcon('all', t('sidebar.filterAll'), FolderTree)}
-            {scopeIcon('starred', t('sidebar.filterStarred'), Star)}
-            {scopeIcon('active', t('sidebar.filterActive'), Activity)}
-            {/* The same shortcut the open drawer offers, one tap away. */}
+
+            {/* M3 Standard FAB */}
             <button
               type="button"
               onClick={() => setAddWsOpen(true)}
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-accent transition-colors hover:bg-accent-soft"
+              className="m3-state-tonal mt-2 mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-container text-on-primary-container shadow-level-1 hover:shadow-level-2"
               aria-label={t('sidebar.addWorkspace')}
               data-tip={t('sidebar.addWorkspace')}
             >
-              <FolderPlus className="h-4.5 w-4.5" />
+              <FolderPlus className="h-6 w-6" />
             </button>
           </div>
 
-          <div className="flex-1" />
+          <div className="flex w-full flex-col items-center gap-1.5">
+            {railDestination('all', t('sidebar.filterAll'), FolderTree)}
+            {railDestination('starred', t('sidebar.filterStarred'), Star)}
+            {railDestination('active', t('sidebar.filterActive'), Activity)}
+          </div>
 
-          <div className="flex flex-col items-center gap-1 pb-3">
+          <div className="mt-auto flex flex-col items-center gap-1.5">
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink"
+              className="m3-touch m3-state-surface flex h-10 w-10 items-center justify-center rounded-full text-on-surface-variant"
               aria-label={t('sidebar.settings')}
               data-tip={t('sidebar.settings')}
             >
-              <Settings className="h-4 w-4" />
+              <Settings className="h-5 w-5" />
             </button>
             <a
               href={GITHUB_REPO_URL}
               target="_blank"
               rel="noreferrer"
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink"
+              className="m3-touch m3-state-surface flex h-10 w-10 items-center justify-center rounded-full text-on-surface-variant"
               data-tip={GITHUB_REPO_URL}
               aria-label="GitHub"
             >
-              <Github className="h-4 w-4" />
+              <Github className="h-5 w-5" />
             </a>
           </div>
         </aside>
       )}
 
-      {/* Narrow layout: the drawer slides over the page as a modal dialog, so
-          the page behind it is inert and focus stays inside the drawer. */}
-      {sidebarOpen && !isWide && (
+      {/* Compact & Medium modal navigation drawer */}
+      {sidebarOpen && !isExpanded && (
         <dialog
           ref={drawerDialogRef}
           onCancel={(e) => {
@@ -1177,9 +1236,9 @@ export function SidebarDrawer() {
           onClick={(e) => {
             if (e.target === drawerDialogRef.current) setSidebarOpen(false);
           }}
-          className="canvas-backdrop fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0"
+          className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0"
         >
-          <aside className="safe-top safe-bottom glass-frame glass-edge relative flex h-full w-[86vw] max-w-sm flex-col overflow-hidden rounded-r-2xl shadow-2xl">
+          <aside className="safe-top safe-bottom relative flex h-full w-[86vw] max-w-sm flex-col overflow-hidden rounded-r-2xl bg-surface-container-low shadow-level-3">
             {sidebarBody}
           </aside>
         </dialog>
@@ -1193,6 +1252,24 @@ export function SidebarDrawer() {
         />
       )}
 
+      <M3AlertDialog
+        open={Boolean(removingWorkspace)}
+        title={t('sidebar.removeWorkspace')}
+        description={
+          removingWorkspace
+            ? t('sidebar.removeWorkspaceConfirm', {
+                name: removingWorkspace.name,
+                count: removingWorkspace.count,
+              })
+            : ''
+        }
+        confirmLabel={t('sidebar.removeWorkspaceAction')}
+        cancelLabel={t('common.cancel')}
+        destructive
+        busy={removingBusy}
+        onConfirm={confirmRemoveWorkspace}
+        onCancel={() => setRemovingWorkspace(null)}
+      />
     </>
   );
 }

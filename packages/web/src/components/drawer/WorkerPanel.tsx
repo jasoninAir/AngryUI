@@ -14,29 +14,24 @@ function formatDuration(seconds: number | null, t: ReturnType<typeof useT>): str
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-start justify-between gap-3 py-1">
-      <span className="shrink-0 text-ink-3">{label}</span>
-      <span className="min-w-0 break-all text-right font-mono text-ink">{value}</span>
+    <div className="flex items-start justify-between gap-3 py-1 text-body-medium">
+      <span className="shrink-0 text-on-surface-variant">{label}</span>
+      <span className="min-w-0 break-all text-right font-mono text-on-surface">{value}</span>
     </div>
   );
 }
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border border-line bg-canvas/40 p-3">
-      <h4 className="mb-1.5 text-ink">{title}</h4>
+    <section className="rounded-2xl bg-surface-container p-3.5">
+      <h4 className="mb-2 text-title-small font-medium text-on-surface">{title}</h4>
       {children}
     </section>
   );
 }
 
 /**
- * The worker behind this session: one `agy acp` process per session, spawned
- * by the server, talking to Google on its own.
- *
- * This panel exists because a failed turn usually fails inside that process,
- * not in the console: the agent's own log is the only place the upstream
- * reason (region, auth, quota) shows up.
+ * The worker behind this session: one `agy acp` process per session.
  */
 export function WorkerPanel() {
   const t = useT();
@@ -65,24 +60,27 @@ export function WorkerPanel() {
     void load();
   }, [load]);
 
-  // The reclaim countdown is only meaningful live, so refresh it periodically.
   useEffect(() => {
     const timer = window.setInterval(() => void load(), 10_000);
     return () => window.clearInterval(timer);
   }, [load]);
 
   if (!activeSessionId) {
-    return <div className="py-12 text-center text-xs text-ink-3">{t('worker.noSession')}</div>;
+    return (
+      <div className="py-12 text-center text-body-small text-on-surface-variant">
+        {t('worker.noSession')}
+      </div>
+    );
   }
 
   if (error && !data) {
-    return <div className="py-12 text-center text-xs text-danger">{error}</div>;
+    return <div className="py-12 text-center text-body-small text-error">{error}</div>;
   }
 
   if (!data) {
     return (
-      <div className="flex items-center justify-center py-12 text-xs text-ink-2">
-        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+      <div className="flex items-center justify-center py-12 text-body-small text-on-surface-variant">
+        <Loader2 className="mr-2 h-4 w-4 animate-spin text-primary" />
         {t('worker.loading')}
       </div>
     );
@@ -93,68 +91,71 @@ export function WorkerPanel() {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs text-ink">
-          <Cpu className="h-3.5 w-3.5 text-accent" />
+      <div className="flex items-center justify-between gap-2 px-1">
+        <div className="flex items-center gap-2 text-title-small font-medium text-on-surface">
+          <Cpu className="h-4 w-4 text-primary" />
           {t('worker.title')}
         </div>
         <button
           type="button"
           onClick={() => void load()}
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink"
+          className="m3-touch m3-state-surface flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant"
           aria-label={t('worker.refresh')}
           data-tip={t('worker.refresh')}
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
         </button>
       </div>
 
       {verdict && (
         <div
-          className={`rounded-xl border p-3 ${
+          className={`rounded-2xl p-3.5 ${
             verdict.kind === 'unknown'
-              ? 'border-warning/40 bg-warning/10'
-              : 'border-danger/40 bg-danger/10'
+              ? 'bg-warning-container text-on-warning-container'
+              : 'bg-error-container text-on-error-container'
           }`}
         >
-          <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-ink">
-            <Stethoscope className="h-3.5 w-3.5 shrink-0 text-accent" />
+          <div className="mb-1 flex items-center gap-1.5 text-title-small font-medium">
+            <Stethoscope className="h-4 w-4 shrink-0" />
             {t(`worker.verdict.${verdict.kind}` as const)}
           </div>
-          <div className="break-words text-[0.6875rem] leading-relaxed text-ink-2">
+          <div className="break-words text-body-small leading-relaxed opacity-90">
             {t(`worker.verdictHint.${verdict.kind}` as const)}
           </div>
-          <div className="mt-1.5 break-all rounded bg-black/10 p-1.5 font-mono text-[0.625rem] leading-relaxed text-ink-3">
+          <div className="mt-2 break-all rounded-lg bg-surface/60 p-2 font-mono text-label-small leading-relaxed text-on-surface">
             {verdict.detail}
           </div>
         </div>
       )}
 
       {lastError && (
-        <div className="rounded-xl border border-danger/40 bg-danger/10 p-3">
-          <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-danger">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+        <div className="rounded-2xl bg-error-container p-3.5 text-on-error-container">
+          <div className="mb-1 flex items-center gap-1.5 text-title-small font-medium">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
             {t('worker.lastError')}
           </div>
-          <div className="break-words text-[0.6875rem] leading-relaxed text-ink-2">
+          <div className="break-words text-body-small leading-relaxed opacity-95">
             {lastError.message}
           </div>
-          <div className="mt-1 text-[0.625rem] text-ink-3">
+          <div className="mt-1.5 text-label-small opacity-85">
             {new Date(lastError.timestamp).toLocaleString()}
           </div>
         </div>
       )}
 
       <Block title={t('worker.workerBlock')}>
-        <Row label={t('worker.state')} value={worker.running ? t('worker.running') : t('worker.stopped')} />
+        <Row
+          label={t('worker.state')}
+          value={worker.running ? t('worker.running') : t('worker.stopped')}
+        />
         <Row label={t('worker.pid')} value={worker.pid !== null ? String(worker.pid) : '—'} />
         <Row label={t('worker.spawnedAt')} value={worker.spawnedAt ?? '—'} />
         <Row label={t('worker.lastActivity')} value={worker.lastActivityAt ?? '—'} />
+        <Row label={t('worker.reapsIn')} value={formatDuration(worker.reapsInSeconds, t)} />
         <Row
-          label={t('worker.reapsIn')}
-          value={formatDuration(worker.reapsInSeconds, t)}
+          label={t('worker.idleTimeout')}
+          value={t('worker.minutes', { count: worker.idleTimeoutMinutes })}
         />
-        <Row label={t('worker.idleTimeout')} value={t('worker.minutes', { count: worker.idleTimeoutMinutes })} />
         <Row label={t('worker.args')} value={worker.args.join(' ') || '—'} />
       </Block>
 
@@ -163,13 +164,16 @@ export function WorkerPanel() {
           label={t('worker.agent')}
           value={agent.name ? `${agent.name} v${agent.version ?? '?'}` : '—'}
         />
-        <Row label={t('worker.protocol')} value={agent.protocolVersion !== null ? String(agent.protocolVersion) : '—'} />
+        <Row
+          label={t('worker.protocol')}
+          value={agent.protocolVersion !== null ? String(agent.protocolVersion) : '—'}
+        />
         <Row
           label={t('worker.auth')}
           value={agent.authHealthy ? t('worker.authOk') : t('worker.authBad')}
         />
         {!agent.authHealthy && agent.authErrorMessage && (
-          <div className="mt-1 break-words text-[0.6875rem] text-danger">
+          <div className="mt-1.5 break-words text-body-small text-error">
             {agent.authErrorMessage}
           </div>
         )}
@@ -185,26 +189,26 @@ export function WorkerPanel() {
 
       {agentLog && (
         <Block title={t('worker.logBlock')}>
-          <div className="mb-1.5 break-all font-mono text-[0.625rem] text-ink-3">
+          <div className="mb-1.5 break-all font-mono text-label-small text-on-surface-variant">
             {agentLog.path}
           </div>
           {agentLog.errors.length > 0 ? (
             <>
-              <div className="mb-1 text-[0.6875rem] font-medium text-danger">
+              <div className="mb-1 text-label-medium font-medium text-error">
                 {t('worker.logErrors')}
               </div>
-              <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-veil/40 p-2 font-mono text-[0.625rem] leading-relaxed text-ink-2">
+              <pre className="overflow-x-auto whitespace-pre-wrap rounded-xl border border-code-line bg-code-bg p-2.5 font-mono text-label-small leading-relaxed text-code-ink">
                 {agentLog.errors.join('\n')}
               </pre>
             </>
           ) : (
-            <div className="text-[0.6875rem] text-ink-3">{t('worker.logClean')}</div>
+            <div className="text-body-small text-on-surface-variant">{t('worker.logClean')}</div>
           )}
           <details className="mt-2">
-            <summary className="cursor-pointer text-[0.6875rem] text-ink-3">
+            <summary className="m3-touch-y cursor-pointer text-label-medium font-medium text-on-surface-variant hover:text-on-surface">
               {t('worker.logTail')}
             </summary>
-            <pre className="mt-1 overflow-x-auto whitespace-pre-wrap rounded-lg bg-veil/40 p-2 font-mono text-[0.625rem] leading-relaxed text-ink-2">
+            <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap rounded-xl border border-code-line bg-code-bg p-2.5 font-mono text-label-small leading-relaxed text-code-ink">
               {agentLog.tail.join('\n')}
             </pre>
           </details>
@@ -213,7 +217,7 @@ export function WorkerPanel() {
 
       {worker.stderr.length > 0 && (
         <Block title={t('worker.stderrBlock')}>
-          <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-veil/40 p-2 font-mono text-[0.625rem] leading-relaxed text-ink-2">
+          <pre className="overflow-x-auto whitespace-pre-wrap rounded-xl border border-code-line bg-code-bg p-2.5 font-mono text-label-small leading-relaxed text-code-ink">
             {worker.stderr.join('\n')}
           </pre>
         </Block>

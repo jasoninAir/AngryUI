@@ -4,8 +4,8 @@ export type ResolvedTheme = 'light' | 'dark';
 export const THEME_STORAGE_KEY = 'agy_acp_theme';
 
 const META_THEME_COLOR: Record<ResolvedTheme, string> = {
-  dark: '#1c1c1e',
-  light: '#f5f5f7',
+  dark: '#0D0D11',
+  light: '#FFFFFF',
 };
 
 export function isThemeMode(value: unknown): value is ThemeMode {
@@ -64,14 +64,14 @@ export function watchSystemTheme(onChange: () => void): () => void {
 }
 
 /**
- * Reading measure. Apple's HIG recommends 45–75 characters per line; at the
- * 16px body size that is roughly 22.5–37.5em, so the presets below land
+ * Reading measure. Optimal readability falls around 45–75 characters per line;
+ * at the 16px body size that is roughly 22.5–37.5em, so the presets below land
  * around 56 / 68 / 84 characters.
  *
  * Every preset is an absolute width, never a share of the window: the measure
  * follows the character count, so the number of characters per line stays the
  * same whatever the screen does. `full` is the widest of them at 50em — it
- * steps past Apple's range on purpose, for scanning long logs and diffs.
+ * steps past that range on purpose, for scanning long logs and diffs.
  */
 export type ReadingWidth = 'narrow' | 'default' | 'wide' | 'full';
 

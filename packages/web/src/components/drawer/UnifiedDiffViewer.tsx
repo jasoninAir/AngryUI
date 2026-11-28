@@ -21,8 +21,8 @@ export function UnifiedDiffViewer({
 
   if (isBinary) {
     return (
-      <div className="flex items-center gap-2 rounded-xl border border-line bg-surface/60 p-4 text-xs text-ink-2">
-        <FileX className="h-4 w-4 shrink-0 text-ink-3" />
+      <div className="flex items-center gap-2 rounded-2xl bg-surface-container p-4 text-body-small text-on-surface-variant">
+        <FileX className="h-4 w-4 shrink-0" />
         <span>{t('diff.binary')}</span>
       </div>
     );
@@ -30,31 +30,29 @@ export function UnifiedDiffViewer({
 
   if (rows.length === 0) {
     return (
-      <div className="rounded-xl border border-line bg-surface/60 p-4 text-center text-xs text-ink-3">
+      <div className="rounded-2xl bg-surface-container p-4 text-center text-body-small text-on-surface-variant">
         {t('diff.noChanges')}
       </div>
     );
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
       {truncated && (
-        <div className="flex items-center gap-2 rounded-xl border border-warning/40 bg-warning/30 px-3 py-2 text-xs text-warning">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
-          <span>
-            {t('diff.truncated', { count: totalLines })}
-          </span>
+        <div className="flex items-center gap-2 rounded-2xl bg-warning-container px-3.5 py-2.5 text-body-small text-on-warning-container">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span>{t('diff.truncated', { count: totalLines })}</span>
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-code-line bg-code-bg font-mono text-[0.6875rem] leading-5">
+      <div className="overflow-x-auto rounded-2xl border border-code-line bg-code-bg font-mono text-body-small leading-5">
         <div className="min-w-max">
           {rows.map((row, idx) => {
             if (row.type === 'meta') {
               return (
                 <div
                   key={idx}
-                  className="bg-code-head px-3 py-0.5 text-code-muted select-text"
+                  className="bg-code-head px-3 py-1 text-code-muted select-text"
                 >
                   {row.content}
                 </div>
@@ -64,7 +62,7 @@ export function UnifiedDiffViewer({
               return (
                 <div
                   key={idx}
-                  className="border-y border-code-line bg-accent/10 px-3 py-1 text-accent"
+                  className="border-y border-code-line bg-primary-container/50 px-3 py-1 text-on-primary-container"
                 >
                   {row.content}
                 </div>
@@ -73,24 +71,24 @@ export function UnifiedDiffViewer({
 
             const rowClass =
               row.type === 'add'
-                ? 'bg-success/40 text-success'
+                ? 'bg-success-container/60 text-on-success-container'
                 : row.type === 'del'
-                  ? 'bg-danger/40 text-danger'
+                  ? 'bg-error-container/60 text-on-error-container'
                   : 'text-code-ink';
             const prefix = row.type === 'add' ? '+' : row.type === 'del' ? '-' : ' ';
             const prefixColor =
               row.type === 'add'
                 ? 'text-success'
                 : row.type === 'del'
-                  ? 'text-danger'
-                  : 'text-ink-3';
+                  ? 'text-error'
+                  : 'text-code-muted';
 
             return (
               <div key={idx} className={`flex ${rowClass}`}>
                 <span className="w-10 shrink-0 border-r border-code-line px-1.5 text-right text-code-muted select-none">
                   {row.oldLine ?? ''}
                 </span>
-                <span className="w-10 shrink-0 border-r border-line/60 px-1.5 text-right text-ink-3 select-none">
+                <span className="w-10 shrink-0 border-r border-code-line px-1.5 text-right text-code-muted select-none">
                   {row.newLine ?? ''}
                 </span>
                 <span className={`w-5 shrink-0 text-center select-none ${prefixColor}`}>

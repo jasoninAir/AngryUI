@@ -22,7 +22,7 @@ export function LogoLoader({ label, size = 56 }: { label?: string; size?: number
         />
         <span className="logo-loader-arc" aria-hidden="true" />
       </span>
-      {label && <span className="text-xs tracking-wide text-ink-3">{label}</span>}
+      {label && <span className="text-body-small tracking-wide text-on-surface-variant">{label}</span>}
     </div>
   );
 }

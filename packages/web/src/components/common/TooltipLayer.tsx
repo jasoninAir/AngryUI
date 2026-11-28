@@ -81,7 +81,7 @@ export function TooltipLayer() {
   return (
     <div
       role="tooltip"
-      className="pointer-events-none fixed z-[100] max-w-[16rem] rounded-lg border border-line bg-raised px-2 py-1 text-caption text-ink shadow-xl shadow-black/40"
+      className="pointer-events-none fixed z-[100] max-w-[16rem] rounded-[4px] bg-inverse-surface px-2.5 py-1 text-label-medium text-inverse-on-surface shadow-level-2"
       style={{
         left: Math.min(Math.max(tip.x, 90), window.innerWidth - 90),
         top: flip ? tip.y + 28 : undefined,

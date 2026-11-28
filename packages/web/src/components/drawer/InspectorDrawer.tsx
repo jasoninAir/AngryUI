@@ -10,9 +10,9 @@ import type {
 } from '@agy-acp/shared';
 import {
   ArrowLeft,
-  Cpu,
   ChevronDown,
   ChevronRight,
+  Cpu,
   FileCode2,
   FileDiff,
   FileText,
@@ -32,7 +32,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { useT } from '../../i18n';
-import { useAutoHideScrollbar } from '../../lib/useAutoHideScrollbar';
+import { countUnseenChanges } from '../../lib/diffSeen';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useModalDialog } from '../../lib/useModalDialog';
 import { useResizableWidth } from '../../lib/useResizableWidth';
@@ -43,16 +43,16 @@ import { MarkdownRenderer } from '../markdown/MarkdownRenderer';
 import { ScrollablePre } from '../markdown/ScrollablePre';
 import { OutlinePanel } from '../outline/OutlinePanel';
 import { SkillsPanel } from '../skills/SkillsPanel';
-import { WorkerPanel } from './WorkerPanel';
 import { UnifiedDiffViewer } from './UnifiedDiffViewer';
+import { WorkerPanel } from './WorkerPanel';
 
 const STATUS_BADGE: Record<DiffFileSummary['status'], { label: string; cls: string }> = {
-  modified: { label: 'M', cls: 'bg-warning/20 text-warning' },
-  added: { label: 'A', cls: 'bg-success/20 text-success' },
-  untracked: { label: 'U', cls: 'bg-success/20 text-success' },
-  deleted: { label: 'D', cls: 'bg-danger/20 text-danger' },
-  renamed: { label: 'R', cls: 'bg-accent/20 text-accent' },
-  copied: { label: 'C', cls: 'bg-accent/20 text-accent' },
+  modified: { label: 'M', cls: 'bg-warning-container text-on-warning-container' },
+  added: { label: 'A', cls: 'bg-success-container text-on-success-container' },
+  untracked: { label: 'U', cls: 'bg-success-container text-on-success-container' },
+  deleted: { label: 'D', cls: 'bg-error-container text-on-error-container' },
+  renamed: { label: 'R', cls: 'bg-primary-container text-on-primary-container' },
+  copied: { label: 'C', cls: 'bg-primary-container text-on-primary-container' },
 };
 
 function ArtifactTree({
@@ -62,7 +62,6 @@ function ArtifactTree({
   entries: ArtifactEntry[];
   onSelect: (entry: ArtifactEntry) => void;
 }) {
-  const t = useT();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
   return (
@@ -80,18 +79,18 @@ function ArtifactTree({
                     [entry.relativePath]: !isClosed,
                   }))
                 }
-                className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-footnote font-medium text-ink hover:bg-veil"
+                className="m3-touch-y m3-state-surface flex min-h-[40px] w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-body-medium font-medium text-on-surface"
               >
                 {isClosed ? (
-                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-3" />
+                  <ChevronRight className="h-4 w-4 shrink-0 text-on-surface-variant" />
                 ) : (
-                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-3" />
+                  <ChevronDown className="h-4 w-4 shrink-0 text-on-surface-variant" />
                 )}
-                <Folder className="h-4 w-4 shrink-0 text-warning/80" />
+                <Folder className="h-4 w-4 shrink-0 text-warning" />
                 <span className="truncate">{entry.name}</span>
               </button>
               {!isClosed && entry.children && entry.children.length > 0 && (
-                <div className="ml-4 border-l border-line pl-2">
+                <div className="ml-4 border-l border-outline-variant pl-2">
                   <ArtifactTree entries={entry.children} onSelect={onSelect} />
                 </div>
               )}
@@ -106,20 +105,20 @@ function ArtifactTree({
             key={entry.relativePath}
             type="button"
             onClick={() => onSelect(entry)}
-            className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-footnote text-ink hover:bg-veil"
+            className="m3-touch-y m3-state-surface flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-body-medium text-on-surface"
           >
             <div className="flex min-w-0 items-center gap-2">
               {isImage ? (
-                <ImageIcon className="h-4 w-4 shrink-0 text-accent" />
+                <ImageIcon className="h-4 w-4 shrink-0 text-primary" />
               ) : isMd ? (
                 <FileText className="h-4 w-4 shrink-0 text-success" />
               ) : (
-                <FileCode2 className="h-4 w-4 shrink-0 text-ink-2" />
+                <FileCode2 className="h-4 w-4 shrink-0 text-on-surface-variant" />
               )}
               <span className="truncate font-mono">{entry.name}</span>
             </div>
             {entry.size !== undefined && (
-              <span className="shrink-0 text-[0.625rem] text-ink-3">
+              <span className="shrink-0 text-label-small text-on-surface-variant">
                 {entry.size < 1024 ? `${entry.size}B` : `${Math.round(entry.size / 1024)}KB`}
               </span>
             )}
@@ -158,23 +157,25 @@ function ProjectDirTree({
               <button
                 type="button"
                 onClick={() => onToggleDir(entry.relativePath)}
-                className="flex min-h-[38px] w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-xs font-medium text-ink hover:bg-veil"
+                className="m3-touch-y m3-state-surface flex min-h-[40px] w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-body-medium font-medium text-on-surface"
               >
                 {isLoading ? (
-                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-accent" />
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" />
                 ) : isOpen ? (
-                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-3" />
+                  <ChevronDown className="h-4 w-4 shrink-0 text-on-surface-variant" />
                 ) : (
-                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-3" />
+                  <ChevronRight className="h-4 w-4 shrink-0 text-on-surface-variant" />
                 )}
-                <Folder className="h-4 w-4 shrink-0 text-warning/80" />
+                <Folder className="h-4 w-4 shrink-0 text-warning" />
                 <span className="truncate font-mono">{entry.name}</span>
               </button>
               {isOpen && (
-                <div className="ml-4 border-l border-line pl-2">
+                <div className="ml-4 border-l border-outline-variant pl-2">
                   {entriesByDir[entry.relativePath] &&
                   entriesByDir[entry.relativePath]!.length === 0 ? (
-                    <div className="px-2 py-1 text-[0.6875rem] text-ink-3">{t('inspector.emptySubDir')}</div>
+                    <div className="px-2 py-1 text-body-small text-on-surface-variant">
+                      {t('inspector.emptySubDir')}
+                    </div>
                   ) : (
                     <ProjectDirTree
                       entriesByDir={entriesByDir}
@@ -197,18 +198,18 @@ function ProjectDirTree({
             key={entry.relativePath}
             type="button"
             onClick={() => onSelectFile(entry)}
-            className="flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-ink hover:bg-veil"
+            className="m3-touch-y m3-state-surface flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-body-medium text-on-surface"
           >
             <div className="flex min-w-0 items-center gap-2">
               {isMd ? (
                 <FileText className="h-4 w-4 shrink-0 text-success" />
               ) : (
-                <FileCode2 className="h-4 w-4 shrink-0 text-ink-2" />
+                <FileCode2 className="h-4 w-4 shrink-0 text-on-surface-variant" />
               )}
               <span className="truncate font-mono">{entry.name}</span>
             </div>
             {entry.size !== undefined && (
-              <span className="shrink-0 text-[0.625rem] text-ink-3">
+              <span className="shrink-0 text-label-small text-on-surface-variant">
                 {entry.size < 1024 ? `${entry.size}B` : `${Math.round(entry.size / 1024)}KB`}
               </span>
             )}
@@ -219,25 +220,20 @@ function ProjectDirTree({
   );
 }
 
-/**
- * The title row of a panel that owns its data.
- *
- * Every panel that can go stale refreshes itself from here, so the drawer
- * header never repeats the same action on screen.
- */
+/** Title row of a panel that owns its own refresh action. */
 function PanelHeader({ title, onRefresh }: { title: string; onRefresh: () => void }) {
   const t = useT();
   return (
-    <div className="mb-2 flex items-center justify-between gap-2 px-1">
-      <span className="text-xs font-medium text-ink">{title}</span>
+    <div className="mb-3 flex items-center justify-between gap-2 px-1">
+      <span className="text-title-small font-medium text-on-surface">{title}</span>
       <button
         type="button"
         onClick={onRefresh}
-        className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink"
+        className="m3-touch m3-state-surface flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant"
         aria-label={t('common.refresh')}
         data-tip={t('common.refresh')}
       >
-        <RefreshCw className="h-3.5 w-3.5" />
+        <RefreshCw className="h-4 w-4" />
       </button>
     </div>
   );
@@ -249,14 +245,9 @@ export function InspectorDrawer() {
   const inspectorTab = useAppStore((s) => s.inspectorTab);
   const setInspectorOpen = useAppStore((s) => s.setInspectorOpen);
   const inspectorPinned = useAppStore((s) => s.inspectorPinned);
-  const bodyScroll = useAutoHideScrollbar<HTMLDivElement>();
   const setInspectorPinned = useAppStore((s) => s.setInspectorPinned);
   const isWide = useMediaQuery('(min-width: 1024px)');
   const inspectorDialogRef = useModalDialog<HTMLDialogElement>(inspectorOpen);
-  // A pinned drawer stays docked across refreshes (`inspectorPinned` is
-  // persisted, `inspectorOpen` is not). So "visible" means open, or
-  // pinned-and-docked: the top bar only hides its button in that same case,
-  // which keeps the two in lockstep.
   const drawerVisible = inspectorOpen || (inspectorPinned && isWide);
   const inspectorResize = useResizableWidth({
     storageKey: 'agy_acp_inspector_width',
@@ -268,6 +259,8 @@ export function InspectorDrawer() {
   const activeSessionId = useAppStore((s) => s.activeSessionId);
   const diffSummary = useAppStore((s) => s.diffSummary);
   const refreshDiffSummary = useAppStore((s) => s.refreshDiffSummary);
+  const acknowledgedDiffBySession = useAppStore((s) => s.acknowledgedDiffBySession);
+  const acknowledgeDiffSummary = useAppStore((s) => s.acknowledgeDiffSummary);
 
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
   const [fileDiff, setFileDiff] = useState<FileDiffResponse | null>(null);
@@ -346,6 +339,18 @@ export function InspectorDrawer() {
       loadRootTree(activeSessionId, treeRootIndex);
     }
   }, [drawerVisible, inspectorTab, activeSessionId, treeRootIndex, refreshDiffSummary]);
+
+  useEffect(() => {
+    if (
+      drawerVisible &&
+      activeSessionId &&
+      inspectorTab === 'changes' &&
+      diffSummary?.isGitRepo &&
+      diffSummary.files.length > 0
+    ) {
+      acknowledgeDiffSummary(activeSessionId);
+    }
+  }, [drawerVisible, activeSessionId, inspectorTab, diffSummary, acknowledgeDiffSummary]);
 
   if (!drawerVisible || !activeSessionId) return null;
 
@@ -449,19 +454,17 @@ export function InspectorDrawer() {
     { id: 'worker', label: t('worker.tab'), Icon: Cpu },
   ] as const;
 
+  const unseenChangedFileCount = countUnseenChanges(
+    diffSummary,
+    activeSessionId ? acknowledgedDiffBySession[activeSessionId] : undefined,
+  );
 
-  /**
-   * Switching tabs cross-fades instead of snapping. The View Transition API
-   * is Chromium-only for now, so it stays an enhancement.
-   */
   const switchTab = (tab: InspectorTab) => {
     const apply = () => setInspectorOpen(true, tab);
     const reduced =
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (document.startViewTransition && !reduced) {
-      // A second change cancels the first transition; the API reports that
-      // as a rejected promise, which is expected — swallow it.
       const transition = document.startViewTransition(apply);
       transition.finished.catch(() => {});
     } else {
@@ -469,7 +472,6 @@ export function InspectorDrawer() {
     }
   };
 
-  /** Arrow keys move between the tabs; the selection follows the focus. */
   const handleTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const index = TABS.findIndex((tab) => tab.id === inspectorTab);
     if (index < 0) return;
@@ -486,416 +488,419 @@ export function InspectorDrawer() {
   };
 
   const panel = (
-    <section className="safe-top safe-bottom glass-frame glass-edge relative z-10 flex h-full w-full flex-col shadow-2xl">
-        {/* Header: icon tabs (outline first) and a single close button.
-            The dock toggle lives in the panel footer, so the header has one
-            obvious way out.
-
-            Nothing here is a plate of its own: no rule under it and no fill
-            behind the tabs, so they read as floating on the drawer surface. */}
-        <div className="flex items-center justify-between gap-2 px-3 py-2">
-          <div
-            role="tablist"
-            aria-label={t('inspector.tabsLabel')}
-            onKeyDown={handleTabKeyDown}
-            className="flex items-center gap-1 rounded-xl p-1"
-          >
-            {TABS.map(({ id, label, Icon }) => (
+    <section className="safe-top safe-bottom relative z-10 flex h-full w-full flex-col bg-surface-container-low">
+      {/* M3 Icon-Only Primary Tabs + Pin/Close action */}
+      <div className="flex items-center gap-1 border-b border-outline-variant px-2">
+        <div
+          role="tablist"
+          aria-label={t('inspector.tabsLabel')}
+          onKeyDown={handleTabKeyDown}
+          className="grid min-w-0 flex-1 grid-cols-6"
+        >
+          {TABS.map(({ id, label, Icon }) => {
+            const selected = inspectorTab === id;
+            return (
               <button
                 key={id}
                 id={`inspector-tab-${id}`}
                 type="button"
                 role="tab"
-                aria-selected={inspectorTab === id}
-                tabIndex={inspectorTab === id ? 0 : -1}
+                aria-selected={selected}
+                tabIndex={selected ? 0 : -1}
                 onClick={() => switchTab(id)}
-                onFocus={() => switchTab(id)}
                 aria-label={label}
                 data-tip={label}
-                className={`touch-44 flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
-                  inspectorTab === id
-                    ? 'bg-accent text-on-accent'
-                    : 'text-ink-2 hover:bg-veil hover:text-ink'
+                className={`relative flex min-h-[44px] w-full items-center justify-center rounded-lg transition-colors ${
+                  selected
+                    ? 'text-primary'
+                    : 'm3-state-surface text-on-surface-variant hover:text-on-surface'
                 }`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-[18px] w-[18px] shrink-0" />
+                {id === 'changes' && unseenChangedFileCount > 0 && (
+                  <span className="absolute top-1.5 right-1.5 min-w-[16px] rounded-full bg-primary-container px-1 text-center text-label-small leading-[15px] font-medium text-on-primary-container">
+                    {unseenChangedFileCount}
+                  </span>
+                )}
+                {selected && (
+                  <span className="absolute bottom-0 left-1/2 h-[3px] w-6 -translate-x-1/2 rounded-t-full bg-primary" />
+                )}
               </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-1">
-            {/*
-              One button for the whole header. Docking is what it does on a
-              wide screen, and the close of a docked drawer comes from
-              unpinning it. On a narrow screen the drawer is a sheet that
-              cannot be docked, so the same button closes it.
-            */}
-            <button
-              type="button"
-              onClick={() => {
-                if (!isWide) {
-                  setInspectorOpen(false);
-                  return;
-                }
-                if (inspectorPinned) {
-                  setInspectorPinned(false);
-                  setInspectorOpen(false);
-                  return;
-                }
-                setInspectorPinned(true);
-              }}
-              className={`touch-44 flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${
-                inspectorPinned && isWide
-                  ? 'bg-accent-soft text-accent'
-                  : 'text-ink-2 hover:bg-veil hover:text-ink'
-              }`}
-              aria-label={
-                !isWide
-                  ? t('inspector.close')
-                  : inspectorPinned
-                    ? t('inspector.unpinClose')
-                    : t('inspector.pin')
-              }
-              data-tip={
-                !isWide
-                  ? t('inspector.close')
-                  : inspectorPinned
-                    ? t('inspector.unpinClose')
-                    : t('inspector.pin')
-              }
-            >
-              {!isWide ? (
-                <X className="h-5 w-5" />
-              ) : inspectorPinned ? (
-                <PinOff className="h-4 w-4" />
-              ) : (
-                <Pin className="h-4 w-4" />
-              )}
-            </button>
-          </div>
+            );
+          })}
         </div>
 
-        {/* Body */}
-        <div
-          role="tabpanel"
-          aria-labelledby={`inspector-tab-${inspectorTab}`}
-          className="flex-1 overflow-y-auto p-3"
-          data-autohide-scrollbar=""
-          ref={bodyScroll.ref}
-          onScroll={bodyScroll.onScroll}
+        <button
+          type="button"
+          onClick={() => {
+            if (!isWide) {
+              setInspectorOpen(false);
+              return;
+            }
+            if (inspectorPinned) {
+              setInspectorPinned(false);
+              setInspectorOpen(false);
+              return;
+            }
+            setInspectorPinned(true);
+          }}
+          className={`m3-touch flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors ${
+            inspectorPinned && isWide
+              ? 'm3-state-tonal bg-secondary-container text-on-secondary-container'
+              : 'm3-state-surface text-on-surface-variant'
+          }`}
+          aria-label={
+            !isWide
+              ? t('inspector.close')
+              : inspectorPinned
+                ? t('inspector.unpinClose')
+                : t('inspector.pin')
+          }
+          data-tip={
+            !isWide
+              ? t('inspector.close')
+              : inspectorPinned
+                ? t('inspector.unpinClose')
+                : t('inspector.pin')
+          }
         >
-          {(inspectorTab === 'changes' ||
-            inspectorTab === 'artifacts' ||
-            inspectorTab === 'files') && (
-            <PanelHeader
-              title={t(
-                inspectorTab === 'changes'
-                  ? 'inspector.changes'
-                  : inspectorTab === 'artifacts'
-                    ? 'inspector.artifacts'
-                    : 'inspector.files',
-              )}
-              onRefresh={handleRefresh}
-            />
+          {!isWide ? (
+            <X className="h-5 w-5" />
+          ) : inspectorPinned ? (
+            <PinOff className="h-4 w-4" />
+          ) : (
+            <Pin className="h-4 w-4" />
           )}
-          {inspectorTab === 'outline' ? (
-            <OutlinePanel />
-          ) : inspectorTab === 'skills' ? (
-            <SkillsPanel />
-          ) : inspectorTab === 'worker' ? (
-            <WorkerPanel />
-          ) : inspectorTab === 'changes' ? (
-            !diffSummary ? (
-              <div className="flex items-center justify-center py-12 text-xs text-ink-2">
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                {t('inspector.detecting')}
-              </div>
-            ) : !diffSummary.isGitRepo ? (
-              <div className="rounded-xl border border-line bg-surface/50 p-6 text-center text-xs text-ink-2">
-                {t('inspector.notGit')}
-              </div>
-            ) : selectedFile ? (
-              <div className="space-y-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedFile(null);
-                    setFileDiff(null);
-                  }}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs text-ink hover:bg-veil"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                  {t('inspector.backToList')}
-                </button>
-                <div className="truncate font-mono text-xs font-medium text-accent">
-                  {selectedFile}
-                </div>
-                {diffLoading ? (
-                  <div className="flex items-center gap-2 py-8 text-xs text-ink-2">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    {t('inspector.loadingDiff')}
-                  </div>
-                ) : diffError ? (
-                  <div className="rounded-xl border border-danger/40 bg-danger/30 p-3 text-xs text-danger">
-                    {diffError}
-                  </div>
-                ) : (
-                  fileDiff && (
-                    <UnifiedDiffViewer
-                      diff={fileDiff.diff}
-                      isBinary={fileDiff.isBinary}
-                      truncated={fileDiff.truncated}
-                      totalLines={fileDiff.totalLines}
-                    />
-                  )
-                )}
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 rounded-xl border border-line bg-surface/60 px-3 py-2 text-xs text-ink-2">
-                  <GitBranch className="h-4 w-4 text-accent" />
-                  <span className="font-mono">{diffSummary.branch || 'HEAD'}</span>
-                  <span className="text-ink-3">·</span>
-                  <span>{t('inspector.changedFiles', { count: diffSummary.files.length })}</span>
-                </div>
+        </button>
+      </div>
 
-                {diffSummary.files.length === 0 ? (
-                  <div className="rounded-xl border border-line bg-surface/40 p-6 text-center text-xs text-ink-3">
-                    {t('inspector.clean')}
-                  </div>
-                ) : (
-                  <div className="space-y-1.5">
-                    {diffSummary.files.map((f) => {
-                      const badge = STATUS_BADGE[f.status];
-                      return (
-                        <button
-                          key={f.path}
-                          type="button"
-                          onClick={() => void openFileDiff(f.path)}
-                          className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border border-line bg-surface/50 px-3 py-2 text-left text-footnote hover:border-accent/40 hover:bg-surface"
-                        >
-                          <div className="flex min-w-0 items-center gap-2">
-                            <span
-                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded font-mono text-[0.6875rem] font-bold ${badge.cls}`}
-                            >
-                              {badge.label}
-                            </span>
-                            <span className="truncate font-mono text-ink">{f.path}</span>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-1.5 font-mono text-[0.6875rem]">
-                            {f.isBinary ? (
-                              <span className="text-ink-3">binary</span>
-                            ) : (
-                              <>
-                                {f.additions > 0 && (
-                                  <span className="text-success">+{f.additions}</span>
-                                )}
-                                {f.deletions > 0 && (
-                                  <span className="text-danger">-{f.deletions}</span>
-                                )}
-                              </>
-                            )}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )
-          ) : inspectorTab === 'files' ? (
-            selectedProjectFile ? (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedProjectFile(null);
-                      setTreeError(null);
-                    }}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs text-ink hover:bg-veil"
-                  >
-                    <ArrowLeft className="h-3.5 w-3.5" />
-                    {t('inspector.backToTree')}
-                  </button>
-                  <span className="text-[0.6875rem] text-ink-3">
-                    {selectedProjectFile.size < 1024
-                      ? `${selectedProjectFile.size} B`
-                      : `${Math.round(selectedProjectFile.size / 1024)} KB`}
-                  </span>
-                </div>
-                <div className="truncate font-mono text-xs font-medium text-accent">
-                  {selectedProjectFile.relativePath}
-                </div>
-                {/\.(md|mdx|markdown)$/i.test(selectedProjectFile.relativePath) ? (
-                  <div className="rounded-xl border border-line bg-surface/50 p-3">
-                    <MarkdownRenderer content={selectedProjectFile.content} />
-                  </div>
-                ) : (
-                  <ScrollablePre
-                    label={t('md.codeBlockRegion', { lang: 'text' })}
-                    className="overflow-x-auto rounded-xl border border-line bg-canvas p-3 font-mono text-xs text-ink"
-                  >
-                    {selectedProjectFile.content}
-                  </ScrollablePre>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {treeRoots.length > 1 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {treeRoots.map((root) => (
-                      <button
-                        key={root.index}
-                        type="button"
-                        onClick={() => {
-                          setTreeRootIndex(root.index);
-                          setExpandedTreeDirs({});
-                          setTreeEntriesByDir({});
-                          setSelectedProjectFile(null);
-                        }}
-                        className={`rounded-lg px-2.5 py-1 text-[0.6875rem] font-medium transition-colors ${
-                          treeRootIndex === root.index
-                            ? 'bg-accent text-on-accent'
-                            : 'border border-line bg-surface text-ink-2 hover:bg-veil'
-                        }`}
-                      >
-                        {root.index === 0 ? t('inspector.mainDir', { label: root.label }) : t('inspector.extraDir', { label: root.label })}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {treeRoots[treeRootIndex] && (
-                  <div className="truncate rounded-xl border border-line bg-surface/50 px-3 py-1.5 font-mono text-[0.6875rem] text-ink-2">
-                    {treeRoots[treeRootIndex]!.path}
-                  </div>
-                )}
-
-                {treeError && (
-                  <div className="rounded-xl border border-danger/40 bg-danger/30 p-3 text-xs text-danger">
-                    {treeError}
-                  </div>
-                )}
-
-                {treeLoading && !treeEntriesByDir[''] ? (
-                  <div className="flex items-center justify-center py-12 text-xs text-ink-2">
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    {t('inspector.loadingTree')}
-                  </div>
-                ) : (treeEntriesByDir[''] ?? []).length === 0 ? (
-                  <div className="rounded-xl border border-line bg-surface/40 p-6 text-center text-xs text-ink-3">
-                    {t('inspector.emptyDir')}
-                  </div>
-                ) : (
-                  <ProjectDirTree
-                    entriesByDir={treeEntriesByDir}
-                    expandedDirs={expandedTreeDirs}
-                    loadingDirs={loadingTreeDirs}
-                    relativePath=""
-                    onToggleDir={(rel) => void toggleProjectDir(rel)}
-                    onSelectFile={(entry) => void openProjectFile(entry)}
-                  />
-                )}
-              </div>
-            )
-          ) : selectedArtifact ? (
+      {/* Body */}
+      <div
+        role="tabpanel"
+        aria-labelledby={`inspector-tab-${inspectorTab}`}
+        className="flex-1 overflow-y-auto p-3.5"
+      >
+        {(inspectorTab === 'changes' ||
+          inspectorTab === 'artifacts' ||
+          inspectorTab === 'files') && (
+          <PanelHeader
+            title={t(
+              inspectorTab === 'changes'
+                ? 'inspector.changes'
+                : inspectorTab === 'artifacts'
+                  ? 'inspector.artifacts'
+                  : 'inspector.files',
+            )}
+            onRefresh={handleRefresh}
+          />
+        )}
+        {inspectorTab === 'outline' ? (
+          <OutlinePanel />
+        ) : inspectorTab === 'skills' ? (
+          <SkillsPanel />
+        ) : inspectorTab === 'worker' ? (
+          <WorkerPanel />
+        ) : inspectorTab === 'changes' ? (
+          !diffSummary ? (
+            <div className="flex items-center justify-center py-12 text-body-small text-on-surface-variant">
+              <Loader2 className="mr-2 h-4 w-4 animate-spin text-primary" />
+              {t('inspector.detecting')}
+            </div>
+          ) : !diffSummary.isGitRepo ? (
+            <div className="rounded-2xl bg-surface-container p-6 text-center text-body-small text-on-surface-variant">
+              {t('inspector.notGit')}
+            </div>
+          ) : selectedFile ? (
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSelectedArtifact(null)}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs text-ink hover:bg-veil"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                  {t('inspector.backToDir')}
-                </button>
-                {selectedArtifact.encoding === 'base64' &&
-                  selectedArtifact.mimeType.startsWith('image/') && (
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setImageZoom((z) => Math.max(0.5, z - 0.25))}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink"
-                      >
-                        <ZoomOut className="h-4 w-4" />
-                      </button>
-                      <span className="w-12 text-center font-mono text-xs text-ink-2">
-                        {Math.round(imageZoom * 100)}%
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setImageZoom((z) => Math.min(3, z + 0.25))}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink"
-                      >
-                        <ZoomIn className="h-4 w-4" />
-                      </button>
-                    </div>
-                  )}
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedFile(null);
+                  setFileDiff(null);
+                }}
+                className="m3-touch-y m3-state-tonal inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-surface-container px-3.5 text-label-medium font-medium text-on-surface-variant transition-colors hover:text-on-surface"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                {t('inspector.backToList')}
+              </button>
+              <div className="truncate font-mono text-body-small font-medium text-primary">
+                {selectedFile}
               </div>
-
-              <div className="truncate font-mono text-xs font-medium text-accent">
-                {selectedArtifact.relativePath}
-              </div>
-
-              {selectedArtifact.mimeType === 'text/markdown' ? (
-                <div className="rounded-xl border border-line bg-surface/50 p-3">
-                  <MarkdownRenderer content={selectedArtifact.content} />
+              {diffLoading ? (
+                <div className="flex items-center gap-2 py-8 text-body-small text-on-surface-variant">
+                  <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                  {t('inspector.loadingDiff')}
                 </div>
-              ) : selectedArtifact.mimeType.startsWith('image/') ? (
-                <div className="overflow-auto rounded-xl border border-line bg-surface/60 p-3 text-center">
-                  {selectedArtifact.encoding === 'base64' ? (
-                    <SafeImage
-                      src={`data:${selectedArtifact.mimeType};base64,${selectedArtifact.content}`}
-                      alt={selectedArtifact.relativePath}
-                      lazy
-                      style={{ transform: `scale(${imageZoom})`, transformOrigin: 'top center' }}
-                      className="mx-auto max-w-full rounded transition-transform"
-                    />
-                  ) : (
-                    <SafeImage
-                      src={`/api/sessions/${encodeURIComponent(activeSessionId)}/artifacts/content?path=${encodeURIComponent(selectedArtifact.relativePath)}&raw=1`}
-                      alt={selectedArtifact.relativePath}
-                      lazy
-                      style={{ transform: `scale(${imageZoom})`, transformOrigin: 'top center' }}
-                      className="mx-auto max-w-full rounded transition-transform"
-                    />
-                  )}
+              ) : diffError ? (
+                <div className="rounded-2xl bg-error-container p-3.5 text-body-small text-on-error-container">
+                  {diffError}
                 </div>
-              ) : selectedArtifact.encoding === 'utf-8' ? (
-                <ScrollablePre
-                  label={t('md.codeBlockRegion', { lang: 'text' })}
-                  className="overflow-x-auto rounded-xl border border-line bg-canvas p-3 font-mono text-xs text-ink"
-                >
-                  {selectedArtifact.content}
-                </ScrollablePre>
               ) : (
-                <div className="rounded-xl border border-line bg-surface/60 p-4 text-xs text-ink-2">
-                  {t('inspector.binaryArtifact', {
-                    mime: selectedArtifact.mimeType,
-                    size: selectedArtifact.size,
+                fileDiff && (
+                  <UnifiedDiffViewer
+                    diff={fileDiff.diff}
+                    isBinary={fileDiff.isBinary}
+                    truncated={fileDiff.truncated}
+                    totalLines={fileDiff.totalLines}
+                  />
+                )
+              )}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2 rounded-2xl bg-surface-container px-3.5 py-2.5 text-body-small text-on-surface-variant">
+                <GitBranch className="h-4 w-4 text-primary" />
+                <span className="font-mono font-medium text-on-surface">
+                  {diffSummary.branch || 'HEAD'}
+                </span>
+                <span>·</span>
+                <span>{t('inspector.changedFiles', { count: diffSummary.files.length })}</span>
+              </div>
+
+              {diffSummary.files.length === 0 ? (
+                <div className="rounded-2xl bg-surface-container p-6 text-center text-body-small text-on-surface-variant">
+                  {t('inspector.clean')}
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {diffSummary.files.map((f) => {
+                    const badge = STATUS_BADGE[f.status];
+                    return (
+                      <button
+                        key={f.path}
+                        type="button"
+                        onClick={() => void openFileDiff(f.path)}
+                        className="m3-touch-y m3-state-surface flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl bg-surface-container px-3.5 py-2 text-left text-body-medium"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span
+                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono text-label-small font-semibold ${badge.cls}`}
+                          >
+                            {badge.label}
+                          </span>
+                          <span className="truncate font-mono text-on-surface">{f.path}</span>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5 font-mono text-label-small">
+                          {f.isBinary ? (
+                            <span className="text-on-surface-variant">binary</span>
+                          ) : (
+                            <>
+                              {f.additions > 0 && (
+                                <span className="text-success">+{f.additions}</span>
+                              )}
+                              {f.deletions > 0 && (
+                                <span className="text-error">-{f.deletions}</span>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </button>
+                    );
                   })}
                 </div>
               )}
             </div>
-          ) : artifactsLoading ? (
-            <div className="flex items-center justify-center py-12 text-xs text-ink-2">
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              {t('inspector.loadingArtifacts')}
-            </div>
-          ) : artifactError ? (
-            <div className="rounded-xl border border-danger/40 bg-danger/30 p-3 text-xs text-danger">
-              {artifactError}
-            </div>
-          ) : !artifactsExists || artifactEntries.length === 0 ? (
-            <div className="rounded-xl border border-line bg-surface/40 p-6 text-center text-xs text-ink-3">
-              {t('inspector.noArtifacts', { id: activeSessionId.slice(0, 8) })}
+          )
+        ) : inspectorTab === 'files' ? (
+          selectedProjectFile ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedProjectFile(null);
+                    setTreeError(null);
+                  }}
+                  className="m3-touch-y m3-state-tonal inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-surface-container px-3.5 text-label-medium font-medium text-on-surface-variant transition-colors hover:text-on-surface"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  {t('inspector.backToTree')}
+                </button>
+                <span className="text-label-small text-on-surface-variant">
+                  {selectedProjectFile.size < 1024
+                    ? `${selectedProjectFile.size} B`
+                    : `${Math.round(selectedProjectFile.size / 1024)} KB`}
+                </span>
+              </div>
+              <div className="truncate font-mono text-body-small font-medium text-primary">
+                {selectedProjectFile.relativePath}
+              </div>
+              {/\.(md|mdx|markdown)$/i.test(selectedProjectFile.relativePath) ? (
+                <div className="rounded-2xl bg-surface-container p-4">
+                  <MarkdownRenderer
+                    content={selectedProjectFile.content}
+                    className="markdown-compact"
+                  />
+                </div>
+              ) : (
+                <ScrollablePre
+                  label={t('md.codeBlockRegion', { lang: 'text' })}
+                  className="overflow-x-auto rounded-2xl bg-code-bg p-3.5 font-mono text-body-small text-code-ink"
+                >
+                  {selectedProjectFile.content}
+                </ScrollablePre>
+              )}
             </div>
           ) : (
-            <ArtifactTree entries={artifactEntries} onSelect={(e) => void openArtifact(e)} />
-          )}
-        </div>
+            <div className="space-y-3">
+              {treeRoots.length > 1 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {treeRoots.map((root) => (
+                    <button
+                      key={root.index}
+                      type="button"
+                      onClick={() => {
+                        setTreeRootIndex(root.index);
+                        setExpandedTreeDirs({});
+                        setTreeEntriesByDir({});
+                        setSelectedProjectFile(null);
+                      }}
+                      className={`m3-touch-y rounded-full px-3 py-1 text-label-medium font-medium transition-colors ${
+                        treeRootIndex === root.index
+                          ? 'bg-secondary-container text-on-secondary-container'
+                          : 'm3-state-surface bg-surface-container text-on-surface-variant'
+                      }`}
+                    >
+                      {root.index === 0
+                        ? t('inspector.mainDir', { label: root.label })
+                        : t('inspector.extraDir', { label: root.label })}
+                    </button>
+                  ))}
+                </div>
+              )}
 
+              {treeRoots[treeRootIndex] && (
+                <div className="truncate rounded-xl bg-surface-container px-3 py-2 font-mono text-label-small text-on-surface-variant">
+                  {treeRoots[treeRootIndex]!.path}
+                </div>
+              )}
+
+              {treeError && (
+                <div className="rounded-2xl bg-error-container p-3.5 text-body-small text-on-error-container">
+                  {treeError}
+                </div>
+              )}
+
+              {treeLoading && !treeEntriesByDir[''] ? (
+                <div className="flex items-center justify-center py-12 text-body-small text-on-surface-variant">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin text-primary" />
+                  {t('inspector.loadingTree')}
+                </div>
+              ) : (treeEntriesByDir[''] ?? []).length === 0 ? (
+                <div className="rounded-2xl bg-surface-container p-6 text-center text-body-small text-on-surface-variant">
+                  {t('inspector.emptyDir')}
+                </div>
+              ) : (
+                <ProjectDirTree
+                  entriesByDir={treeEntriesByDir}
+                  expandedDirs={expandedTreeDirs}
+                  loadingDirs={loadingTreeDirs}
+                  relativePath=""
+                  onToggleDir={(rel) => void toggleProjectDir(rel)}
+                  onSelectFile={(entry) => void openProjectFile(entry)}
+                />
+              )}
+            </div>
+          )
+        ) : selectedArtifact ? (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setSelectedArtifact(null)}
+                className="m3-touch-y m3-state-tonal inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-surface-container px-3.5 text-label-medium font-medium text-on-surface-variant transition-colors hover:text-on-surface"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                {t('inspector.backToDir')}
+              </button>
+              {selectedArtifact.encoding === 'base64' &&
+                selectedArtifact.mimeType.startsWith('image/') && (
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setImageZoom((z) => Math.max(0.5, z - 0.25))}
+                      className="m3-touch m3-state-tonal flex h-8 w-8 items-center justify-center rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface"
+                    >
+                      <ZoomOut className="h-4 w-4" />
+                    </button>
+                    <span className="w-12 text-center font-mono text-label-medium text-on-surface-variant">
+                      {Math.round(imageZoom * 100)}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setImageZoom((z) => Math.min(3, z + 0.25))}
+                      className="m3-touch m3-state-tonal flex h-8 w-8 items-center justify-center rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface"
+                    >
+                      <ZoomIn className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+            </div>
+
+            <div className="truncate font-mono text-body-small font-medium text-primary">
+              {selectedArtifact.relativePath}
+            </div>
+
+            {selectedArtifact.mimeType === 'text/markdown' ? (
+              <div className="rounded-2xl bg-surface-container p-4">
+                <MarkdownRenderer
+                  content={selectedArtifact.content}
+                  className="markdown-compact"
+                />
+              </div>
+            ) : selectedArtifact.mimeType.startsWith('image/') ? (
+              <div className="overflow-auto rounded-2xl bg-surface-container p-3 text-center">
+                {selectedArtifact.encoding === 'base64' ? (
+                  <SafeImage
+                    src={`data:${selectedArtifact.mimeType};base64,${selectedArtifact.content}`}
+                    alt={selectedArtifact.relativePath}
+                    lazy
+                    style={{ transform: `scale(${imageZoom})`, transformOrigin: 'top center' }}
+                    className="mx-auto max-w-full rounded transition-transform"
+                  />
+                ) : (
+                  <SafeImage
+                    src={`/api/sessions/${encodeURIComponent(activeSessionId)}/artifacts/content?path=${encodeURIComponent(selectedArtifact.relativePath)}&raw=1`}
+                    alt={selectedArtifact.relativePath}
+                    lazy
+                    style={{ transform: `scale(${imageZoom})`, transformOrigin: 'top center' }}
+                    className="mx-auto max-w-full rounded transition-transform"
+                  />
+                )}
+              </div>
+            ) : selectedArtifact.encoding === 'utf-8' ? (
+              <ScrollablePre
+                label={t('md.codeBlockRegion', { lang: 'text' })}
+                className="overflow-x-auto rounded-2xl bg-code-bg p-3.5 font-mono text-body-small text-code-ink"
+              >
+                {selectedArtifact.content}
+              </ScrollablePre>
+            ) : (
+              <div className="rounded-2xl bg-surface-container p-4 text-body-small text-on-surface-variant">
+                {t('inspector.binaryArtifact', {
+                  mime: selectedArtifact.mimeType,
+                  size: selectedArtifact.size,
+                })}
+              </div>
+            )}
+          </div>
+        ) : artifactsLoading ? (
+          <div className="flex items-center justify-center py-12 text-body-small text-on-surface-variant">
+            <Loader2 className="mr-2 h-4 w-4 animate-spin text-primary" />
+            {t('inspector.loadingArtifacts')}
+          </div>
+        ) : artifactError ? (
+          <div className="rounded-2xl bg-error-container p-3.5 text-body-small text-on-error-container">
+            {artifactError}
+          </div>
+        ) : !artifactsExists || artifactEntries.length === 0 ? (
+          <div className="rounded-2xl bg-surface-container p-6 text-center text-body-small text-on-surface-variant">
+            {t('inspector.noArtifacts', { id: activeSessionId.slice(0, 8) })}
+          </div>
+        ) : (
+          <ArtifactTree entries={artifactEntries} onSelect={(e) => void openArtifact(e)} />
+        )}
+      </div>
     </section>
   );
 
@@ -912,7 +917,7 @@ export function InspectorDrawer() {
           aria-orientation="vertical"
           aria-label={t('common.resize')}
           data-tip={t('common.resize')}
-          className="absolute top-0 left-0 z-20 h-full w-1.5 cursor-col-resize touch-none transition-colors hover:bg-accent/40"
+          className="absolute top-0 left-0 z-20 h-full w-1.5 cursor-col-resize touch-none transition-colors hover:bg-primary/40"
         />
       </div>
     );
@@ -928,9 +933,9 @@ export function InspectorDrawer() {
       onClick={(e) => {
         if (e.target === inspectorDialogRef.current) setInspectorOpen(false);
       }}
-      className="canvas-backdrop fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0"
+      className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0"
     >
-      <div className="relative ml-auto h-full w-full max-w-2xl overflow-hidden rounded-l-2xl">
+      <div className="relative ml-auto h-full w-full max-w-2xl overflow-hidden rounded-l-2xl bg-surface-container-low shadow-level-3">
         {panel}
       </div>
     </dialog>

@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { ShieldOff } from 'lucide-react';
+import { ShieldCheck, ShieldOff } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useAppStore } from '../../stores/appStore';
 
 /**
- * Per-session approval exemption. The flag lives on the worker process, so
- * toggling it restarts that session's worker (the CLI restores the history).
+ * Per-session approval exemption rendered as an explicit M3 Filter Chip.
+ *
+ * Uses both warning-container emphasis and distinct ShieldOff + Check icons
+ * when enabled so the elevated privilege state is unmistakable without relying
+ * on color alone.
  */
 export function SkipPermissionsToggle({ sessionId }: { sessionId: string }) {
   const t = useT();
@@ -14,8 +17,9 @@ export function SkipPermissionsToggle({ sessionId }: { sessionId: string }) {
   const [busy, setBusy] = useState(false);
 
   const enabled =
-    sessions.some((group) => group.sessions.some((s) => s.sessionId === sessionId && s.skipPermissions)) ??
-    false;
+    sessions.some((group) =>
+      group.sessions.some((s) => s.sessionId === sessionId && s.skipPermissions),
+    ) ?? false;
 
   const toggle = async () => {
     setBusy(true);
@@ -37,12 +41,18 @@ export function SkipPermissionsToggle({ sessionId }: { sessionId: string }) {
       disabled={busy}
       onClick={() => void toggle()}
       data-tip={enabled ? t('skip.enabledHint') : t('skip.disabledHint')}
-      className={`inline-flex min-h-[26px] items-center gap-1 rounded-md px-1 py-0.5 text-[0.6875rem] transition-colors disabled:opacity-50 ${
-        enabled ? 'text-ink-2 hover:text-ink' : 'text-ink-3 hover:text-ink-2'
+      className={`m3-touch-y inline-flex min-h-[32px] items-center gap-1.5 rounded-full px-2.5 py-0.5 text-label-medium font-medium transition-colors disabled:opacity-38 ${
+        enabled
+          ? 'bg-warning-container text-on-warning-container hover:brightness-95'
+          : 'm3-state-surface bg-transparent text-on-surface-variant'
       }`}
     >
-      <ShieldOff className="h-3.5 w-3.5 shrink-0" />
-      <span className="hidden font-medium sm:inline">{t('skip.label')}</span>
+      {enabled ? (
+        <ShieldOff className="h-3.5 w-3.5 shrink-0" />
+      ) : (
+        <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+      )}
+      <span className="hidden sm:inline">{t('skip.label')}</span>
     </button>
   );
 }

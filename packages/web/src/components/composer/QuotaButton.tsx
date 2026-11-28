@@ -17,7 +17,6 @@ function windowLabel(t: Translate, bucket: QuotaBucket): string {
   return bucket.label;
 }
 
-/** Localized reset countdown; mirrors formatQuotaCountdown from @agy-acp/shared. */
 function countdownLabel(t: Translate, resetAt: string | null | undefined): string {
   if (!resetAt) return '';
   const target = Date.parse(resetAt);
@@ -40,18 +39,18 @@ function countdownLabel(t: Translate, resetAt: string | null | undefined): strin
 }
 
 function barColor(percent: number | null): string {
-  if (percent === null) return 'bg-track';
-  if (percent <= 5) return 'bg-danger';
+  if (percent === null) return 'bg-surface-container-highest';
+  if (percent <= 5) return 'bg-error';
   if (percent <= 20) return 'bg-warning';
-  if (percent <= 50) return 'bg-accent';
+  if (percent <= 50) return 'bg-primary';
   return 'bg-success';
 }
 
 function textColor(percent: number | null): string {
-  if (percent === null) return 'text-ink-3';
-  if (percent <= 5) return 'text-danger';
+  if (percent === null) return 'text-on-surface-variant';
+  if (percent <= 5) return 'text-error';
   if (percent <= 20) return 'text-warning';
-  if (percent <= 50) return 'text-accent';
+  if (percent <= 50) return 'text-primary';
   return 'text-success';
 }
 
@@ -80,8 +79,8 @@ function sourceLabel(
 }
 
 /**
- * Compact quota entry next to the composer. Expands into a panel listing every
- * account quota group (5h / weekly windows) with remaining share and reset time.
+ * Compact quota entry next to the composer. Expands into an M3 elevated menu
+ * listing every account quota group (5h / weekly windows).
  */
 export function QuotaButton({ modelId }: { modelId?: string }) {
   const t = useT();
@@ -98,8 +97,6 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
     if (quota === null) void refreshQuota();
   }, [quota, refreshQuota]);
 
-  // A hotkey asks for the panel; the panel is always in the DOM, so it can
-  // open itself without going through the trigger button.
   useEffect(() => {
     if (quotaPanelRequest === 0) return;
     const el = panelRef.current;
@@ -107,8 +104,6 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
     if (!el.matches(':popover-open')) el.showPopover();
   }, [quotaPanelRequest]);
 
-  // The panel is a native popover: Esc and click-outside come from the
-  // browser, and it is placed above the button when it opens.
   useEffect(() => {
     const el = panelRef.current;
     const anchor = containerRef.current;
@@ -141,139 +136,163 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
         id="quota-panel"
         ref={panelRef}
         popover="auto"
-        className="popover-anchored z-40 w-[19rem] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-line bg-raised shadow-2xl shadow-black/50"
+        className="popover-anchored z-40 w-[19rem] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container shadow-level-3"
       >
-          <div className="flex items-center justify-between gap-2 border-b border-line px-3.5 py-2.5">
-            <div className="min-w-0">
-              <div className="text-xs font-medium text-ink">{t('quota.panel')}</div>
-              <div className="truncate text-[0.625rem] text-ink-3">
-                {quota?.updatedAt
-                  ? `${sourceLabel(t, quota)} · ${new Date(quota.updatedAt).toLocaleString(locale, { hour12: false })}`
-                  : quotaLoading
-                    ? t('quota.loadingLive')
-                    : t('quota.noData')}
-              </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-1">
-              <button
-                type="button"
-                onClick={() => void refreshQuota(true)}
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink disabled:opacity-40"
-                aria-label={t('quota.refresh')}
-                data-tip={t('quota.refresh')}
-                disabled={quotaLoading}
-              >
-                {quotaLoading ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <RefreshCw className="h-3.5 w-3.5" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => panelRef.current?.hidePopover()}
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink"
-                aria-label={t('quota.close')}
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
+        <div className="flex items-center justify-between gap-2 border-b border-outline-variant px-4 py-3">
+          <div className="min-w-0">
+            <div className="text-title-small font-medium text-on-surface">{t('quota.panel')}</div>
+            <div className="truncate text-label-small text-on-surface-variant">
+              {quota?.updatedAt
+                ? `${sourceLabel(t, quota)} · ${new Date(quota.updatedAt).toLocaleString(locale, { hour12: false })}`
+                : quotaLoading
+                  ? t('quota.loadingLive')
+                  : t('quota.noData')}
             </div>
           </div>
-
-          <div className="max-h-72 overflow-y-auto px-3.5 py-3">
-            {available && quota?.stale ? (
-              <div className="mb-3 rounded-lg border border-warning/25 bg-warning/10 px-2.5 py-2 text-[0.6875rem] leading-relaxed text-warning/90">
-                {t('quota.staleNotice', {
-                  time: quota.updatedAt
-                    ? new Date(quota.updatedAt).toLocaleString(locale, { hour12: false })
-                    : '-',
-                })}
-              </div>
-            ) : null}
-            {available && quota?.source === 'cli' ? (
-              <div className="mb-3 rounded-lg border border-warning/25 bg-warning/10 px-2.5 py-2 text-[0.6875rem] leading-relaxed text-warning/90">
-                {t('quota.cliFallback')}
-              </div>
-            ) : null}
-            {!available ? (
-              <div className="space-y-1.5">
-                <div className="text-xs text-ink-2">{quota?.message ?? t('quota.unavailable')}</div>
-                <div className="text-[0.6875rem] leading-relaxed text-ink-3">{t('quota.loginHint')}</div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {groups.map((group) => {
-                  const active = quotaGroupMatchesModel(group, modelId);
-                  return (
-                    <div key={group.id} className="space-y-1.5">
-                      <div className="flex items-center gap-1.5">
-                        <span className={`text-[0.6875rem] font-medium ${active ? 'text-accent' : 'text-ink'}`}>
-                          {group.name}
-                        </span>
-                        {active && (
-                          <span className="rounded bg-accent-soft px-1 py-px text-[0.5625rem] font-medium text-accent">
-                            {t('quota.currentModel')}
-                          </span>
-                        )}
-                      </div>
-                      {group.description && (
-                        <div className="line-clamp-2 text-[0.625rem] leading-relaxed text-ink-3">
-                          {group.description}
-                        </div>
-                      )}
-                      {group.buckets.map((bucket) => {
-                        const value = quotaRemainingPercent(bucket.remaining);
-                        const countdown = countdownLabel(t, bucket.resetAt);
-                        return (
-                          <div key={bucket.id} className="space-y-1">
-                            <div className="flex items-baseline justify-between gap-2">
-                              <span className="truncate text-[0.6875rem] text-ink-2">
-                                {windowLabel(t, bucket)}
-                              </span>
-                              <span className={`shrink-0 text-[0.6875rem] font-medium tabular-nums ${textColor(value)}`}>
-                                {value === null ? '--' : `${value}%`}
-                              </span>
-                            </div>
-                            <div className="h-1 w-full overflow-hidden rounded-full bg-track">
-                              <div
-                                className={`h-full transition-all ${barColor(value)}`}
-                                style={{ width: `${value ?? 0}%` }}
-                              />
-                            </div>
-                            <div className="flex items-baseline justify-between gap-2">
-                              <span className="truncate text-[0.625rem] text-ink-3">{bucket.label}</span>
-                              <span className="shrink-0 text-[0.625rem] text-ink-3">
-                                {bucket.disabled ? t('quota.disabled') : countdown}
-                              </span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={() => void refreshQuota(true)}
+              className="m3-touch m3-state-surface flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant disabled:opacity-38"
+              aria-label={t('quota.refresh')}
+              data-tip={t('quota.refresh')}
+              disabled={quotaLoading}
+            >
+              {quotaLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin text-primary" />
+              ) : (
+                <RefreshCw className="h-4 w-4" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => panelRef.current?.hidePopover()}
+              className="m3-touch m3-state-surface flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant"
+              aria-label={t('quota.close')}
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
         </div>
+
+        <div className="max-h-72 overflow-y-auto px-4 py-3">
+          {available && quota?.stale ? (
+            <div className="mb-3 rounded-xl border border-warning/40 bg-warning-container px-3 py-2 text-body-small leading-relaxed text-on-warning-container">
+              {t('quota.staleNotice', {
+                time: quota.updatedAt
+                  ? new Date(quota.updatedAt).toLocaleString(locale, { hour12: false })
+                  : '-',
+              })}
+            </div>
+          ) : null}
+          {available && quota?.source === 'cli' ? (
+            <div className="mb-3 rounded-xl border border-warning/40 bg-warning-container px-3 py-2 text-body-small leading-relaxed text-on-warning-container">
+              {t('quota.cliFallback')}
+            </div>
+          ) : null}
+          {!available ? (
+            <div className="space-y-1.5">
+              <div className="text-body-medium text-on-surface-variant">
+                {quota?.message ?? t('quota.unavailable')}
+              </div>
+              <div className="text-body-small leading-relaxed text-on-surface-variant">
+                {t('quota.loginHint')}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3.5">
+              {groups.map((group) => {
+                const active = quotaGroupMatchesModel(group, modelId);
+                return (
+                  <div key={group.id} className="space-y-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`text-label-large font-medium ${
+                          active ? 'text-primary' : 'text-on-surface'
+                        }`}
+                      >
+                        {group.name}
+                      </span>
+                      {active && (
+                        <span className="rounded-full bg-primary-container px-2 py-0.5 text-label-small font-medium text-on-primary-container">
+                          {t('quota.currentModel')}
+                        </span>
+                      )}
+                    </div>
+                    {group.description && (
+                      <div className="line-clamp-2 text-label-small leading-relaxed text-on-surface-variant">
+                        {group.description}
+                      </div>
+                    )}
+                    {group.buckets.map((bucket) => {
+                      const value = quotaRemainingPercent(bucket.remaining);
+                      const countdown = countdownLabel(t, bucket.resetAt);
+                      return (
+                        <div key={bucket.id} className="space-y-1">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="truncate text-body-small text-on-surface-variant">
+                              {windowLabel(t, bucket)}
+                            </span>
+                            <span
+                              className={`shrink-0 text-label-medium font-medium tabular-nums ${textColor(value)}`}
+                            >
+                              {value === null ? '--' : `${value}%`}
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-container-highest">
+                            <div
+                              className={`h-full transition-all ${barColor(value)}`}
+                              style={{ width: `${value ?? 0}%` }}
+                            />
+                          </div>
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="truncate text-label-small text-on-surface-variant">
+                              {bucket.label}
+                            </span>
+                            <span className="shrink-0 text-label-small text-on-surface-variant">
+                              {bucket.disabled ? t('quota.disabled') : countdown}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
 
       <button
         type="button"
         popoverTarget="quota-panel"
-        className={`inline-flex min-h-[26px] items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[0.6875rem] transition-colors ${
-          open ? 'bg-veil-strong text-ink' : 'text-ink-2 hover:bg-veil hover:text-ink'
+        className={`m3-touch-y inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-2 py-0.5 text-label-medium transition-colors ${
+          open
+            ? 'bg-secondary-container text-on-secondary-container'
+            : 'm3-state-surface text-on-surface-variant'
         }`}
         aria-label={t('quota.panel')}
         aria-expanded={open}
         data-tip={t('quota.panel')}
       >
         {quotaLoading && !available ? (
-          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-ink-3" />
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-primary" />
         ) : (
           <Gauge className="h-3.5 w-3.5 shrink-0" />
         )}
-        <span className={`font-medium tabular-nums ${available ? textColor(percent) : 'text-ink-3'}`}>
-          {available ? (percent === null ? '--' : `${percent}%`) : quotaLoading ? t('quota.querying') : t('quota.label')}
+        <span
+          className={`font-medium tabular-nums ${
+            available ? textColor(percent) : 'text-on-surface-variant'
+          }`}
+        >
+          {available
+            ? percent === null
+              ? '--'
+              : `${percent}%`
+            : quotaLoading
+              ? t('quota.querying')
+              : t('quota.label')}
         </span>
       </button>
     </div>

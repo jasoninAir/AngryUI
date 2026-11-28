@@ -210,7 +210,7 @@ export const en = {
   'skills.scopeGlobal': 'Global',
   'skills.scopeWorkspace': 'Workspace',
   'settings.readingWidth': 'Reading width',
-  'settings.readingWidthHint': 'Every preset is an absolute width, so the number of characters per line stays the same whatever the screen does — 45–75 characters, the range Apple recommends. “Full” is the widest (50em) and steps past that range: better for scanning long logs and diffs, worse for reading prose.',
+  'settings.readingWidthHint': 'Every preset is an absolute width, so the number of characters per line stays the same whatever the screen does — within the optimal 45–75 character reading range. “Full” is the widest (50em) and steps past that range: better for scanning long logs and diffs, worse for reading prose.',
   'settings.readingWidthNarrow': 'Narrow',
   'settings.readingWidthDefault': 'Default',
   'settings.readingWidthWide': 'Wide',
@@ -289,6 +289,7 @@ export const en = {
   'sidebar.new': 'New',
   'sidebar.renameWorkspace': 'Rename workspace',
   'sidebar.removeWorkspace': 'Remove workspace and archive all its sessions',
+  'sidebar.removeWorkspaceAction': 'Remove',
   'sidebar.removeWorkspaceConfirm':
     'Remove workspace "{name}" and archive all {count} sessions under it? (Local code files are not deleted; sessions can be restored from the Archived view.)',
   'sidebar.noSessions': 'No sessions',

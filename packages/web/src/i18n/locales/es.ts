@@ -212,7 +212,7 @@ export const es = {
   'skills.scopeGlobal': 'Global',
   'skills.scopeWorkspace': 'Espacio de trabajo',
   'settings.readingWidth': 'Ancho de lectura',
-  'settings.readingWidthHint': 'Cada opción es un ancho absoluto, así que los caracteres por línea no cambian con la pantalla: 45–75, el rango que recomienda Apple. «Completo» es la más ancha (50em) y se sale de ese rango: mejor para recorrer registros y diffs largos, peor para leer prosa.',
+  'settings.readingWidthHint': 'Cada opción es un ancho absoluto, así que los caracteres por línea no cambian con la pantalla: dentro del rango óptimo de lectura de 45–75 caracteres. «Completo» es la más ancha (50em) y se sale de ese rango: mejor para recorrer registros y diffs largos, peor para leer prosa.',
   'settings.readingWidthNarrow': 'Estrecho',
   'settings.readingWidthDefault': 'Normal',
   'settings.readingWidthWide': 'Ancho',
@@ -291,6 +291,7 @@ export const es = {
   'sidebar.new': 'Nueva',
   'sidebar.renameWorkspace': 'Renombrar espacio de trabajo',
   'sidebar.removeWorkspace': 'Quitar espacio de trabajo y archivar todas sus sesiones',
+  'sidebar.removeWorkspaceAction': 'Quitar',
   'sidebar.removeWorkspaceConfirm':
     '¿Quitar el espacio de trabajo «{name}» y archivar sus {count} sesiones? (No se borran los archivos locales; las sesiones se pueden restaurar desde la vista Archivadas).',
   'sidebar.noSessions': 'Sin sesiones',

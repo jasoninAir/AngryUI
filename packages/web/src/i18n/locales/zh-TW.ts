@@ -208,7 +208,7 @@ export const zhTW = {
   'skills.scopeGlobal': '全域',
   'skills.scopeWorkspace': '工作區',
   'settings.readingWidth': '閱讀寬度',
-  'settings.readingWidthHint': '每一檔都是絕對寬度，所以不管螢幕多大，每行字數都保持不變——前三檔落在蘋果建議的 45–75 字元區間。「全寬」是最寬的一檔（50em），越過了這個區間：掃長日誌和 diff 更合適，讀散文更費力。',
+  'settings.readingWidthHint': '每一檔都是絕對寬度，所以不管螢幕多大，每行字數都保持不變——前三檔落在 45–75 字元的舒適閱讀區間。「全寬」是最寬的一檔（50em），越過了這個區間：掃長日誌和 diff 更合適，讀散文更費力。',
   'settings.readingWidthNarrow': '窄',
   'settings.readingWidthDefault': '標準',
   'settings.readingWidthWide': '寬',
@@ -286,6 +286,7 @@ export const zhTW = {
   'sidebar.new': '新增',
   'sidebar.renameWorkspace': '重新命名工作區',
   'sidebar.removeWorkspace': '移除工作區並封存其下所有工作階段',
+  'sidebar.removeWorkspaceAction': '移除工作區',
   'sidebar.removeWorkspaceConfirm':
     '確定移除工作區「{name}」並封存其下全部 {count} 個工作階段嗎？（不會刪除本機程式碼檔案，可在「封存」檢視中恢復工作階段）',
   'sidebar.noSessions': '尚無工作階段',

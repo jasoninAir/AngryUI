@@ -1,96 +1,72 @@
 import { Volume2 } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useAppStore } from '../../stores/appStore';
-
-function Switch({
-  label,
-  checked,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  disabled: boolean;
-  onChange: (next: boolean) => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={`relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-40 ${
-        checked ? 'bg-accent' : 'bg-veil-strong'
-      }`}
-    >
-      <span
-        className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white transition-transform ${
-          checked ? 'translate-x-4' : 'translate-x-0'
-        }`}
-      />
-    </button>
-  );
-}
+import { M3Switch } from '../common/M3Switch';
 
 /** Sound alert preferences: a master switch, one switch per cue, and a volume. */
 export function SoundSettingsSection() {
   const t = useT();
   const settings = useAppStore((s) => s.soundSettings);
   const setSoundSettings = useAppStore((s) => s.setSoundSettings);
+  const volumePercent = Math.round(settings.volume * 100);
 
   return (
-    <div className="rounded-xl bg-canvas/40 p-3.5">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-ink">
-          <Volume2 className="h-3.5 w-3.5 text-accent" />
+    <section className="py-4">
+      <div className="mb-1 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-title-small font-medium text-on-surface">
+          <Volume2 className="h-4 w-4 text-primary" />
           {t('settings.sounds')}
         </div>
-        <Switch
+        <M3Switch
           label={t('settings.sounds')}
           checked={settings.enabled}
-          disabled={false}
           onChange={(enabled) => setSoundSettings({ enabled })}
         />
       </div>
-      <div className="mb-2 text-[0.6875rem] leading-relaxed text-ink-3">
+      <div className="mb-3 text-body-small leading-relaxed text-on-surface-variant">
         {t('settings.soundsHint')}
       </div>
-      <div className="space-y-2">
+      <div className="space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-ink-2">{t('settings.soundPermission')}</span>
-          <Switch
+          <span className="text-body-medium text-on-surface">{t('settings.soundPermission')}</span>
+          <M3Switch
             label={t('settings.soundPermission')}
+            size="sm"
             checked={settings.permission}
             disabled={!settings.enabled}
             onChange={(permission) => setSoundSettings({ permission })}
           />
         </div>
         <div className="flex items-center justify-between gap-3">
-          <span className="text-ink-2">{t('settings.soundCompletion')}</span>
-          <Switch
+          <span className="text-body-medium text-on-surface">{t('settings.soundCompletion')}</span>
+          <M3Switch
             label={t('settings.soundCompletion')}
+            size="sm"
             checked={settings.completion}
             disabled={!settings.enabled}
             onChange={(completion) => setSoundSettings({ completion })}
           />
         </div>
         <div className="flex items-center justify-between gap-3">
-          <span className="text-ink-2">{t('settings.soundVolume')}</span>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            step={5}
-            value={Math.round(settings.volume * 100)}
-            disabled={!settings.enabled}
-            aria-label={t('settings.soundVolume')}
-            onChange={(event) => setSoundSettings({ volume: Number(event.target.value) / 100 })}
-            className="h-1 w-32 accent-accent disabled:opacity-40"
-          />
+          <span className="text-body-medium text-on-surface">{t('settings.soundVolume')}</span>
+          <div className="flex items-center gap-2.5">
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={volumePercent}
+              disabled={!settings.enabled}
+              aria-label={t('settings.soundVolume')}
+              onChange={(event) => setSoundSettings({ volume: Number(event.target.value) / 100 })}
+              className="h-1.5 w-32 accent-primary disabled:opacity-38"
+            />
+            <span className="w-10 text-right text-label-medium tabular-nums text-on-surface-variant">
+              {volumePercent}%
+            </span>
+          </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

@@ -3,153 +3,192 @@
 @import "highlight.js/styles/github-dark.min.css";
 
 /*
- * Design tokens.
+ * Material Design 3 design tokens derived from the crimson logo seed.
  *
- * The console follows Apple's iOS 26 "Liquid Glass" language: one accent colour,
- * semantic surfaces instead of a raw palette, hairline separators, translucent
- * chrome floating above the content, and a single named type scale.
- *
- * Colours are declared once here and flipped by toggling `.light` on <html>.
- * Components must never hardcode a palette value — use the semantic tokens.
+ * Dark theme is declared in `@theme` as the baseline; `html.light` swaps in
+ * the light tonal palette. All components consume semantic M3 roles instead of
+ * raw palette literals.
  */
 @theme {
-  /* Dark is the base; `html.light` swaps in the light ramp. */
-  --color-canvas: #0b0b0d;
-  --color-surface: #2c2c2e;
-  --color-raised: #3a3a3c;
-  --color-fill: #3a3a3c;
-  /* The drawer sits between canvas and page: present, but never the focus. */
-  --color-drawer: #141416;
-  --color-ink: #ebebf5;
-  --color-ink-2: rgba(235, 235, 245, 0.62);
-  --color-ink-3: rgba(235, 235, 245, 0.32);
-  --color-line: rgba(235, 235, 245, 0.12);
-  --color-line-strong: rgba(235, 235, 245, 0.22);
-  /* Border for inset cards: a hairline, not a separator. */
-  --color-card-line: rgba(235, 235, 245, 0.09);
-  /*
-   * Page: the reading column is a physical layer beneath the chrome. It sits
-   * one step off the canvas so the elevation reads without a hard rule.
-   */
-  --color-page: #1c1c1e;
-  --color-page-inset: #ffffff;
-  /*
-   * Accent: the logo red, desaturated so large surfaces (message bubbles,
-   * buttons) stay calm. White text on it clears 4.5:1.
-   */
-  --color-accent: #be5754;
-  --color-on-accent: #ffffff;
-  --color-accent-soft: rgba(190, 87, 84, 0.18);
-  /* State colours: one per semantic role, flipped for the light theme. */
-  --color-danger: #ff453a;
-  --color-warning: #ff9f0a;
-  --color-success: #30d158;
-  /* Translucent overlays that must flip with the theme. */
-  --color-veil: rgba(235, 235, 245, 0.08);
-  --color-veil-strong: rgba(235, 235, 245, 0.14);
-  --color-track: rgba(235, 235, 245, 0.16);
-  /* The frosted material used by the top bar, composer and sheets. */
-  --color-glass: rgba(28, 28, 30, 0.72);
-  /* Scrollbar thumb and track: the thumb keeps 3:1 against the surface. */
-  --scrollbar-thumb: rgba(203, 213, 225, 0.38);
-  --scrollbar-track: transparent;
-  --color-glass-line: rgba(255, 255, 255, 0.16);
-  /* Panels that sit over static content get a denser, softer wash. */
-  --color-glass-frame: rgba(28, 28, 30, 0.9);
-  /* Dynamic viewport height driven by the Visual Viewport API hook in index.html.
-     Fallback chain: --vhp (js override) > 100dvh (CSS standard) > 100vh (legacy). */
-  --vhp: 100dvh;
-  /* Code surfaces — dark by default, flipped in the light theme below. */
-  --color-code-bg: #020617;
-  --color-code-line: rgba(255, 255, 255, 0.09);
-  --color-code-head: rgba(255, 255, 255, 0.045);
-  --color-code-ink: #cbd5e1;
-  --color-code-muted: #7c8794;
-  --color-inline-code-ink: #c9bdb2;
+  /* Primary (Crimson brand seed) */
+  --color-primary: #F5A9A4;
+  --color-on-primary: #5B1215;
+  --color-primary-container: #6F2527;
+  --color-on-primary-container: #FFDCD9;
 
-  /*
-   * Type scale, named after the Apple HIG text styles so every surface picks
-   * from one ladder instead of inventing pixel values:
-   *   Large Title 34 · Headline 17 · Subhead 15 · Body 16 · Footnote 13
-   *   Caption 1 12 · Caption 2 11 · Caption 3 10
-   */
-  --text-large-title: 2.125rem;
-  --text-title: 1.0625rem;
-  --text-subhead: 0.9375rem;
-  --text-body: 1rem;
-  --text-footnote: 0.8125rem;
-  --text-caption: 0.75rem;
-  --text-caption-2: 0.6875rem;
-  --text-caption-3: 0.625rem;
+  /* Secondary (Neutral warm slate for navigation selection & tonal controls) */
+  --color-secondary: #C9C5CE;
+  --color-on-secondary: #312F36;
+  --color-secondary-container: #343442;
+  --color-on-secondary-container: #F0EFF5;
+
+  /* Tertiary (Warm amber-ochre complement) */
+  --color-tertiary: #E2C28C;
+  --color-on-tertiary: #412D05;
+  --color-tertiary-container: #594319;
+  --color-on-tertiary-container: #FFDEA8;
+
+  /* Semantic states */
+  --color-error: #FF897D;
+  --color-on-error: #690005;
+  --color-error-container: #93000A;
+  --color-on-error-container: #FFDAD6;
+
+  --color-warning: #FFB866;
+  --color-on-warning: #492900;
+  --color-warning-container: #693C00;
+  --color-on-warning-container: #FFDCBE;
+
+  --color-success: #7DDA96;
+  --color-on-success: #003917;
+  --color-success-container: #005324;
+  --color-on-success-container: #C4F1CE;
+
+  /* Neutral surface hierarchy */
+  --color-surface: #17171D;
+  --color-surface-dim: #0D0D11;
+  --color-surface-container-lowest: #111116;
+  --color-surface-container-low: #0D0D11;
+  --color-surface-container: #22222B;
+  --color-surface-container-high: #2C2C37;
+  --color-surface-container-highest: #3B3B48;
+
+  --color-on-surface: #ECEBF0;
+  --color-on-surface-variant: #B8B6C4;
+  --color-outline: #8E8C9B;
+  --color-outline-variant: #444454;
+
+  /* Inverse surfaces (Snackbar & Plain Tooltip) */
+  --color-inverse-surface: #E6E5EA;
+  --color-inverse-on-surface: #2E2D33;
+  --color-inverse-primary: #9E2A2B;
+  --color-scrim: rgba(0, 0, 0, 0.52);
+
+  /* Code surfaces */
+  --color-code-bg: #101015;
+  --color-code-line: #31313E;
+  --color-code-head: #1C1C24;
+  --color-code-ink: #E4E4EC;
+  --color-code-muted: #9F9FAE;
+  --color-inline-code-ink: #E6E5EE;
+
+  /* Segmented control pills */
+  --color-segment-track: #16161C;
+  --color-segment-active: #383846;
+
+  /* Scrollbars */
+  --scrollbar-thumb: rgba(184, 182, 192, 0.36);
+  --scrollbar-track: transparent;
+
+  /* Dynamic viewport height driven by Visual Viewport API in boot.js */
+  --vhp: 100dvh;
+
+  /* Material Design 3 Type Scale (11px minimum floor) */
+  --text-headline-small: 1.5rem;
+  --text-title-large: 1.375rem;
+  --text-title-medium: 1rem;
+  --text-title-small: 0.875rem;
+  --text-body-large: 1rem;
+  --text-body-medium: 0.875rem;
+  --text-body-small: 0.75rem;
+  --text-label-large: 0.875rem;
+  --text-label-medium: 0.75rem;
+  --text-label-small: 0.6875rem;
+
+  /* Material Design 3 Elevation Shadows (Dark mode: stronger drop shadow + subtle rim) */
+  --shadow-level-1: 0 2px 6px rgb(0 0 0 / 0.36), 0 0 0 1px rgb(255 255 255 / 0.05);
+  --shadow-level-2: 0 6px 18px rgb(0 0 0 / 0.48), 0 0 0 1px rgb(255 255 255 / 0.07);
+  --shadow-level-3: 0 12px 32px rgb(0 0 0 / 0.62), 0 0 0 1px rgb(255 255 255 / 0.09);
+
+  /* Material Design 3 Motion Easing */
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized-decel: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-emphasized-accel: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/*
- * Light theme.
- *
- * Mirrors the iOS system palette: grouped canvas, white cards, and label
- * colours that step down from primary to tertiary.
- */
+/* Light theme tonal palette */
 html.light {
-  --color-canvas: #e8e8ec;
-  --color-surface: #ffffff;
-  --color-raised: #ffffff;
-  --color-fill: #e9e9ee;
-  /* The drawer is a low-saturation grey: it never competes with the page. */
-  --color-drawer: #eaeaef;
-  /* Light-theme page surface: pure white card */
-  --color-page: #ffffff;
-  --color-page-inset: #ffffff;
-  --color-ink: #1c1c1e;
-  --color-ink-2: rgba(60, 60, 67, 0.6);
-  --color-ink-3: rgba(60, 60, 67, 0.3);
-  --color-line: rgba(60, 60, 67, 0.16);
-  --color-line-strong: rgba(60, 60, 67, 0.28);
-  --color-card-line: rgba(0, 0, 0, 0.06);
-  --color-inline-code-ink: #6b5b52;
-  --color-accent: #a94f4c;
-  --color-on-accent: #ffffff;
-  --color-accent-soft: rgba(169, 79, 76, 0.12);
-  --color-danger: #d70015;
-  --color-warning: #a15c00;
-  --color-success: #1d8348;
-  --color-veil: rgba(60, 60, 67, 0.06);
-  --color-veil-strong: rgba(60, 60, 67, 0.12);
-  --color-track: rgba(60, 60, 67, 0.12);
-  --color-glass: rgba(255, 255, 255, 0.72);
-  --color-glass-line: rgba(255, 255, 255, 0.9);
-  --scrollbar-thumb: rgba(60, 60, 67, 0.34);
-  --color-glass-frame: rgba(255, 255, 255, 0.9);
-  /*
-   * Code surfaces flip to a light matte palette: the dark defaults above read
-   * as black islands on a pale page.
-   */
-  --color-code-bg: #f4f4f5;
-  --color-code-line: rgba(24, 27, 27, 0.08);
-  --color-code-head: rgba(24, 27, 27, 0.04);
-  --color-code-ink: #38383d;
-  --color-code-muted: #71717a;
+  color-scheme: light;
+
+  --color-primary: #9E2A2B;
+  --color-on-primary: #FFFFFF;
+  --color-primary-container: #F9E2E0;
+  --color-on-primary-container: #410C0E;
+
+  --color-secondary: #5E5A5E;
+  --color-on-secondary: #FFFFFF;
+  --color-secondary-container: #E9E6EB;
+  --color-on-secondary-container: #1E1C20;
+
+  --color-tertiary: #735A2E;
+  --color-on-tertiary: #FFFFFF;
+  --color-tertiary-container: #FFDEA8;
+  --color-on-tertiary-container: #271900;
+
+  --color-error: #C01818;
+  --color-on-error: #FFFFFF;
+  --color-error-container: #FFDAD6;
+  --color-on-error-container: #410002;
+
+  --color-warning: #8A5000;
+  --color-on-warning: #FFFFFF;
+  --color-warning-container: #FFDCBE;
+  --color-on-warning-container: #2C1600;
+
+  --color-success: #1B6D38;
+  --color-on-success: #FFFFFF;
+  --color-success-container: #C4F1CE;
+  --color-on-success-container: #00210B;
+
+  --color-surface: #FFFFFF;
+  --color-surface-dim: #DCDCE0;
+  --color-surface-container-lowest: #FFFFFF;
+  --color-surface-container-low: #F4F4F7;
+  --color-surface-container: #EFEFF3;
+  --color-surface-container-high: #EAEAF0;
+  --color-surface-container-highest: #DFDFE7;
+
+  --color-on-surface: #1C1B1F;
+  --color-on-surface-variant: #4E4C54;
+  --color-outline: #76747D;
+  --color-outline-variant: #D4D2DA;
+
+  --color-inverse-surface: #313036;
+  --color-inverse-on-surface: #F4F2F7;
+  --color-inverse-primary: #F5A9A4;
+  --color-scrim: rgba(0, 0, 0, 0.36);
+
+  --color-code-bg: #F5F5F7;
+  --color-code-line: #E0E0E5;
+  --color-code-head: #EBEBEF;
+  --color-code-ink: #26262B;
+  --color-code-muted: #60606B;
+  --color-inline-code-ink: #2B2A30;
+
+  --color-segment-track: #DCDCE4;
+  --color-segment-active: #FFFFFF;
+
+  --shadow-level-1: 0 1px 2px rgb(0 0 0 / 0.10), 0 1px 3px 1px rgb(0 0 0 / 0.06);
+  --shadow-level-2: 0 2px 6px rgb(0 0 0 / 0.10), 0 4px 12px rgb(0 0 0 / 0.06);
+  --shadow-level-3: 0 6px 16px rgb(0 0 0 / 0.14), 0 2px 6px rgb(0 0 0 / 0.08);
+
+  --scrollbar-thumb: rgba(78, 76, 84, 0.34);
 }
 
 :root {
   color-scheme: dark;
   --font-sans:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
-    'Microsoft YaHei', Roboto, Helvetica, Arial, sans-serif;
+    'Roboto', 'Noto Sans', 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', system-ui, sans-serif;
   --font-mono:
-    ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
-}
-
-html.light {
-  color-scheme: light;
+    'Roboto Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 html,
 body,
 #root {
   height: 100%;
-  /* The shell is a fixed surface sized to the visual viewport (see
-     `.app-shell`), so the document itself never needs a height of its own
-     and never scrolls. */
   width: 100%;
   max-width: 100vw;
   overflow: hidden;
@@ -157,15 +196,6 @@ body,
   -webkit-tap-highlight-color: transparent;
 }
 
-/*
- * The app shell covers exactly the visible region.
- *
- * `--vhp` is the height of the visible region (layout viewport minus the
- * keyboard and the Safari toolbar); `--vv-top` is how far Safari has panned
- * that region down inside the layout viewport when it reveals the caret.
- * Sizing and positioning the shell from those two numbers keeps the composer
- * flush against the keyboard and stops the whole page from jumping up.
- */
 .app-shell {
   position: fixed;
   left: 0;
@@ -177,170 +207,102 @@ body,
 body {
   margin: 0;
   font-family: var(--font-sans);
-  /* No font-size: inherit the browser default so OS text scaling applies. */
   line-height: 1.6;
-  letter-spacing: -0.005em;
-  color: var(--color-ink);
-  /* A soft wallpaper gives the translucent chrome something to refract. */
-  background-color: var(--color-canvas);
-  background-image:
-    radial-gradient(90rem 42rem at 8% -12%, rgba(190, 87, 84, 0.13), transparent 62%),
-    radial-gradient(72rem 38rem at 106% 2%, rgba(112, 104, 196, 0.09), transparent 58%);
+  letter-spacing: 0;
+  color: var(--color-on-surface);
+  background-color: var(--color-surface-container-low);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-html.light body {
-  background-image:
-    radial-gradient(90rem 42rem at 8% -12%, rgba(169, 79, 76, 0.09), transparent 62%),
-    radial-gradient(72rem 38rem at 106% 2%, rgba(112, 104, 196, 0.07), transparent 58%);
-}
-
 ::selection {
-  background: rgba(190, 87, 84, 0.3);
+  background: color-mix(in srgb, var(--color-primary) 26%, transparent);
 }
 
-/*
- * Focus rings stay on buttons and switches. Text fields show a caret instead,
- * so an extra accent outline on top of the input's own border reads as a
- * duplicate frame (Apple HIG draws focus rings on controls, not on text entry).
- */
-:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-  border-radius: 6px;
-}
-
-input:focus-visible,
-textarea:focus-visible {
-  outline: none;
-}
-
-/*
- * The frosted material. Chrome sits above the content and lets it show
- * through, with a hairline highlight along the top edge.
- *
- * The blur is applied through Tailwind's own `backdrop-*` utilities on
- * purpose: writing `backdrop-filter` by hand in this file makes the build
- * drop the unprefixed property and keep only `-webkit-backdrop-filter`,
- * which modern Chrome ignores (Safari still honours the alias, so the
- * effect used to appear on iPhones only).
- */
-.glass {
-  background: var(--color-glass);
-  @apply backdrop-blur-xl backdrop-saturate-[1.8];
-}
-
-/* Browsers without backdrop filters get an opaque surface instead. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass {
-    background: var(--color-canvas);
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
   }
 }
 
-/*
- * Frosted material for containers that hold an editable control.
- *
- * The blur lives on ::before, not on the container itself, so the textarea is
- * not a descendant of a `backdrop-filter` layer. On iOS the composer kept
- * painting the text it had before the keyboard appeared: characters appeared
- * only after the keyboard was dismissed, because the filtered layer was not
- * repainted when the visual viewport changed. Same pixels, one less failure
- * mode.
- */
-.glass-behind {
-  position: relative;
-  isolation: isolate;
-}
+/* M3 State Layers & Touch Targets */
+@layer utilities {
+  .m3-state-surface {
+    transition:
+      background-color 150ms var(--ease-standard),
+      color 150ms var(--ease-standard),
+      border-color 150ms var(--ease-standard),
+      transform 120ms var(--ease-standard);
+  }
+  .m3-state-surface:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--color-on-surface) 8%, transparent);
+  }
+  .m3-state-surface:active:not(:disabled) {
+    background-color: color-mix(in srgb, var(--color-on-surface) 12%, transparent);
+  }
 
-.glass-behind::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: var(--color-glass);
-  border-top: 0.5px solid var(--color-line);
-  box-shadow:
-    inset 0 0.5px 0 var(--color-glass-line),
-    inset 0 -0.5px 0 rgba(0, 0, 0, 0.12);
-  @apply backdrop-blur-xl backdrop-saturate-[1.8];
-}
+  .m3-state-primary {
+    transition:
+      filter 150ms var(--ease-standard),
+      background-color 150ms var(--ease-standard),
+      transform 120ms var(--ease-standard);
+  }
+  .m3-state-primary:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+  .m3-state-primary:active:not(:disabled) {
+    filter: brightness(0.95);
+    transform: scale(0.98);
+  }
 
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass-behind::before {
-    background: var(--color-canvas);
+  .m3-state-tonal {
+    transition:
+      filter 150ms var(--ease-standard),
+      background-color 150ms var(--ease-standard),
+      box-shadow 150ms var(--ease-standard),
+      transform 120ms var(--ease-standard);
+  }
+  .m3-state-tonal:hover:not(:disabled) {
+    filter: brightness(0.97);
+  }
+  .m3-state-tonal:active:not(:disabled) {
+    filter: brightness(0.93);
+    transform: scale(0.98);
+  }
+
+  @media (pointer: coarse) {
+    .m3-touch {
+      min-width: 48px;
+      min-height: 48px;
+    }
+    .m3-touch-y {
+      min-height: 48px;
+    }
   }
 }
 
-.glass-frame {
-  background: var(--color-drawer);
-  backdrop-filter: saturate(160%) blur(30px);
-  -webkit-backdrop-filter: saturate(160%) blur(30px);
-}
-
-.glass-edge {
-  box-shadow:
-    inset 0 0.5px 0 var(--color-glass-line),
-    inset 0 -0.5px 0 rgba(0, 0, 0, 0.12);
-}
-
-/*
- * The chat column is a "page" inside chrome. It floats above the wallpaper
- * with a soft outer shadow and no inner rules, so the transition is felt
- * as elevation rather than a line.
- */
-/*
- * The conversation is a tool surface, not a page of an article: there is no
- * card, no paper edge and no floating sheet in the middle of the window.
- * The whole right-hand column *is* the reading area and is painted with
- * `--color-page`; only the text measure is capped so lines stay readable.
- */
+/* Readable measure for chat content */
 .chat-page {
   width: 100%;
-  /*
-   * The measure follows Apple's 45–75 characters-per-line guidance.
-   * `--reading-measure` is published by the store (28em / 34em / 42em ≈
-   * 52 / 64 / 78 characters) and can be changed in Settings.
-   */
   max-width: var(--reading-measure, 34em);
   margin-inline: auto;
 }
 
-/*
- * Process traces (thinking, tool calls) read as footnotes: a hairline timeline
- * on the left and small letter-spaced labels, the way macOS Notes marks
- * secondary detail without giving it visual weight.
- */
+/* Process traces (thinking, tool calls) */
 .trace {
   position: relative;
   padding-left: 16px;
-  border-left: 1px solid var(--color-line);
+  border-left: 1px solid var(--color-outline-variant);
 }
 
-.kicker {
-  font-size: 0.625rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--color-ink-3);
-}
-
-/*
- * Row actions (rename / archive / delete) stay out of the way until the row is
- * hovered: the strip is parked to the right and clipped by the row, then slides
- * back in. A gradient under the strip fades the label instead of covering it.
- * Touch devices have no hover, so the actions fall back to their normal
- * in-flow position there.
- */
+/* Row hover actions (slide in on hover, always visible on touch) */
 .hover-actions {
-  transition: transform 200ms cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform 200ms var(--ease-standard);
 }
 
 .hover-fade {
-  /* Only the transition lives here: the opacity itself is a Tailwind utility so
-   * the `group-hover:opacity-100` variant can win over it. */
-  transition: opacity 160ms ease-out;
+  transition: opacity 160ms var(--ease-standard);
 }
 
 @media (hover: none) and (pointer: coarse) {
@@ -354,21 +316,14 @@ textarea:focus-visible {
   }
 }
 
-/*
- * iOS Safari zooms into a form control whose font-size is under 16px. Zoom is
- * now available to users, so keep controls at the base size to avoid that
- * involuntary jump while typing.
- */
+/* Prevent iOS Safari zoom when focusing inputs below 16px */
 input,
 select,
 textarea {
   font-size: max(1rem, 16px);
 }
 
-/*
- * Native modal dialogs. The panel styles itself, so the UA box is reset; the
- * top layer, focus trap and inert background come from showModal().
- */
+/* Native modal dialogs with M3 scrim & entrance motion */
 dialog {
   margin: 0;
   padding: 0;
@@ -379,45 +334,55 @@ dialog {
   max-height: none;
   background: transparent;
   color: inherit;
+  opacity: 0;
+  transform: translateY(8px) scale(0.985);
+  transition:
+    opacity 200ms var(--ease-emphasized-decel),
+    transform 220ms var(--ease-emphasized-decel),
+    display 220ms allow-discrete,
+    overlay 220ms allow-discrete;
+}
+
+dialog[open] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
 }
 
 dialog::backdrop {
-  background: rgb(0 0 0 / 0.45);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: var(--color-scrim);
+  opacity: 0;
+  transition:
+    opacity 200ms var(--ease-emphasized-decel),
+    display 200ms allow-discrete,
+    overlay 200ms allow-discrete;
 }
 
-/* Side panels blur the page into a canvas-toned wash instead of darkening it. */
-dialog.canvas-backdrop::backdrop {
-  background: color-mix(in oklab, var(--color-canvas) 85%, transparent);
-  backdrop-filter: blur(28px);
-  -webkit-backdrop-filter: blur(28px);
+dialog[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog[open]::backdrop {
+    opacity: 0;
+  }
 }
 
 .safe-top {
   padding-top: env(safe-area-inset-top, 0px);
 }
 
-/*
- * Clearance for the floating title bar. The bar is absolutely positioned
- * over the conversation, so the scroll area has to start below it — the
- * inset included, because the bar sits under the notch.
- */
-.below-topbar {
-  padding-top: calc(env(safe-area-inset-top, 0px) + 3rem);
-}
-
 .safe-bottom {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
 }
 
-/*
- * Scrollbars
- *
- * The standard properties come first: `scrollbar-color` paints the thumb and
- * the track, `scrollbar-width` sets the thickness. The WebKit pseudo
- * elements stay as a fallback for engines without `scrollbar-color`.
- */
+/* Scrollbars */
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
@@ -437,13 +402,6 @@ dialog.canvas-backdrop::backdrop {
   background: var(--scrollbar-track);
 }
 
-/*
- * Auto-hiding scrollbars.
- *
- * The thumb stays invisible until the element reports that the user is
- * scrolling, so an idle pane shows no scrollbar at all. The gutter keeps
- * its width throughout, so revealing the thumb shifts nothing.
- */
 [data-autohide-scrollbar] {
   scrollbar-color: transparent transparent;
 }
@@ -460,35 +418,13 @@ dialog.canvas-backdrop::backdrop {
   background: var(--scrollbar-thumb);
 }
 
-/* Engines that know `scrollbar-width` but not `scrollbar-color` would
-   otherwise drop the custom thumb; let them keep the WebKit rules. */
 @supports not (scrollbar-color: auto) {
   * {
     scrollbar-width: auto;
   }
 }
 
-/*
- * Touch targets
- *
- * WCAG 2.5.8 wants every control to be at least 24×24 CSS pixels, and a
- * fingertip wants 44×44. The controls here are already 28px or bigger, so
- * only the primary icon buttons grow — and only where a finger is used.
- */
-@media (pointer: coarse) {
-  .touch-44 {
-    min-height: 44px;
-    min-width: 44px;
-  }
-}
-
-/*
- * Disclosures
- *
- * The native marker is hidden because every disclosure draws its own
- * chevron — the guidance asks for an explicit directional cue when the
- * triangle is gone.
- */
+/* Disclosures */
 summary {
   list-style: none;
 }
@@ -497,25 +433,32 @@ summary::-webkit-details-marker {
   display: none;
 }
 
-/*
- * Native popovers
- *
- * The UA sheet places every popover in the centre of the viewport
- * (`inset: 0; margin: auto`). Menus and autocomplete panels are placed by
- * script instead, so those defaults have to go.
- */
+/* Native popovers with M3 menu entrance */
 .popover-anchored {
   margin: 0;
   inset: auto;
   position: fixed;
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 160ms var(--ease-emphasized-decel),
+    transform 180ms var(--ease-emphasized-decel),
+    display 180ms allow-discrete,
+    overlay 180ms allow-discrete;
 }
 
-/*
- * Motion
- *
- * Users who ask the system for less motion get none: transitions and
- * keyframe animations are cut short everywhere, spinners included.
- */
+.popover-anchored:popover-open {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@starting-style {
+  .popover-anchored:popover-open {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -527,13 +470,7 @@ summary::-webkit-details-marker {
   }
 }
 
-/*
- * Code blocks in light mode.
- * highlight.js ships a dark theme and its rules are unlayered, so they would
- * otherwise beat the Tailwind utilities that read our code tokens. Re-tint the
- * token classes so the syntax colours stay readable on the pale surface, and
- * drop the theme's own black plate — the wrapper already carries the colour.
- */
+/* Light-mode highlight.js token re-tint */
 html.light .code-block .hljs,
 html.light .code-block code {
   color: var(--color-code-ink) !important;
@@ -553,7 +490,7 @@ html.light .code-block .hljs-subst,
 html.light .code-block .hljs-selector-class,
 html.light .code-block .hljs-property,
 html.light .code-block .hljs-deletion {
-  color: #a94f4c !important;
+  color: #9E2A2B !important;
 }
 html.light .code-block .hljs-comment,
 html.light .code-block .hljs-quote,
@@ -579,18 +516,13 @@ html.light .code-block .hljs-regexp,
 html.light .code-block .hljs-link,
 html.light .code-block .hljs-selector-tag,
 html.light .code-block .hljs-selector-id {
-  color: #3d6a8a !important;
+  color: #2D5E7E !important;
 }
 html.light .code-block .hljs-addition {
-  color: #2f6b3f !important;
+  color: #1B6D38 !important;
 }
 
-/*
- * Loading mark — kept in sync with the boot splash in index.html.
- *
- * The logo breathes while a thin accent arc turns around it: the mark stays
- * recognisable, and the motion says "working" without a spinner cut-out.
- */
+/* Loading mark — kept in sync with the boot splash in index.html */
 .logo-loader {
   position: relative;
   display: inline-grid;
@@ -606,9 +538,9 @@ html.light .code-block .hljs-addition {
 .logo-loader-arc {
   position: absolute;
   inset: -7px;
-  border: 1.5px solid transparent;
-  border-top-color: var(--color-accent);
-  border-right-color: color-mix(in oklab, var(--color-accent) 35%, transparent);
+  border: 2px solid transparent;
+  border-top-color: var(--color-primary);
+  border-right-color: color-mix(in oklab, var(--color-primary) 35%, transparent);
   border-radius: 9999px;
   animation: logo-arc 1.4s linear infinite;
 }
@@ -631,19 +563,6 @@ html.light .code-block .hljs-addition {
   }
 }
 
-@keyframes logo-fade {
-  to {
-    opacity: 0;
-    visibility: hidden;
-  }
-}
-
-/*
- * Visually hidden
- *
- * The page still needs a real heading for screen readers and for the
- * document outline, even when the design does not show one.
- */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -656,25 +575,20 @@ html.light .code-block .hljs-addition {
   border-width: 0;
 }
 
-/*
- * Reading outline
- *
- * Headings keep a gap below the top bar when the outline jumps to them, and
- * the target flashes briefly so the eye finds it in a long reply.
- */
+/* Reading outline */
 .markdown-body :is(h1, h2, h3) {
-  scroll-margin-top: 5rem;
+  scroll-margin-top: 1.25rem;
 }
 
 .outline-flash {
-  border-radius: 6px;
-  animation: outline-flash 1s ease-out;
+  border-radius: 8px;
+  animation: outline-flash 1s var(--ease-standard);
 }
 
 @keyframes outline-flash {
   0%,
   35% {
-    background-color: var(--color-accent-soft);
+    background-color: var(--color-surface-container-high);
   }
   100% {
     background-color: transparent;
@@ -684,15 +598,15 @@ html.light .code-block .hljs-addition {
 @media (prefers-reduced-motion: reduce) {
   .outline-flash {
     animation: none;
-    background-color: var(--color-accent-soft);
+    background-color: var(--color-surface-container-high);
   }
 }
 
-/* Prose refinement for mobile markdown */
+/* Prose refinement */
 .markdown-body {
-  font-size: var(--text-body);
+  font-size: var(--text-body-large);
   line-height: 1.7;
-  color: var(--color-ink);
+  color: var(--color-on-surface);
 }
 
 .markdown-body p {
@@ -703,21 +617,39 @@ html.light .code-block .hljs-addition {
 .markdown-body h2,
 .markdown-body h3 {
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
   line-height: 1.35;
-  margin: 1.5em 0 0.5em;
+  margin: 1.4em 0 0.5em;
+  color: var(--color-on-surface);
 }
 
 .markdown-body h1 {
-  font-size: 1.35em;
+  font-size: 1.375rem;
 }
 
 .markdown-body h2 {
-  font-size: 1.18em;
+  font-size: 1.125rem;
 }
 
 .markdown-body h3 {
-  font-size: 1.05em;
+  font-size: 1rem;
+}
+
+.markdown-body.markdown-compact {
+  font-size: var(--text-body-small);
+  line-height: 1.55;
+}
+
+.markdown-body.markdown-compact h1 {
+  font-size: 0.9375rem;
+}
+
+.markdown-body.markdown-compact h2 {
+  font-size: 0.875rem;
+}
+
+.markdown-body.markdown-compact h3 {
+  font-size: 0.8125rem;
 }
 
 .markdown-body ul,
@@ -727,12 +659,12 @@ html.light .code-block .hljs-addition {
 }
 
 .markdown-body li {
-  margin: 0.22em 0;
+  margin: 0.25em 0;
 }
 
 .markdown-body a {
-  color: var(--color-accent);
-  text-decoration-color: rgba(190, 87, 84, 0.35);
+  color: var(--color-primary);
+  text-decoration-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
   text-underline-offset: 3px;
 }
 
@@ -742,13 +674,14 @@ html.light .code-block .hljs-addition {
 
 .markdown-body code {
   font-family: var(--font-mono);
-  font-size: 0.86em;
+  font-size: 0.875em;
 }
 
 .markdown-body :not(pre) > code {
-  background: var(--color-veil);
+  background: var(--color-surface-container);
+  color: var(--color-inline-code-ink);
   border-radius: 4px;
-  padding: 0.1em 0.35em;
+  padding: 0.12em 0.4em;
 }
 
 .markdown-body table {
@@ -759,12 +692,12 @@ html.light .code-block .hljs-addition {
 
 .markdown-body th,
 .markdown-body td {
-  border: 1px solid var(--color-line);
-  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--color-outline-variant);
+  padding: 0.5rem 0.75rem;
   text-align: left;
 }
 
 .markdown-body th {
-  background: var(--color-veil);
+  background: var(--color-surface-container);
   font-weight: 600;
 }

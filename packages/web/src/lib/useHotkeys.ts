@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useAppStore } from '../stores/appStore';
 import { matchHotkey, type HotkeyId } from './hotkeys';
-import { useMediaQuery } from './useMediaQuery';
+import { useIsDesktopBrowser } from './device';
 
 /** Drawers only dock on wide screens; below that a hotkey just opens them. */
 const WIDE_QUERY = '(min-width: 1024px)';
@@ -68,7 +68,7 @@ function runHotkey(id: HotkeyId): void {
  * pointer is a mouse or a trackpad.
  */
 export function useHotkeys(): void {
-  const isDesktop = useMediaQuery('(hover: hover) and (pointer: fine)');
+  const isDesktop = useIsDesktopBrowser();
 
   useEffect(() => {
     if (!isDesktop) return;

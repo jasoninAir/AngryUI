@@ -212,7 +212,7 @@ export const ja = {
   'skills.scopeGlobal': 'グローバル',
   'skills.scopeWorkspace': 'ワークスペース',
   'settings.readingWidth': 'reading width',
-  'settings.readingWidthHint': 'どの設定も絶対幅なので、画面が変わっても1行の文字数は変わりません（45〜75文字、Apple が推奨する範囲）。「全幅」は最も広く 50em で、この範囲から外れます。長いログや diff の走査には向きますが、文章の読み心地は落ちます。',
+  'settings.readingWidthHint': 'どの設定も絶対幅なので、画面が変わっても1行の文字数は変わりません（読みやすい 45〜75 文字の範囲）。「全幅」は最も広く 50em で、この範囲から外れます。長いログや diff の走査には向きますが、文章の読み心地は落ちます。',
   'settings.readingWidthNarrow': '\u7d5e\u3044',
   'settings.readingWidthDefault': '\u6a29\u6e96',
   'settings.readingWidthWide': '\u5e45\u3044',
@@ -290,6 +290,7 @@ export const ja = {
   'sidebar.new': '新規',
   'sidebar.renameWorkspace': 'ワークスペース名を変更',
   'sidebar.removeWorkspace': 'ワークスペースを削除して配下の全セッションをアーカイブ',
+  'sidebar.removeWorkspaceAction': '削除',
   'sidebar.removeWorkspaceConfirm':
     'ワークスペース「{name}」を削除し、配下の {count} 件のセッションをすべてアーカイブしますか？（ローカルのコードファイルは削除されません。セッションは「アーカイブ」ビューから復元できます）',
   'sidebar.noSessions': 'セッションなし',

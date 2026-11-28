@@ -1,5 +1,7 @@
-import { Bot, Keyboard, RefreshCw, Server, SlidersHorizontal, X, type LucideIcon } from 'lucide-react';
+import { useEffect } from 'react';
+import { Bot, Keyboard, Server, SlidersHorizontal, X, type LucideIcon } from 'lucide-react';
 import { useT, type MessageKey } from '../../i18n';
+import { resolveSettingsTab, useIsDesktopBrowser } from '../../lib/device';
 import { useModalDialog } from '../../lib/useModalDialog';
 import { useAppStore, type SettingsTab } from '../../stores/appStore';
 import { SettingsAgentSection } from './SettingsAgentSection';
@@ -18,8 +20,16 @@ export function SettingsModal() {
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
   const settingsTab = useAppStore((s) => s.settingsTab);
   const setSettingsTab = useAppStore((s) => s.setSettingsTab);
-  const refreshHealth = useAppStore((s) => s.refreshHealth);
   const dialogRef = useModalDialog<HTMLDialogElement>(settingsOpen);
+  const isDesktop = useIsDesktopBrowser();
+  const activeTab = resolveSettingsTab(settingsTab, isDesktop);
+  const visibleTabs = isDesktop ? TABS : TABS.filter((tab) => tab.id !== 'shortcuts');
+
+  useEffect(() => {
+    if (!isDesktop && settingsTab === 'shortcuts') {
+      setSettingsTab('general');
+    }
+  }, [isDesktop, settingsTab, setSettingsTab]);
 
   if (!settingsOpen) return null;
 
@@ -33,29 +43,30 @@ export function SettingsModal() {
       onClick={(e) => {
         if (e.target === dialogRef.current) setSettingsOpen(false);
       }}
-      className="fixed inset-0 m-0 flex h-full max-h-none w-full max-w-none items-end justify-center bg-transparent p-0 sm:items-center"
+      className="fixed inset-0 m-0 flex h-full max-h-none w-full max-w-none items-end justify-center bg-transparent p-0 sm:items-center sm:p-4"
     >
-      <div className="safe-bottom flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl bg-surface shadow-2xl shadow-black/50 sm:rounded-2xl">
-        <div className="flex items-center justify-between px-5 py-3.5">
-          <div className="flex items-center gap-2">
-            <Server className="h-4 w-4 text-accent" />
-            <h3 className="text-[0.8125rem] font-medium tracking-tight text-ink">
+      <div className="safe-bottom flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-surface-container-high shadow-level-3 sm:rounded-[28px]">
+        <div className="flex items-center justify-between px-6 pt-5 pb-3">
+          <div className="flex items-center gap-2.5">
+            <Server className="h-5 w-5 text-primary" />
+            <h3 className="text-title-large font-medium text-on-surface">
               {t('settings.title')}
             </h3>
           </div>
           <button
             type="button"
             onClick={() => setSettingsOpen(false)}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-ink-3 transition-colors hover:bg-veil hover:text-ink"
+            className="m3-touch m3-state-surface flex h-10 w-10 items-center justify-center rounded-full text-on-surface-variant"
             aria-label={t('settings.close')}
           >
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div role="tablist" className="flex items-center gap-1 px-3 py-2">
-          {TABS.map((tab) => {
-            const selected = settingsTab === tab.id;
+        {/* M3 Primary Tabs */}
+        <div role="tablist" className="flex items-center border-b border-outline-variant px-2">
+          {visibleTabs.map((tab) => {
+            const selected = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
@@ -63,33 +74,35 @@ export function SettingsModal() {
                 role="tab"
                 aria-selected={selected}
                 onClick={() => setSettingsTab(tab.id)}
-                className={`flex min-h-[32px] flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-[0.6875rem] transition-colors ${
+                className={`relative flex min-h-[48px] flex-1 items-center justify-center gap-2 px-2 text-title-small font-medium transition-colors ${
                   selected
-                    ? 'bg-veil-strong text-ink'
-                    : 'text-ink-3 hover:bg-veil hover:text-ink-2'
+                    ? 'text-primary'
+                    : 'm3-state-surface text-on-surface-variant'
                 }`}
               >
-                <tab.icon className="h-3.5 w-3.5 shrink-0" />
+                <tab.icon className="h-4 w-4 shrink-0" />
                 <span className="truncate">{t(tab.label)}</span>
+                {selected && (
+                  <span className="absolute right-4 bottom-0 left-4 h-[3px] rounded-t-full bg-primary" />
+                )}
               </button>
             );
           })}
         </div>
 
-        <div className="space-y-3 overflow-y-auto p-4 text-xs">
-          {settingsTab === 'general' && <SettingsGeneralSection />}
-          {settingsTab === 'agent' && <SettingsAgentSection />}
-          {settingsTab === 'shortcuts' && <SettingsShortcutsSection />}
+        <div className="flex-1 divide-y divide-outline-variant/60 overflow-y-auto px-6 py-4 text-body-medium">
+          {activeTab === 'general' && <SettingsGeneralSection />}
+          {activeTab === 'agent' && <SettingsAgentSection />}
+          {isDesktop && activeTab === 'shortcuts' && <SettingsShortcutsSection />}
         </div>
 
-        <div className="flex justify-end gap-2 p-3">
+        <div className="flex justify-end border-t border-outline-variant/60 px-6 pt-3 pb-4">
           <button
             type="button"
-            onClick={() => void refreshHealth()}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-accent px-4 text-xs font-medium text-on-accent hover:brightness-110"
+            onClick={() => setSettingsOpen(false)}
+            className="m3-touch m3-state-surface min-h-[40px] rounded-full px-5 text-label-large font-medium text-primary"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
-            {t('settings.redetect')}
+            {t('common.close')}
           </button>
         </div>
       </div>

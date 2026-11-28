@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { ShieldOff } from 'lucide-react';
+import { RefreshCw, ShieldOff } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useAppStore } from '../../stores/appStore';
+import { M3Switch } from '../common/M3Switch';
 import { ScrollablePre } from '../markdown/ScrollablePre';
 
 /** The agent branch: permissions, defaults and the ACP connection details. */
@@ -69,23 +70,29 @@ export function SettingsAgentSection() {
 
   return (
     <>
-      <div className="rounded-xl bg-canvas/40 p-3.5">
-        <div className="mb-2 text-ink">{t('settings.defaultsTitle')}</div>
-        <div className="mb-2 text-[0.6875rem] leading-relaxed text-ink-3">
+      <section className="py-4 first:pt-0">
+        <div className="mb-1 text-title-small font-medium text-on-surface">
+          {t('settings.defaultsTitle')}
+        </div>
+        <div className="mb-3 text-body-small leading-relaxed text-on-surface-variant">
           {t('settings.defaultsHint')}
         </div>
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           {catalogOptions.map((option) => (
             <div key={option.id} className="flex items-center justify-between gap-3">
-              <span className="shrink-0 text-[0.6875rem] text-ink-3">
+              <label
+                htmlFor={`default-opt-${option.id}`}
+                className="w-24 shrink-0 text-label-large text-on-surface-variant"
+              >
                 {defaultOptionLabel(option.id, option.name)}
-              </span>
+              </label>
               <select
+                id={`default-opt-${option.id}`}
                 value={draftDefaults[option.id] ?? ''}
                 onChange={(e) =>
                   setDraftDefaults((prev) => ({ ...prev, [option.id]: e.target.value }))
                 }
-                className="min-w-0 flex-1 rounded-md border border-line bg-surface px-2 py-1.5 text-[0.6875rem] text-ink outline-none"
+                className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-container-lowest px-3 py-2 text-body-medium text-on-surface transition-shadow focus:border-outline focus:shadow-level-1 focus:outline-none"
               >
                 <option value="">{t('settings.followCli')}</option>
                 {option.options.map((opt) => (
@@ -97,103 +104,115 @@ export function SettingsAgentSection() {
             </div>
           ))}
           {catalogOptions.length === 0 && (
-            <div className="text-[0.6875rem] text-ink-3">{t('settings.noCatalog')}</div>
+            <div className="text-body-small text-on-surface-variant">{t('settings.noCatalog')}</div>
           )}
         </div>
-        <div className="mt-3 flex items-center justify-end gap-2">
-          {savedHint && <span className="text-[0.6875rem] text-success">{savedHint}</span>}
+        <div className="mt-4 flex items-center justify-end gap-3">
+          {savedHint && <span className="text-label-medium font-medium text-success">{savedHint}</span>}
           <button
             type="button"
             disabled={savingDefaults}
             onClick={() => void saveDefaults()}
-            className="rounded-md border border-line px-2.5 py-1 text-[0.6875rem] text-ink-2 transition-colors hover:bg-veil hover:text-ink disabled:opacity-50"
+            className="m3-touch m3-state-primary min-h-[40px] rounded-full bg-primary px-5 text-label-large font-medium text-on-primary disabled:bg-on-surface/12 disabled:text-on-surface/38"
           >
             {t('settings.saveDefaults')}
           </button>
         </div>
-      </div>
+      </section>
 
-      <div className="rounded-xl bg-canvas/40 p-3.5">
+      <section className="py-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-ink">
-              <ShieldOff className="h-3.5 w-3.5 text-warning" />
+            <div className="flex items-center gap-2 text-title-small font-medium text-on-surface">
+              <ShieldOff className="h-4 w-4 text-warning" />
               {t('settings.skipAll')}
             </div>
-            <div className="mt-1 text-[0.6875rem] leading-relaxed text-ink-3">
+            <div className="mt-1 text-body-small leading-relaxed text-on-surface-variant">
               {t('settings.skipAllHint')}
             </div>
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={skipPermissions}
-            aria-label={t('settings.skipAll')}
+          <M3Switch
+            label={t('settings.skipAll')}
+            checked={skipPermissions}
             disabled={saving}
-            onClick={() => void toggleSkipPermissions()}
-            className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${
-              skipPermissions ? 'bg-accent' : 'bg-raised'
-            }`}
-          >
-            <span
-              className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${
-                skipPermissions ? 'left-[22px]' : 'left-0.5'
-              }`}
-            />
-          </button>
+            onChange={() => void toggleSkipPermissions()}
+          />
         </div>
-        <div className="mt-2 text-[0.6875rem] text-ink-3">
+        <div className="mt-2 text-body-small text-on-surface-variant">
           {skipPermissions ? t('settings.skipOn') : t('settings.skipOff')}
         </div>
-        {error && <div className="mt-1 text-[0.6875rem] text-danger">{error}</div>}
-      </div>
+        {error && <div className="mt-1.5 text-body-small text-error">{error}</div>}
+      </section>
 
       {health?.agyBinPath && (
-        <div className="rounded-xl bg-canvas/40 p-3.5">
-          <div className="mb-1 text-ink-3">{t('settings.agyPath')}</div>
-          <div className="break-all font-mono text-[0.6875rem] text-ink-2">
+        <section className="py-4">
+          <div className="mb-1 text-label-medium text-on-surface-variant">
+            {t('settings.agyPath')}
+          </div>
+          <div className="break-all font-mono text-body-small text-on-surface">
             {health.agyBinPath}
           </div>
-        </div>
+        </section>
       )}
 
-      <div className="grid grid-cols-2 gap-y-2 rounded-xl bg-canvas/40 p-3.5">
-        <div className="text-ink-3">{t('settings.wsStatus')}</div>
-        <div className="text-right font-mono text-ink">{wsStatus}</div>
-        <div className="text-ink-3">{t('settings.agentServer')}</div>
-        <div className="text-right font-medium text-ink">
-          {health?.agentInfo
-            ? `${health.agentInfo.name} v${health.agentInfo.version}`
-            : t('settings.unknown')}
+      <section className="py-4">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <span className="text-title-small font-medium text-on-surface">
+            {t('settings.healthTitle')}
+          </span>
+          <button
+            type="button"
+            onClick={() => void refreshHealth()}
+            className="m3-touch-y m3-state-surface inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-surface-container px-3.5 text-label-medium font-medium text-primary"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            {t('settings.redetect')}
+          </button>
         </div>
-        <div className="text-ink-3">{t('settings.protocolVersion')}</div>
-        <div className="text-right font-mono text-ink">{health?.protocolVersion ?? '-'}</div>
-        <div className="text-ink-3">{t('settings.authHealth')}</div>
-        <div
-          className={`text-right font-medium ${
-            health?.authHealthy ? 'text-success' : 'text-warning'
-          }`}
-        >
-          {health?.authHealthy ? t('settings.authHealthy') : t('settings.authUnhealthy')}
+        <div className="grid grid-cols-2 gap-y-2.5 text-body-medium">
+          <div className="text-on-surface-variant">{t('settings.wsStatus')}</div>
+          <div className="text-right font-mono text-on-surface">{wsStatus}</div>
+          <div className="text-on-surface-variant">{t('settings.agentServer')}</div>
+          <div className="text-right font-medium text-on-surface">
+            {health?.agentInfo
+              ? `${health.agentInfo.name} v${health.agentInfo.version}`
+              : t('settings.unknown')}
+          </div>
+          <div className="text-on-surface-variant">{t('settings.protocolVersion')}</div>
+          <div className="text-right font-mono text-on-surface">
+            {health?.protocolVersion ?? '-'}
+          </div>
+          <div className="text-on-surface-variant">{t('settings.authHealth')}</div>
+          <div
+            className={`text-right font-medium ${
+              health?.authHealthy ? 'text-success' : 'text-warning'
+            }`}
+          >
+            {health?.authHealthy ? t('settings.authHealthy') : t('settings.authUnhealthy')}
+          </div>
+          <div className="text-on-surface-variant">{t('settings.activeWorkers')}</div>
+          <div className="text-right font-mono text-on-surface">
+            {health?.activeSessionCount ?? 0}
+          </div>
+          <div className="text-on-surface-variant">{t('settings.idleTimeout')}</div>
+          <div className="text-right font-mono text-on-surface">
+            {t('settings.minutes', { count: health?.configSummary.idleTimeoutMinutes ?? 30 })}
+          </div>
         </div>
-        <div className="text-ink-3">{t('settings.activeWorkers')}</div>
-        <div className="text-right font-mono text-ink">{health?.activeSessionCount ?? 0}</div>
-        <div className="text-ink-3">{t('settings.idleTimeout')}</div>
-        <div className="text-right font-mono text-ink">
-          {t('settings.minutes', { count: health?.configSummary.idleTimeoutMinutes ?? 30 })}
-        </div>
-      </div>
+      </section>
 
       {health?.agentCapabilities && (
-        <div className="rounded-xl bg-canvas/40 p-3.5">
-          <div className="mb-1 text-ink-3">{t('settings.capabilities')}</div>
+        <section className="py-4 last:pb-0">
+          <div className="mb-2 text-title-small font-medium text-on-surface">
+            {t('settings.capabilities')}
+          </div>
           <ScrollablePre
             label={t('md.codeBlockRegion', { lang: 'json' })}
-            className="max-h-48 overflow-auto font-mono text-[0.6875rem] text-ink-2"
+            className="max-h-48 overflow-auto rounded-xl border border-outline-variant bg-surface-container-lowest p-3 font-mono text-body-small text-on-surface-variant"
           >
             {JSON.stringify(health.agentCapabilities, null, 2)}
           </ScrollablePre>
-        </div>
+        </section>
       )}
     </>
   );

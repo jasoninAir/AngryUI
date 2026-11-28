@@ -23,7 +23,7 @@ async function getMermaid(theme: 'dark' | 'light'): Promise<typeof import('merma
       theme: theme === 'light' ? 'default' : 'dark',
       securityLevel: 'strict',
       suppressErrorRendering: true,
-      fontFamily: 'ui-sans-serif, system-ui, -apple-system, sans-serif',
+      fontFamily: "'Roboto', 'Noto Sans', 'Noto Sans SC', system-ui, sans-serif",
     });
     mermaidTheme = theme;
   }
@@ -75,8 +75,8 @@ function MermaidDiagram({ chart }: { chart: string }) {
 
   if (failed) {
     return (
-      <div className="my-2 rounded-lg border border-warning/30 bg-code-bg p-3 text-xs">
-        <div className="mb-1 text-warning">{t('md.mermaidFailed')}</div>
+      <div className="my-2.5 rounded-xl border border-warning/40 bg-warning-container/40 p-3 text-body-small">
+        <div className="mb-1.5 font-medium text-warning">{t('md.mermaidFailed')}</div>
         <ScrollablePre
           label={t('md.codeBlockRegion', { lang: 'mermaid' })}
           className="overflow-x-auto font-mono text-code-ink"
@@ -89,7 +89,7 @@ function MermaidDiagram({ chart }: { chart: string }) {
 
   if (!svg) {
     return (
-      <div className="my-2 rounded-lg border border-code-line bg-code-bg p-3 text-xs text-code-muted">
+      <div className="my-2.5 rounded-xl border border-code-line bg-code-bg p-3 text-body-small text-code-muted">
         {t('md.rendering')}
       </div>
     );
@@ -97,7 +97,7 @@ function MermaidDiagram({ chart }: { chart: string }) {
 
   return (
     <div
-      className="my-2 overflow-x-auto rounded-lg border border-code-line bg-code-bg p-3 [&_svg]:mx-auto [&_svg]:max-w-full"
+      className="my-2.5 overflow-x-auto rounded-xl border border-code-line bg-code-bg p-3 [&_svg]:mx-auto [&_svg]:max-w-full"
       dangerouslySetInnerHTML={{ __html: svg }}
     />
   );
@@ -146,19 +146,19 @@ function CodeBlockWithCopy({
   };
 
   return (
-    <div className="my-2 overflow-hidden rounded-lg border border-code-line bg-code-bg">
-      <div className="flex items-center justify-between border-b border-code-line bg-code-head px-3 py-1.5 text-xs text-code-muted">
+    <div className="my-2.5 overflow-hidden rounded-xl border border-code-line bg-code-bg">
+      <div className="flex items-center justify-between border-b border-code-line bg-code-head px-3.5 py-1.5 text-label-medium text-code-muted">
         <span className="font-mono">{language || 'code'}</span>
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex min-h-[28px] items-center gap-1 rounded px-2 py-0.5 text-code-ink hover:bg-code-head active:bg-code-head"
+          className="m3-touch-y m3-state-surface inline-flex min-h-[32px] items-center gap-1 rounded-full px-2.5 py-0.5 text-label-medium text-code-ink"
         >
           {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
           <span>{copied ? t('md.copied') : t('md.copy')}</span>
         </button>
       </div>
-      <div className="overflow-hidden p-3 text-xs leading-relaxed">
+      <div className="overflow-hidden p-3.5 text-body-small leading-relaxed">
         <ScrollablePre
           label={t('md.codeBlockRegion', { lang: language || 'code' })}
           className="overflow-x-auto font-mono"
@@ -181,7 +181,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
 }: MarkdownRendererProps) {
   const t = useT();
   return (
-    <div className={`markdown-body min-w-0 break-words text-sm leading-relaxed text-ink ${className}`}>
+    <div className={`markdown-body min-w-0 break-words leading-relaxed text-on-surface ${className}`}>
       <Markdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[rehypeHighlight, rehypeKatex]}
@@ -198,7 +198,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
             if (!isBlock) {
               return (
                 <code
-                  className="rounded bg-veil px-1.5 py-0.5 font-mono text-[0.85em] text-inline-code-ink"
+                  className="rounded-[4px] bg-surface-container px-1.5 py-0.5 font-mono text-[0.875em] text-inline-code-ink"
                   {...rest}
                 >
                   {children}
@@ -214,7 +214,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
                     <div className="code-block">
                       <ScrollablePre
                         label={t('md.codeBlockRegion', { lang: 'mermaid' })}
-                        className="my-2 overflow-x-auto rounded-lg border border-code-line bg-code-bg p-3 text-xs text-code-ink"
+                        className="my-2.5 overflow-x-auto rounded-xl border border-code-line bg-code-bg p-3.5 text-body-small text-code-ink"
                       >
                         {rawText}
                       </ScrollablePre>
@@ -227,17 +227,19 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
             }
 
             return (
-              <div className="code-block"><CodeBlockWithCopy language={lang} codeText={rawText}>
-                <code className={codeClass} {...rest}>
-                  {children}
-                </code>
-              </CodeBlockWithCopy></div>
+              <div className="code-block">
+                <CodeBlockWithCopy language={lang} codeText={rawText}>
+                  <code className={codeClass} {...rest}>
+                    {children}
+                  </code>
+                </CodeBlockWithCopy>
+              </div>
             );
           },
           table({ children }) {
             return (
-              <div className="my-2 max-w-full overflow-x-auto rounded-lg border border-line">
-                <table className="text-xs">{children}</table>
+              <div className="my-2.5 max-w-full overflow-x-auto rounded-xl border border-outline-variant">
+                <table className="text-body-small">{children}</table>
               </div>
             );
           },
@@ -247,7 +249,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-accent underline decoration-accent/50 underline-offset-2 hover:opacity-80"
+                className="text-primary underline decoration-primary/45 underline-offset-2 hover:opacity-80"
               >
                 {children}
               </a>
@@ -261,7 +263,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
           },
           blockquote({ children }) {
             return (
-              <blockquote className="my-2 border-l-2 border-accent/60 pl-3 text-ink-2">
+              <blockquote className="my-2 border-l-[3px] border-primary/60 pl-3.5 text-on-surface-variant">
                 {children}
               </blockquote>
             );
@@ -270,13 +272,13 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
             return <p className="my-1.5 last:mb-0">{children}</p>;
           },
           h1({ children }) {
-            return <h1 className="mt-3 mb-1.5 text-base font-semibold text-ink">{children}</h1>;
+            return <h1 className="mt-4 mb-1.5 font-semibold text-on-surface">{children}</h1>;
           },
           h2({ children }) {
-            return <h2 className="mt-3 mb-1.5 text-sm font-semibold text-ink">{children}</h2>;
+            return <h2 className="mt-3.5 mb-1.5 font-semibold text-on-surface">{children}</h2>;
           },
           h3({ children }) {
-            return <h3 className="mt-2 mb-1 text-sm font-medium text-ink">{children}</h3>;
+            return <h3 className="mt-3 mb-1 font-semibold text-on-surface">{children}</h3>;
           },
         }}
       >

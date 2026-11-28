@@ -7,7 +7,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#1c1c1e" />
+    <meta name="theme-color" content="#0D0D11" />
     <!-- Follow the OS text-size preference: the browser scales 1rem to it. -->
     <meta name="text-scale" content="scale" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -36,11 +36,11 @@
         z-index: 9999;
         display: grid;
         place-items: center;
-        background: #0b0b0d;
+        background: #0D0D11;
         transition: opacity 0.25s ease;
       }
       html.light #boot-splash {
-        background: #e8e8ec;
+        background: #FFFFFF;
       }
       #boot-splash .boot-loader {
         position: relative;
@@ -57,11 +57,15 @@
       #boot-splash .boot-arc {
         position: absolute;
         inset: -7px;
-        border: 1.5px solid transparent;
-        border-top-color: #be5754;
-        border-right-color: rgba(190, 87, 84, 0.35);
+        border: 2px solid transparent;
+        border-top-color: #F5A9A4;
+        border-right-color: rgba(245, 169, 164, 0.35);
         border-radius: 9999px;
         animation: boot-arc 1.4s linear infinite;
+      }
+      html.light #boot-splash .boot-arc {
+        border-top-color: #9E2A2B;
+        border-right-color: rgba(158, 42, 43, 0.35);
       }
       #boot-splash.is-done {
         opacity: 0;

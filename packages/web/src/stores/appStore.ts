@@ -17,6 +17,11 @@ import {
   t,
   type Locale,
 } from '../i18n/core';
+import {
+  diffSummaryFingerprint,
+  readStoredSeenDiffs,
+  writeStoredSeenDiffs,
+} from '../lib/diffSeen';
 import { playCompletionCue, playPermissionCue } from '../lib/soundPlayer';
 import {
   readStoredSoundSettings,
@@ -147,6 +152,7 @@ interface AppState {
   /** One-shot request to open the quota panel. */
   quotaPanelRequest: number;
   diffSummary: DiffSummaryResponse | null;
+  acknowledgedDiffBySession: Record<string, string>;
   quota: QuotaSnapshot | null;
   quotaLoading: boolean;
   globalError: string | null;
@@ -177,6 +183,7 @@ interface AppState {
   refreshWorkspaces: () => Promise<void>;
   refreshSessions: () => Promise<void>;
   refreshDiffSummary: (sessionId?: string) => Promise<void>;
+  acknowledgeDiffSummary: (sessionId?: string) => void;
 
   addWorkspace: (path: string, name?: string) => Promise<Workspace>;
   renameWorkspace: (id: string, name: string) => Promise<Workspace>;
@@ -242,6 +249,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   configPickerRequest: null,
   quotaPanelRequest: 0,
   diffSummary: null,
+  acknowledgedDiffBySession: readStoredSeenDiffs(),
   quota: null,
   quotaLoading: false,
   globalError: null,
@@ -404,6 +412,22 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
+  acknowledgeDiffSummary(sessionId?: string) {
+    const sid = sessionId ?? get().activeSessionId;
+    const fp = diffSummaryFingerprint(get().diffSummary);
+    if (!sid || !fp || get().acknowledgedDiffBySession[sid] === fp) {
+      return;
+    }
+    set((state) => {
+      if (state.acknowledgedDiffBySession[sid] === fp) {
+        return state;
+      }
+      const next = { ...state.acknowledgedDiffBySession, [sid]: fp };
+      writeStoredSeenDiffs(next);
+      return { acknowledgedDiffBySession: next };
+    });
+  },
+
   async addWorkspace(path: string, name?: string) {
     const res = await api.addWorkspace(path, name);
     await Promise.all([get().refreshWorkspaces(), get().refreshSessions()]);
@@ -422,10 +446,19 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((state) => {
       const nextSnapshots = { ...state.snapshots };
       const nextUnread = { ...state.unreadCompletedIds };
+      const nextAck = { ...state.acknowledgedDiffBySession };
+      let ackChanged = false;
       let nextActive = state.activeSessionId;
       for (const sid of archivedIds) {
         delete nextSnapshots[sid];
         delete nextUnread[sid];
+        if (sid in nextAck) {
+          delete nextAck[sid];
+          ackChanged = true;
+        }
+      }
+      if (ackChanged) {
+        writeStoredSeenDiffs(nextAck);
       }
       if (nextActive && archivedIds.has(nextActive)) {
         nextActive = null;
@@ -435,6 +468,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       return {
         snapshots: nextSnapshots,
         unreadCompletedIds: nextUnread,
+        acknowledgedDiffBySession: ackChanged ? nextAck : state.acknowledgedDiffBySession,
         activeSessionId: nextActive,
         diffSummary: nextActive ? state.diffSummary : null,
       };
@@ -485,10 +519,17 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((state) => {
       const nextUnread = { ...state.unreadCompletedIds };
       const nextSnapshots = { ...state.snapshots };
+      const nextAck = { ...state.acknowledgedDiffBySession };
+      let ackChanged = false;
       let nextActive = state.activeSessionId;
       if (archived) {
         delete nextUnread[sessionId];
         delete nextSnapshots[sessionId];
+        if (sessionId in nextAck) {
+          delete nextAck[sessionId];
+          ackChanged = true;
+          writeStoredSeenDiffs(nextAck);
+        }
         if (nextActive === sessionId) {
           nextActive = null;
           writeStoredActiveSessionId(null);
@@ -498,6 +539,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       return {
         snapshots: nextSnapshots,
         unreadCompletedIds: nextUnread,
+        acknowledgedDiffBySession: ackChanged ? nextAck : state.acknowledgedDiffBySession,
         activeSessionId: nextActive,
         diffSummary: nextActive ? state.diffSummary : null,
       };
@@ -513,6 +555,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       set((state) => ({
         snapshots: { ...state.snapshots, [snapshot.sessionId]: snapshot },
         activeSessionId: snapshot.sessionId,
+        diffSummary: null,
         loadingSessionId: null,
         sidebarOpen: false,
       }));
@@ -548,6 +591,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         return {
           snapshots: { ...state.snapshots, [sessionId]: snapshot! },
           activeSessionId: sessionId,
+          diffSummary: state.activeSessionId === sessionId ? state.diffSummary : null,
           loadingSessionId: null,
           sidebarOpen: false,
           unreadCompletedIds: nextUnread,

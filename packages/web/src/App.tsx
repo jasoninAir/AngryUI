@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { ChatStream } from './components/chat/ChatStream';
+import { GlobalSnackbar } from './components/common/GlobalSnackbar';
 import { LogoLoader } from './components/common/LogoLoader';
 import { TooltipLayer } from './components/common/TooltipLayer';
 import { Composer } from './components/composer/Composer';
@@ -15,7 +16,6 @@ import { useAppStore } from './stores/appStore';
 export function App() {
   const init = useAppStore((s) => s.init);
   const initialized = useAppStore((s) => s.initialized);
-  const activeSessionId = useAppStore((s) => s.activeSessionId);
   const sessionTitle = useAppStore(
     (s) => (s.activeSessionId ? s.snapshots[s.activeSessionId]?.title : undefined),
   );
@@ -33,24 +33,19 @@ export function App() {
   // Desktop-only shortcuts.
   useHotkeys();
 
-  // The boot splash in index.html covers the same moment with pure HTML, so
-  // this is only a safety net: it paints on the very first frame if the
-  // splash is not there yet.
   if (!initialized) {
     return (
-      <div className="app-shell grid place-items-center bg-canvas">
+      <div className="app-shell grid place-items-center bg-surface-container-low">
         <LogoLoader label={t('app.loading')} />
       </div>
     );
   }
 
   return (
-    <div className="app-shell flex w-full max-w-full overflow-hidden bg-transparent text-ink">
+    <div className="app-shell flex w-full max-w-full overflow-hidden bg-surface-container-low text-on-surface">
       <SidebarDrawer />
-      {/* The drawer colour fills the row, so the rounded corners of the
-          session area reveal the same grey the drawers use. */}
-      <div className="flex min-w-0 flex-1 overflow-hidden bg-drawer">
-        <div className="@container relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-page">
+      <div className="flex min-w-0 flex-1 overflow-hidden bg-surface-container-low">
+        <div className="@container relative flex min-w-0 flex-1 flex-col overflow-hidden bg-surface md:my-2 md:mr-2 md:rounded-2xl md:shadow-level-1">
           <h1 className="sr-only">{sessionTitle || t('app.remoteTitle')}</h1>
           <TopBar />
           <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -61,6 +56,7 @@ export function App() {
         <InspectorDrawer />
       </div>
       <SettingsModal />
+      <GlobalSnackbar />
       <TooltipLayer />
     </div>
   );

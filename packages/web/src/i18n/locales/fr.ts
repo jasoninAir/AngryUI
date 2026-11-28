@@ -212,7 +212,7 @@ export const fr = {
   'skills.scopeGlobal': 'Global',
   'skills.scopeWorkspace': 'Espace de travail',
   'settings.readingWidth': 'Largeur de lecture',
-  'settings.readingWidthHint': 'Chaque option est une largeur absolue : le nombre de caractères par ligne ne change pas avec l’écran — 45 à 75, la plage recommandée par Apple. « Pleine largeur » est la plus large (50em) et sort de cette plage : pratique pour parcourir de longs journaux, moins confortable pour lire de la prose.',
+  'settings.readingWidthHint': 'Chaque option est une largeur absolue : le nombre de caractères par ligne ne change pas avec l’écran — dans la plage de lecture optimale de 45 à 75 caractères. « Pleine largeur » est la plus large (50em) et sort de cette plage : pratique pour parcourir de longs journaux, moins confortable pour lire de la prose.',
   'settings.readingWidthNarrow': '\u00c9troit',
   'settings.readingWidthDefault': 'Standard',
   'settings.readingWidthWide': 'Large',
@@ -291,6 +291,7 @@ export const fr = {
   'sidebar.new': 'Nouvelle',
   'sidebar.renameWorkspace': 'Renommer l’espace de travail',
   'sidebar.removeWorkspace': 'Retirer l’espace de travail et archiver toutes ses sessions',
+  'sidebar.removeWorkspaceAction': 'Retirer',
   'sidebar.removeWorkspaceConfirm':
     'Retirer l’espace de travail « {name} » et archiver ses {count} sessions ? (Les fichiers de code locaux ne sont pas supprimés ; les sessions sont restaurables depuis la vue Archivées.)',
   'sidebar.noSessions': 'Aucune session',

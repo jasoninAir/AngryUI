@@ -209,7 +209,7 @@ export const zhCN = {
   'skills.scopeGlobal': '全局',
   'skills.scopeWorkspace': '工作区',
   'settings.readingWidth': '阅读宽度',
-  'settings.readingWidthHint': '每一档都是绝对宽度，所以不管屏幕多大，每行字数都保持不变——前三档落在苹果建议的 45–75 字符区间。「全宽」是最宽的一档（50em），越过了这个区间：扫长日志和 diff 更合适，读散文更吃力。',
+  'settings.readingWidthHint': '每一档都是绝对宽度，所以不管屏幕多大，每行字数都保持不变——前三档落在 45–75 字符的舒适阅读区间。「全宽」是最宽的一档（50em），越过了这个区间：扫长日志和 diff 更合适，读散文更吃力。',
   'settings.readingWidthNarrow': '窄',
   'settings.readingWidthDefault': '标准',
   'settings.readingWidthWide': '宽',
@@ -287,6 +287,7 @@ export const zhCN = {
   'sidebar.new': '新建',
   'sidebar.renameWorkspace': '重命名工作区',
   'sidebar.removeWorkspace': '移除工作区并归档其下全部会话',
+  'sidebar.removeWorkspaceAction': '移除工作区',
   'sidebar.removeWorkspaceConfirm':
     '确定移除工作区「{name}」并归档其下全部 {count} 个会话吗？（不会删除本地代码文件，可在「归档」视图中恢复会话）',
   'sidebar.noSessions': '暂无会话',
