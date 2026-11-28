@@ -32,6 +32,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { useT } from '../../i18n';
+import { useAutoHideScrollbar } from '../../lib/useAutoHideScrollbar';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useModalDialog } from '../../lib/useModalDialog';
 import { useResizableWidth } from '../../lib/useResizableWidth';
@@ -248,6 +249,7 @@ export function InspectorDrawer() {
   const inspectorTab = useAppStore((s) => s.inspectorTab);
   const setInspectorOpen = useAppStore((s) => s.setInspectorOpen);
   const inspectorPinned = useAppStore((s) => s.inspectorPinned);
+  const bodyScroll = useAutoHideScrollbar<HTMLDivElement>();
   const setInspectorPinned = useAppStore((s) => s.setInspectorPinned);
   const isWide = useMediaQuery('(min-width: 1024px)');
   const inspectorDialogRef = useModalDialog<HTMLDialogElement>(inspectorOpen);
@@ -578,6 +580,9 @@ export function InspectorDrawer() {
           role="tabpanel"
           aria-labelledby={`inspector-tab-${inspectorTab}`}
           className="flex-1 overflow-y-auto p-3"
+          data-autohide-scrollbar=""
+          ref={bodyScroll.ref}
+          onScroll={bodyScroll.onScroll}
         >
           {(inspectorTab === 'changes' ||
             inspectorTab === 'artifacts' ||
