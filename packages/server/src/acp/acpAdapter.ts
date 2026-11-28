@@ -686,7 +686,7 @@ export class AcpAdapter {
       clientInfo: {
         name: 'agy_acp',
         title: 'Antigravity Mobile Remote Control',
-        version: '0.1.0',
+        version: '0.2.0',
       },
     });
 

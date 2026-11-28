@@ -48,7 +48,7 @@ const MAX_PROMPT_FILES = 30;
 const MAX_PROMPT_IMAGES = 5;
 const MAX_QUEUED_PROMPTS = 20;
 const ALLOWED_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
-const SERVER_VERSION = '0.1.0';
+const SERVER_VERSION = '0.2.0';
 
 /**
  * Lines worth showing when a turn failed. The agent logs a lot of benign
