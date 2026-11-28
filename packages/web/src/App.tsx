@@ -47,7 +47,9 @@ export function App() {
   return (
     <div className="app-shell flex w-full max-w-full overflow-hidden bg-transparent text-ink">
       <SidebarDrawer />
-      <div className="flex min-w-0 flex-1 overflow-hidden">
+      {/* The drawer colour fills the row, so the rounded corners of the
+          session area reveal the same grey the drawers use. */}
+      <div className="flex min-w-0 flex-1 overflow-hidden bg-drawer">
         <div className="@container relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-page">
           <h1 className="sr-only">{sessionTitle || t('app.remoteTitle')}</h1>
           <TopBar />

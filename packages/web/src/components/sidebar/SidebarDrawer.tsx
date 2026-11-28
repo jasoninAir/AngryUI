@@ -232,8 +232,8 @@ function DirBrowserModal({
       }}
       className="fixed inset-0 m-0 flex h-full max-h-none w-full max-w-none items-end justify-center bg-transparent p-0 sm:items-center"
     >
-      <div className="safe-bottom flex max-h-[85dvh] w-full max-w-lg flex-col rounded-t-2xl border border-line bg-surface shadow-2xl sm:rounded-2xl">
-        <div className="flex items-center justify-between border-b border-line px-4 py-3">
+      <div className="safe-bottom flex max-h-[85dvh] w-full max-w-lg flex-col rounded-t-2xl bg-surface shadow-2xl sm:rounded-2xl">
+        <div className="flex items-center justify-between px-4 py-3">
           <h3 className="text-sm font-semibold text-ink">{title}</h3>
           <button
             type="button"
@@ -244,7 +244,7 @@ function DirBrowserModal({
           </button>
         </div>
 
-        <div className="space-y-2 border-b border-line p-3">
+        <div className="space-y-2 p-3">
           <label className="block text-[0.6875rem] font-medium text-ink-2">{t('dirBrowser.pathLabel')}</label>
           <div className="flex gap-2">
             <input
@@ -298,7 +298,7 @@ function DirBrowserModal({
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-line p-3">
+        <div className="flex items-center justify-end gap-2 p-3">
           <button
             type="button"
             onClick={onClose}
@@ -369,7 +369,7 @@ function AddWorkspaceModal({
       >
         <form
           onSubmit={(e) => void handleSubmit(e)}
-          className="safe-bottom w-full max-w-md space-y-4 rounded-t-2xl border border-line bg-surface p-4 shadow-2xl sm:rounded-2xl"
+          className="safe-bottom w-full max-w-md space-y-4 rounded-t-2xl bg-surface p-4 shadow-2xl sm:rounded-2xl"
         >
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-ink">{t('addWs.title')}</h3>
@@ -1100,21 +1100,38 @@ export function SidebarDrawer() {
           one-tap shortcuts reachable without giving up the reading width */}
       {isWide && !sidebarPinned && (
         <aside className="glass-frame glass-edge relative hidden h-full w-20 shrink-0 flex-col items-center lg:flex">
-          {/* Collapsed rail: shortcuts only. The mark stays out of it — it
-              belongs to the open drawer, where it is the product identity. */}
+          {/* Collapsed rail: the mark opens the drawer again, so the three
+              bars have no place here. */}
           <div className="mt-3 flex flex-col items-center gap-1">
             <button
               type="button"
               onClick={() => setSidebarPinned(true)}
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-veil hover:text-ink"
+              className="flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-veil"
               aria-label={t('sidebar.pin')}
               data-tip={t('sidebar.pin')}
             >
-              <Menu className="h-5 w-5" />
+              <SafeImage
+                src="/icon.png"
+                alt={t('sidebar.title')}
+                tip={t('sidebar.title')}
+                width={28}
+                height={28}
+                className="h-7 w-7"
+              />
             </button>
             {scopeIcon('all', t('sidebar.filterAll'), FolderTree)}
             {scopeIcon('starred', t('sidebar.filterStarred'), Star)}
             {scopeIcon('active', t('sidebar.filterActive'), Activity)}
+            {/* The same shortcut the open drawer offers, one tap away. */}
+            <button
+              type="button"
+              onClick={() => setAddWsOpen(true)}
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-accent transition-colors hover:bg-accent-soft"
+              aria-label={t('sidebar.addWorkspace')}
+              data-tip={t('sidebar.addWorkspace')}
+            >
+              <FolderPlus className="h-4.5 w-4.5" />
+            </button>
           </div>
 
           <div className="flex-1" />
