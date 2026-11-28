@@ -62,12 +62,11 @@ export function SkillsPanel() {
         <button
           type="button"
           onClick={() => void loadSkills()}
-          className="inline-flex min-h-[26px] items-center gap-1 rounded-md px-1.5 text-[0.6875rem] text-ink-3 transition-colors hover:bg-veil hover:text-ink"
+          className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink"
           aria-label={t('common.refresh')}
           data-tip={t('common.refresh')}
         >
-          <RefreshCw className="h-3 w-3" />
-          {t('common.refresh')}
+          <RefreshCw className="h-3.5 w-3.5" />
         </button>
       </div>
 

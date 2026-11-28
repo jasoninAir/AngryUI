@@ -41,7 +41,7 @@ export function SoundSettingsSection() {
   const setSoundSettings = useAppStore((s) => s.setSoundSettings);
 
   return (
-    <div className="rounded-xl border border-line bg-canvas/40 p-3.5">
+    <div className="rounded-xl bg-canvas/40 p-3.5">
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-ink">
           <Volume2 className="h-3.5 w-3.5 text-accent" />

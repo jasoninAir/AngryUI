@@ -69,7 +69,7 @@ export function SettingsAgentSection() {
 
   return (
     <>
-      <div className="rounded-xl border border-line bg-canvas/40 p-3.5">
+      <div className="rounded-xl bg-canvas/40 p-3.5">
         <div className="mb-2 text-ink">{t('settings.defaultsTitle')}</div>
         <div className="mb-2 text-[0.6875rem] leading-relaxed text-ink-3">
           {t('settings.defaultsHint')}
@@ -113,7 +113,7 @@ export function SettingsAgentSection() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-line bg-canvas/40 p-3.5">
+      <div className="rounded-xl bg-canvas/40 p-3.5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-ink">
@@ -149,7 +149,7 @@ export function SettingsAgentSection() {
       </div>
 
       {health?.agyBinPath && (
-        <div className="rounded-xl border border-line bg-canvas/40 p-3.5">
+        <div className="rounded-xl bg-canvas/40 p-3.5">
           <div className="mb-1 text-ink-3">{t('settings.agyPath')}</div>
           <div className="break-all font-mono text-[0.6875rem] text-ink-2">
             {health.agyBinPath}
@@ -157,7 +157,7 @@ export function SettingsAgentSection() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-y-2 rounded-xl border border-line bg-canvas/40 p-3.5">
+      <div className="grid grid-cols-2 gap-y-2 rounded-xl bg-canvas/40 p-3.5">
         <div className="text-ink-3">{t('settings.wsStatus')}</div>
         <div className="text-right font-mono text-ink">{wsStatus}</div>
         <div className="text-ink-3">{t('settings.agentServer')}</div>
@@ -185,7 +185,7 @@ export function SettingsAgentSection() {
       </div>
 
       {health?.agentCapabilities && (
-        <div className="rounded-xl border border-line bg-canvas/40 p-3.5">
+        <div className="rounded-xl bg-canvas/40 p-3.5">
           <div className="mb-1 text-ink-3">{t('settings.capabilities')}</div>
           <ScrollablePre
             label={t('md.codeBlockRegion', { lang: 'json' })}

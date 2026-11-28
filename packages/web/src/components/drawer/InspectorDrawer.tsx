@@ -424,6 +424,12 @@ export function InspectorDrawer() {
   ] as const;
 
   /**
+   * Panels that carry their own refresh control. The header must not repeat
+   * it, or the same action appears twice on one screen.
+   */
+  const TABS_WITH_OWN_REFRESH: ReadonlySet<string> = new Set(['skills', 'worker']);
+
+  /**
    * Switching tabs cross-fades instead of snapping. The View Transition API
    * is Chromium-only for now, so it stays an enhancement.
    */
@@ -459,7 +465,7 @@ export function InspectorDrawer() {
   };
 
   const panel = (
-    <section className="safe-top safe-bottom glass-frame glass-edge relative z-10 flex h-full w-full flex-col border-l border-[0.5px] border-line shadow-2xl">
+    <section className="safe-top safe-bottom glass-frame glass-edge relative z-10 flex h-full w-full flex-col shadow-2xl">
         {/* Header: icon tabs (outline first) and a single close button.
             The dock toggle lives in the panel footer, so the header has one
             obvious way out.
@@ -497,7 +503,7 @@ export function InspectorDrawer() {
           </div>
 
           <div className="flex items-center gap-1">
-            {inspectorTab !== 'outline' && (
+            {inspectorTab !== 'outline' && !TABS_WITH_OWN_REFRESH.has(inspectorTab) && (
               <button
                 type="button"
                 onClick={handleRefresh}

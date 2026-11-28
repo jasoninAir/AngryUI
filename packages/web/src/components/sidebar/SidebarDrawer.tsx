@@ -1081,7 +1081,7 @@ export function SidebarDrawer() {
       {/* Wide layout, drawer open: a resizable column beside the page */}
       {isWide && sidebarPinned && (
         <aside
-          className="glass-frame glass-edge relative hidden h-full shrink-0 flex-col border-r border-[0.5px] border-line lg:flex"
+          className="glass-frame glass-edge relative hidden h-full shrink-0 flex-col lg:flex"
           style={{ width: sidebarResize.width }}
         >
           {sidebarBody}
@@ -1099,7 +1099,7 @@ export function SidebarDrawer() {
       {/* Wide layout, drawer collapsed: a narrow icon rail that keeps the
           one-tap shortcuts reachable without giving up the reading width */}
       {isWide && !sidebarPinned && (
-        <aside className="glass-frame glass-edge relative hidden h-full w-20 shrink-0 flex-col items-center border-r border-[0.5px] border-line lg:flex">
+        <aside className="glass-frame glass-edge relative hidden h-full w-20 shrink-0 flex-col items-center lg:flex">
           {/* Collapsed rail: shortcuts only. The mark stays out of it — it
               belongs to the open drawer, where it is the product identity. */}
           <div className="mt-3 flex flex-col items-center gap-1">
@@ -1157,7 +1157,7 @@ export function SidebarDrawer() {
           }}
           className="canvas-backdrop fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0"
         >
-          <aside className="safe-top safe-bottom glass-frame glass-edge relative flex h-full w-[86vw] max-w-sm flex-col overflow-hidden rounded-r-2xl border-r border-[0.5px] border-line shadow-2xl">
+          <aside className="safe-top safe-bottom glass-frame glass-edge relative flex h-full w-[86vw] max-w-sm flex-col overflow-hidden rounded-r-2xl shadow-2xl">
             {sidebarBody}
           </aside>
         </dialog>

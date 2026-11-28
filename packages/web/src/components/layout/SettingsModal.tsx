@@ -35,8 +35,8 @@ export function SettingsModal() {
       }}
       className="fixed inset-0 m-0 flex h-full max-h-none w-full max-w-none items-end justify-center bg-transparent p-0 sm:items-center"
     >
-      <div className="safe-bottom flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-2xl shadow-black/50 sm:rounded-2xl">
-        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+      <div className="safe-bottom flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-t-2xl bg-surface shadow-2xl shadow-black/50 sm:rounded-2xl">
+        <div className="flex items-center justify-between px-5 py-3.5">
           <div className="flex items-center gap-2">
             <Server className="h-4 w-4 text-accent" />
             <h3 className="text-[0.8125rem] font-medium tracking-tight text-ink">
@@ -53,7 +53,7 @@ export function SettingsModal() {
           </button>
         </div>
 
-        <div role="tablist" className="flex items-center gap-1 border-b border-line px-3 py-2">
+        <div role="tablist" className="flex items-center gap-1 px-3 py-2">
           {TABS.map((tab) => {
             const selected = settingsTab === tab.id;
             return (
@@ -82,7 +82,7 @@ export function SettingsModal() {
           {settingsTab === 'shortcuts' && <SettingsShortcutsSection />}
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-line p-3">
+        <div className="flex justify-end gap-2 p-3">
           <button
             type="button"
             onClick={() => void refreshHealth()}

@@ -29,7 +29,7 @@ export function SettingsGeneralSection() {
 
   return (
     <>
-      <div className="rounded-xl border border-line bg-canvas/40 p-3.5">
+      <div className="rounded-xl bg-canvas/40 p-3.5">
         <div className="mb-2 flex items-center gap-1.5 text-ink">
           <Palette className="h-3.5 w-3.5 text-accent" />
           {t('settings.appearance')}
@@ -60,7 +60,7 @@ export function SettingsGeneralSection() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-line bg-canvas/40 p-3.5">
+      <div className="rounded-xl bg-canvas/40 p-3.5">
         <div className="mb-2 flex items-center gap-1.5 text-ink">
           <BookOpen className="h-3.5 w-3.5 text-accent" />
           {t('settings.readingWidth')}
@@ -90,7 +90,7 @@ export function SettingsGeneralSection() {
 
       <SoundSettingsSection />
 
-      <div className="rounded-xl border border-line bg-canvas/40 p-3.5">
+      <div className="rounded-xl bg-canvas/40 p-3.5">
         <div className="mb-2 flex items-center gap-1.5 text-ink">
           <Languages className="h-3.5 w-3.5 text-accent" />
           {t('settings.language')}

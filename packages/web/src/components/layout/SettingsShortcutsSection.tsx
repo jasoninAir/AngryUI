@@ -7,7 +7,7 @@ export function SettingsShortcutsSection() {
   const t = useT();
 
   return (
-    <div className="rounded-xl border border-line bg-canvas/40 p-3.5">
+    <div className="rounded-xl bg-canvas/40 p-3.5">
       <div className="mb-2 flex items-center gap-1.5 text-ink">
         <Keyboard className="h-3.5 w-3.5 text-accent" />
         {t('settings.shortcutsTitle')}
