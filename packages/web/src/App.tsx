@@ -48,7 +48,7 @@ export function App() {
     <div className="app-shell flex w-full max-w-full overflow-hidden bg-transparent text-ink">
       <SidebarDrawer />
       <div className="flex min-w-0 flex-1 overflow-hidden">
-        <div className="@container relative flex min-w-0 flex-1 flex-col overflow-hidden bg-page">
+        <div className="@container relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-page">
           <h1 className="sr-only">{sessionTitle || t('app.remoteTitle')}</h1>
           <TopBar />
           <main className="flex min-h-0 flex-1 flex-col overflow-hidden">

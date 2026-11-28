@@ -218,6 +218,30 @@ function ProjectDirTree({
   );
 }
 
+/**
+ * The title row of a panel that owns its data.
+ *
+ * Every panel that can go stale refreshes itself from here, so the drawer
+ * header never repeats the same action on screen.
+ */
+function PanelHeader({ title, onRefresh }: { title: string; onRefresh: () => void }) {
+  const t = useT();
+  return (
+    <div className="mb-2 flex items-center justify-between gap-2 px-1">
+      <span className="text-xs font-medium text-ink">{title}</span>
+      <button
+        type="button"
+        onClick={onRefresh}
+        className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-veil hover:text-ink"
+        aria-label={t('common.refresh')}
+        data-tip={t('common.refresh')}
+      >
+        <RefreshCw className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}
+
 export function InspectorDrawer() {
   const t = useT();
   const inspectorOpen = useAppStore((s) => s.inspectorOpen);
@@ -423,11 +447,6 @@ export function InspectorDrawer() {
     { id: 'worker', label: t('worker.tab'), Icon: Cpu },
   ] as const;
 
-  /**
-   * Panels that carry their own refresh control. The header must not repeat
-   * it, or the same action appears twice on one screen.
-   */
-  const TABS_WITH_OWN_REFRESH: ReadonlySet<string> = new Set(['skills', 'worker']);
 
   /**
    * Switching tabs cross-fades instead of snapping. The View Transition API
@@ -503,16 +522,6 @@ export function InspectorDrawer() {
           </div>
 
           <div className="flex items-center gap-1">
-            {inspectorTab !== 'outline' && !TABS_WITH_OWN_REFRESH.has(inspectorTab) && (
-              <button
-                type="button"
-                onClick={handleRefresh}
-                className="touch-44 flex h-10 w-10 items-center justify-center rounded-xl text-ink-2 hover:bg-veil hover:text-ink"
-                aria-label={t('inspector.refresh')}
-              >
-                <RefreshCw className="h-4 w-4" />
-              </button>
-            )}
             {/*
               One button for the whole header. Docking is what it does on a
               wide screen, and the close of a docked drawer comes from
@@ -570,6 +579,20 @@ export function InspectorDrawer() {
           aria-labelledby={`inspector-tab-${inspectorTab}`}
           className="flex-1 overflow-y-auto p-3"
         >
+          {(inspectorTab === 'changes' ||
+            inspectorTab === 'artifacts' ||
+            inspectorTab === 'files') && (
+            <PanelHeader
+              title={t(
+                inspectorTab === 'changes'
+                  ? 'inspector.changes'
+                  : inspectorTab === 'artifacts'
+                    ? 'inspector.artifacts'
+                    : 'inspector.files',
+              )}
+              onRefresh={handleRefresh}
+            />
+          )}
           {inspectorTab === 'outline' ? (
             <OutlinePanel />
           ) : inspectorTab === 'skills' ? (
