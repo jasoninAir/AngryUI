@@ -4,6 +4,7 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { ProxyEnvConfig } from '@agy-acp/shared';
+import { findPythonBinPath, resolveAgyBinPath } from '../platform/executable.js';
 
 /**
  * CLI-native quota source using Antigravity's official `statusLine` contract.
@@ -208,6 +209,8 @@ function buildProbeEnv(proxyEnv?: ProxyEnvConfig): NodeJS.ProcessEnv {
 
 export interface RefreshStatuslineOptions {
   binPath?: string;
+  /** Overrides the Python interpreter used for the pseudo-terminal probe. */
+  pythonBinPath?: string;
   proxyEnv?: ProxyEnvConfig;
   payloadPath?: string;
   timeoutMs?: number;
@@ -232,10 +235,11 @@ async function runPythonPtyProbe(params: {
   // macOS ships /usr/bin/python3, but several Linux distros only expose it on
   // PATH (and some ship python3.11/3.12 under a versioned name), so fall back
   // through the common spellings before giving up.
-  const pythonCandidates =
-    process.platform === 'darwin'
-      ? ['/usr/bin/python3', 'python3']
-      : ['python3', '/usr/bin/python3', '/usr/local/bin/python3'];
+  const resolvedPython = findPythonBinPath();
+  const pythonCandidates = [
+    ...(resolvedPython ? [resolvedPython] : []),
+    ...(process.platform === 'darwin' ? ['/usr/bin/python3', 'python3'] : ['python3']),
+  ];
 
   const args = [
     '-c',
@@ -300,7 +304,14 @@ export async function refreshStatuslinePayload(
     return readStatuslinePayload(options.payloadPath);
   }
 
-  const binPath = options.binPath ?? 'agy';
+  // The probe drives a pseudo-terminal through Python. A minimal container
+  // image often has no python3 at all, and the quota panel then falls back to
+  // the local snapshot instead of failing.
+  if (!findPythonBinPath(options.pythonBinPath)) {
+    return null;
+  }
+
+  const binPath = resolveAgyBinPath(options.binPath);
   const payloadPath = options.payloadPath ?? STATUSLINE_PAYLOAD_PATH();
   const timeoutMs = options.timeoutMs ?? 15_000;
   const env = buildProbeEnv(options.proxyEnv);

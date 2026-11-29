@@ -44,3 +44,43 @@ describe('deploy templates', () => {
     expect(filled).toContain('/home/tester/Library/Logs/agy-acp.stdout.log');
   });
 });
+
+describe('rendered systemd unit', () => {
+  /** Renders the unit the way `agy-acp install` does on Linux. */
+  async function render(repoRoot: string): Promise<string> {
+    const { execFile } = await import('node:child_process');
+    const { promisify } = await import('node:util');
+    const script = `import(${JSON.stringify(
+      path.join(REPO_ROOT, 'packages', 'server', 'bin', 'lib', 'linux-provider.mjs'),
+    )}).then((m) => process.stdout.write(m.renderUnit(${JSON.stringify(repoRoot)})))`;
+    const { stdout } = await promisify(execFile)(process.execPath, ['-e', script], {
+      encoding: 'utf8',
+    });
+    return stdout;
+  }
+
+  it('points at the checkout it was installed from', async () => {
+    const unit = await render('/opt/checkouts/agy_acp');
+    expect(unit).toContain('WorkingDirectory=/opt/checkouts/agy_acp');
+    expect(unit).toContain('/opt/checkouts/agy_acp/packages/server/dist/index.js');
+    expect(unit).toContain('WantedBy=default.target');
+  });
+
+  it('leaves the system-only network target out of the user unit', async () => {
+    const unit = await render('/opt/checkouts/agy_acp');
+    // `network-online.target` is a system target and has no effect in a user
+    // unit; depending on it only confuses operators.
+    expect(unit).not.toContain('network-online.target');
+  });
+
+  it('gives the service a PATH that finds node and agy', async () => {
+    const unit = await render('/opt/checkouts/agy_acp');
+    const pathLine = unit.split('\n').find((line) => line.startsWith('Environment=PATH='));
+    expect(pathLine).toBeDefined();
+    expect(pathLine).toContain('/.local/bin');
+    // The node directory comes first so the unit starts even when the shell
+    // profile that sets up nvm/fnm is not sourced.
+    const entries = pathLine!.slice('Environment=PATH='.length).split(':');
+    expect(entries[0]).toMatch(/bin$/);
+  });
+});

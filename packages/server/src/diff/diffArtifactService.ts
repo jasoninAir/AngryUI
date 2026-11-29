@@ -13,6 +13,7 @@ import type {
   GitFileStatus,
 } from '@agy-acp/shared';
 import { FileTooLargeError, NotFoundError, SecurityError, ValidationError } from '../errors.js';
+import { resolveGitBinPath } from '../platform/executable.js';
 import {
   assertPathWithinRoots,
   isBinaryBuffer,
@@ -45,16 +46,23 @@ async function runGit(
   args: string[],
 ): Promise<{ stdout: string; stderr: string }> {
   // Always invoke git via execFile array args (shell: false) with literal pathspecs.
-  return execFileAsync('git', ['--literal-pathspecs', ...args], {
-    cwd,
-    shell: false,
-    maxBuffer: GIT_MAX_BUFFER,
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      GIT_TERMINAL_PROMPT: '0',
+  // `core.quotepath=false` keeps non-ASCII paths as UTF-8 instead of octal-escaping
+  // them, so a diff header for a Chinese filename matches the path the rest of
+  // the service works with.
+  return execFileAsync(
+    resolveGitBinPath(),
+    ['-c', 'core.quotepath=false', '--literal-pathspecs', ...args],
+    {
+      cwd,
+      shell: false,
+      maxBuffer: GIT_MAX_BUFFER,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GIT_TERMINAL_PROMPT: '0',
+      },
     },
-  });
+  );
 }
 
 function validateRelativeRepoPath(relPath: string): string {

@@ -360,6 +360,7 @@ export class SessionManager {
       ok: this.healthState.agentInfo !== null && this.healthState.authHealthy,
       serverVersion: SERVER_VERSION,
       agyBinPath: this.runtimeConfig.agy.binPath,
+      hostPlatform: process.platform,
       agentInfo: this.healthState.agentInfo,
       protocolVersion: this.healthState.protocolVersion,
       agentCapabilities: this.healthState.agentCapabilities,

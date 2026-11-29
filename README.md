@@ -118,7 +118,7 @@ The default address is `http://127.0.0.1:8787`; on startup it prints every IPv4 
 
 ### Long-running deployment (recommended for a 24/7 host)
 
-`npm start` is only the foreground debugging entry point. In production the process is supervised by macOS `launchd` (or `systemd --user` on Linux), managed through the global `agy-acp` command:
+`npm start` is only the foreground debugging entry point. In production the process is supervised by macOS `launchd` or Linux `systemd --user`, managed through the same global `agy-acp` command on both:
 
 ```bash
 npm install
@@ -126,26 +126,42 @@ npm run build
 npx agy-acp install     # or: cd packages/server && npm link && agy-acp install
 ```
 
-`agy-acp install` writes `~/Library/LaunchAgents/com.agy-acp.server.plist` (`RunAtLoad` + `KeepAlive`, starts on boot and restarts on crash), registers the service and links the global command.
+`agy-acp install` picks the supervisor for the platform, writes its definition and registers it so it starts on boot and restarts on crash:
+
+- **macOS**: `~/Library/LaunchAgents/com.agy-acp.server.plist` (`RunAtLoad` + `KeepAlive`)
+- **Linux**: `~/.config/systemd/user/agy-acp.service` (`Restart=always`, `WantedBy=default.target`)
+
+It then links the global command. Run `agy-acp doctor` afterwards to check dependencies, credentials, service state, firewall and proxy in one screen.
 
 > This is the shape you want for a machine that stays plugged in: the service comes back on its own after a reboot or a crash, so the only thing you have to do from the phone is open the URL.
 
 | Command | Purpose |
 | :--- | :--- |
-| `agy-acp install` | Install / update the launchd service and link the global command (idempotent) |
+| `agy-acp install` | Install / update the background service and link the global command (idempotent) |
+| `agy-acp uninstall` | Stop and remove the background service |
 | `agy-acp start` / `stop` / `restart` | Start / stop / restart the service |
-| `agy-acp status` | Service status, listening port, health check |
-| `agy-acp logs [-f]` | View / follow service logs |
+| `agy-acp status` | Service status, listening port, health check (`linger` state on Linux) |
+| `agy-acp logs [-f]` | View / follow service logs (`journalctl` on Linux) |
+| `agy-acp doctor` | Check dependencies, credentials, service, network and proxy |
 | `agy-acp build` | Rebuild shared + server + web |
-| `agy-acp auth:status` | Show Antigravity credential status (keychain / CLI credential file) |
-| `agy-acp auth:sync` | Write Antigravity CLI credentials back from the macOS keychain |
+| `agy-acp auth:status` | Show Antigravity credential status (OS secret store / CLI credential file) |
+| `agy-acp auth:sync` | Write Antigravity CLI credentials back from the OS secret store |
 
-Manual deployment:
+### Linux notes
+
+- **Keep the service alive after logout.** `systemd --user` stops a user's units when their last session ends, which on a headless server means the console dies with your SSH session. Run this once:
+  ```bash
+  loginctl enable-linger $USER
+  ```
+  `agy-acp install` and `agy-acp doctor` both report whether lingering is enabled.
+- **Node installed by a version manager** (nvm, fnm, volta, mise) is fine: `agy-acp install` writes the absolute path of the `node` that installed it into the unit, and puts that directory on the service `PATH`. If you switch Node versions later, re-run `agy-acp install`.
+- **Containers / WSL1 / minimal images** have no `systemd --user`. Use `npm start` there; the console degrades gracefully without `lsof` or `python3` (port diagnostics report "port in use", and the quota panel falls back to the local snapshot).
+- **Firewall**: if `ufw` or `firewalld` is active, allow the port (`sudo ufw allow 8787/tcp`). `agy-acp doctor` says so when it detects one.
+
+Manual deployment (without the CLI):
 
 - **macOS (`launchd`)**: copy [deploy/com.agy-acp.server.plist](deploy/com.agy-acp.server.plist) to `~/Library/LaunchAgents/`, replacing `YOUR_USER` with your home directory and `YOUR_REPO_ROOT` with this repo's absolute path, then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.agy-acp.server.plist`
 - **Linux (`systemd --user`)**: copy [deploy/agy-acp.service](deploy/agy-acp.service) to `~/.config/systemd/user/`, replacing `YOUR_REPO_ROOT` with this repo's absolute path, then `systemctl --user enable --now agy-acp.service`
-
-The `agy` CLI itself drives launchd and is macOS-only; on Linux use the systemd unit above (`agy-acp build` and `agy-acp auth:*` still work everywhere).
 
 ## Configuration
 

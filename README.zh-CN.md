@@ -118,7 +118,7 @@ npm start
 
 ### 常驻部署（推荐用于 7×24 主机）
 
-`npm start` 只是前台调试入口。生产运行由 macOS `launchd`（Linux `systemd --user`）托管，用全局命令 `agy-acp` 管理：
+`npm start` 只是前台调试入口。生产运行由 macOS `launchd` 或 Linux `systemd --user` 托管，两端都用同一个全局命令 `agy-acp` 管理：
 
 ```bash
 npm install
@@ -126,26 +126,42 @@ npm run build
 npx agy-acp install     # 或：cd packages/server && npm link && agy-acp install
 ```
 
-`agy-acp install` 会写入 `~/Library/LaunchAgents/com.agy-acp.server.plist`（`RunAtLoad` + `KeepAlive`，开机自启、崩溃自愈）、注册服务并链接全局命令。
+`agy-acp install` 会按平台选择托管方式、写入服务定义并注册，做到开机自启、崩溃自愈：
+
+- **macOS**：`~/Library/LaunchAgents/com.agy-acp.server.plist`（`RunAtLoad` + `KeepAlive`）
+- **Linux**：`~/.config/systemd/user/agy-acp.service`（`Restart=always`、`WantedBy=default.target`）
+
+随后链接全局命令。装完可以跑一次 `agy-acp doctor`，一屏看清依赖、凭证、服务、防火墙与代理状态。
 
 > 这就是「一台一直插着电的机器」想要的形态：重启或崩溃之后服务自己回来，你在手机那边要做的只是打开网址。
 
 | 命令 | 作用 |
 | :--- | :--- |
-| `agy-acp install` | 安装 / 更新 launchd 服务并链接全局命令（幂等） |
+| `agy-acp install` | 安装 / 更新后台服务并链接全局命令（幂等） |
+| `agy-acp uninstall` | 停止并移除后台服务 |
 | `agy-acp start` / `stop` / `restart` | 启停 / 重启服务 |
-| `agy-acp status` | 服务状态、监听端口、健康检查 |
-| `agy-acp logs [-f]` | 查看 / 跟踪服务日志 |
+| `agy-acp status` | 服务状态、监听端口、健康检查（Linux 另报 `linger`） |
+| `agy-acp logs [-f]` | 查看 / 跟踪服务日志（Linux 走 `journalctl`） |
+| `agy-acp doctor` | 体检：依赖、凭证、服务、网络与代理 |
 | `agy-acp build` | 重新构建 shared + server + web |
-| `agy-acp auth:status` | 查看 Antigravity 凭证状态（钥匙串 / CLI 凭证文件） |
-| `agy-acp auth:sync` | 从 macOS 钥匙串回写 Antigravity CLI 凭证文件 |
+| `agy-acp auth:status` | 查看 Antigravity 凭证状态（系统密钥环 / CLI 凭证文件） |
+| `agy-acp auth:sync` | 从系统密钥环回写 Antigravity CLI 凭证文件 |
 
-手动部署方式：
+### Linux 注意事项
+
+- **SSH 断开后别让服务被杀。** `systemd --user` 会在用户最后一个会话结束时停掉该用户的单元，无头服务器上就等于「关掉 SSH 服务就挂了」。执行一次即可持久生效：
+  ```bash
+  loginctl enable-linger $USER
+  ```
+  `agy-acp install` 与 `agy-acp doctor` 都会报告 linger 是否已启用。
+- **用版本管理器装的 Node**（nvm / fnm / volta / mise）没问题：`agy-acp install` 会把安装时那个 `node` 的绝对路径写进 unit，并把该目录放进服务 `PATH`。之后换了 Node 版本，重跑一次 `agy-acp install` 即可。
+- **容器 / WSL1 / 精简镜像**没有 `systemd --user`，请用 `npm start` 前台运行。没有 `lsof` 或 `python3` 时也能正常工作：端口诊断降级为「端口被占用」，额度面板回退到本地快照。
+- **防火墙**：若 `ufw` 或 `firewalld` 处于启用状态，需要放行端口（`sudo ufw allow 8787/tcp`）。`agy-acp doctor` 检测到时会提示。
+
+手动部署方式（不走 CLI）：
 
 - **macOS (`launchd`)**：复制 [deploy/com.agy-acp.server.plist](deploy/com.agy-acp.server.plist) 到 `~/Library/LaunchAgents/`（把 `YOUR_USER` 换成你的家目录、`YOUR_REPO_ROOT` 换成本仓库的绝对路径），再 `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.agy-acp.server.plist`
 - **Linux (`systemd --user`)**：复制 [deploy/agy-acp.service](deploy/agy-acp.service) 到 `~/.config/systemd/user/`（把 `YOUR_REPO_ROOT` 换成本仓库的绝对路径），然后 `systemctl --user enable --now agy-acp.service`
-
-`agy-acp` 命令行本身驱动的是 launchd，仅限 macOS；Linux 请用上面的 systemd 单元（`agy-acp build` 与 `agy-acp auth:*` 在所有平台可用）。
 
 ## 配置
 

@@ -10,6 +10,8 @@ export interface HealthResponse {
   ok: boolean;
   serverVersion: string;
   agyBinPath: string;
+  /** `process.platform` of the host, e.g. `darwin` / `linux` / `win32`. */
+  hostPlatform?: string;
   agentInfo: {
     name: string;
     version: string;

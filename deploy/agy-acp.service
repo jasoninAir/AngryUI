@@ -1,12 +1,16 @@
 [Unit]
-Description=agy_acp Antigravity ACP Web/PWA Remote Control Bridge
-After=network-online.target
-Wants=network-online.target
+Description=AngryUI — Antigravity ACP remote console
+# `network-online.target` does nothing in a user unit (it is a system target),
+# so it is deliberately absent here.
 
-# Replace YOUR_REPO_ROOT with the absolute path this repo was cloned to.
+# `agy-acp install` generates this file with the real paths filled in.
+# Copying it by hand? Replace YOUR_REPO_ROOT with this repo's absolute path.
 [Service]
 Type=simple
 WorkingDirectory=YOUR_REPO_ROOT
+# Use the absolute node path when installed by a version manager (nvm, fnm,
+# volta, mise): a user unit does not source your shell profile, so a bare
+# `node` may not be on the service PATH.
 ExecStart=/usr/bin/env node YOUR_REPO_ROOT/packages/server/dist/index.js
 Restart=always
 RestartSec=3
@@ -15,3 +19,6 @@ Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 
 [Install]
 WantedBy=default.target
+
+# Headless servers: run once so the service survives the last SSH logout.
+#   loginctl enable-linger $USER

@@ -24,8 +24,10 @@ function isProcessAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
-  } catch {
-    return false;
+  } catch (err) {
+    // EPERM means the process exists but belongs to another user, which is not
+    // the same as "not running".
+    return (err as NodeJS.ErrnoException).code === 'EPERM';
   }
 }
 

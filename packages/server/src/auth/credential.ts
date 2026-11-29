@@ -3,6 +3,7 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
+import { findExecutable } from '../platform/executable.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -103,6 +104,48 @@ export async function readKeychainCredential(
   }
 }
 
+/**
+ * Reads a credential from the platform's secret store.
+ *
+ * macOS has the login keychain. On Linux the equivalent is the freedesktop
+ * Secret Service (GNOME Keyring, KWallet), reachable through `secret-tool`
+ * when it and a D-Bus session are available. Both are optional: the CLI's own
+ * token file is the primary source and the keyring is only a fallback.
+ */
+export async function readOsCredential(
+  service = DEFAULT_KEYCHAIN_SERVICE,
+  account = DEFAULT_KEYCHAIN_ACCOUNT,
+): Promise<AntigravityCredential> {
+  if (process.platform === 'darwin') return readKeychainCredential(service, account);
+  if (process.platform === 'linux') return readSecretServiceCredential(service, account);
+  return { accessToken: null, expiry: null };
+}
+
+/**
+ * Reads a credential from the freedesktop Secret Service, if it is reachable.
+ *
+ * `secret-tool` is not installed everywhere and needs a running D-Bus session,
+ * so every failure is a silent "no credential here".
+ */
+export async function readSecretServiceCredential(
+  service = DEFAULT_KEYCHAIN_SERVICE,
+  account = DEFAULT_KEYCHAIN_ACCOUNT,
+): Promise<AntigravityCredential> {
+  const secretTool = findExecutable('secret-tool');
+  if (!secretTool) return { accessToken: null, expiry: null };
+  try {
+    const { stdout } = await execFileAsync(
+      secretTool,
+      ['lookup', 'service', service, 'account', account],
+      { timeout: 5000, encoding: 'utf8' },
+    );
+    const secret = stdout.trim();
+    return secret ? parseCredential(secret) : { accessToken: null, expiry: null };
+  } catch {
+    return { accessToken: null, expiry: null };
+  }
+}
+
 /** Reads the CLI's on-disk credential file (the fallback the headless agent uses). */
 export async function readCliTokenFile(
   tokenPath = defaultCliTokenPath(),
@@ -191,7 +234,7 @@ export class CredentialKeeper {
     this.now = options.now ?? Date.now;
     this.readCredential =
       options.readCredential ??
-      (() => readKeychainCredential(this.keychainService, this.keychainAccount));
+      (() => readOsCredential(this.keychainService, this.keychainAccount));
   }
 
   /** Rewrites the file when it is missing, malformed or expired. Returns true when it wrote. */
@@ -212,7 +255,9 @@ export class CredentialKeeper {
     const keychain = await this.readCredential();
     if (!keychain.accessToken) {
       console.warn(
-        '[CredentialKeeper] keychain credential unavailable; run `agy-acp auth:sync` from a terminal to grant access',
+        process.platform === 'darwin'
+          ? '[CredentialKeeper] keychain credential unavailable; run `agy-acp auth:sync` from a terminal to grant access'
+          : '[CredentialKeeper] no system credential found; run `agy acp --login` on this machine to sign in',
       );
       return false;
     }

@@ -9,6 +9,7 @@ import {
   readCliTokenFile,
   readKeychainCredential,
 } from '../auth/credential.js';
+import { resolveAgyBinPath } from '../platform/executable.js';
 import { discoverLocalHub, fetchLocalQuota, type LocalHub } from './localHub.js';
 import {
   type RefreshStatuslineOptions,
@@ -289,7 +290,7 @@ export class QuotaService {
     this.useCliStatusline = options.useCliStatusline ?? true;
     this.statuslinePayloadPath = options.statuslinePayloadPath ?? STATUSLINE_PAYLOAD_PATH();
     this.statuslineRefreshIntervalMs = options.statuslineRefreshIntervalMs ?? 5 * 60_000;
-    this.agyBinPath = options.agyBinPath ?? 'agy';
+    this.agyBinPath = resolveAgyBinPath(options.agyBinPath);
     this.proxyEnv = options.proxyEnv;
     this.refreshStatusline = options.refreshStatusline ?? refreshStatuslinePayload;
     this.discoverHub = options.discoverHub ?? discoverLocalHub;
@@ -370,6 +371,20 @@ export class QuotaService {
    * `--settings` probe. Awaits a live refresh when no fresh payload exists or
    * when `force` is true, so the console never stays stuck on old desktop cache.
    */
+  /** The sign-in guidance, phrased for the platform the console runs on. */
+  private notSignedInMessage(): string {
+    const base = '本机未找到 Antigravity 登录凭证。请执行 agy acp --login 重新登录。';
+    if (process.platform === 'darwin') {
+      return (
+        base +
+        `若凭证已迁移到 macOS 钥匙串（service=${this.keychainService}, account=${this.keychainAccount}），` +
+        '需在终端执行一次 security find-generic-password -s ' +
+        `${this.keychainService} -a ${this.keychainAccount} -w 并选择「始终允许」`
+      );
+    }
+    return base;
+  }
+
   private async fetchFromCliStatusline(force = false): Promise<QuotaSnapshot | null> {
     if (!this.useCliStatusline) return null;
     try {
@@ -474,13 +489,7 @@ export class QuotaService {
 
     const token = await this.readToken();
     if (!token.accessToken) {
-      return this.unavailable(
-        'not_signed_in',
-        '本机未找到 Antigravity 登录凭证。请执行 agy acp --login 重新登录；' +
-          `若凭证已迁移到 macOS 钥匙串（service=${this.keychainService}, account=${this.keychainAccount}），` +
-          '需在终端执行一次 security find-generic-password -s ' +
-          `${this.keychainService} -a ${this.keychainAccount} -w 并选择「始终允许」`,
-      );
+      return this.unavailable('not_signed_in', this.notSignedInMessage());
     }
     if (token.expiry !== null && token.expiry <= this.now()) {
       return this.unavailable('token_expired', '本机 Antigravity 凭证已过期，请重新登录或重启 agy_acp');

@@ -8,6 +8,8 @@ import {
   isCliTokenFileContent,
   parseCredential,
   readCliTokenFile,
+  readOsCredential,
+  readSecretServiceCredential,
   writeCliTokenFile,
 } from '../src/auth/credential.js';
 
@@ -128,5 +130,27 @@ describe('CredentialKeeper', () => {
     });
     expect(await keeper.syncIfNeeded()).toBe(false);
     await expect(fs.stat(tokenPath)).rejects.toThrow();
+  });
+});
+
+describe('readOsCredential', () => {
+  it('returns nothing on a platform without a secret store', async () => {
+    if (process.platform === 'darwin' || process.platform === 'linux') {
+      // The dispatcher is expected to reach the platform store here.
+      return;
+    }
+    await expect(readOsCredential('gemini', 'antigravity')).resolves.toEqual({
+      accessToken: null,
+      expiry: null,
+    });
+  });
+
+  it('never throws when the secret store is unavailable', async () => {
+    // A service without secret-tool, or without a D-Bus session, simply has
+    // no credential to offer.
+    await expect(readSecretServiceCredential('agy-acp-missing', 'agy-acp-missing')).resolves.toEqual({
+      accessToken: null,
+      expiry: null,
+    });
   });
 });

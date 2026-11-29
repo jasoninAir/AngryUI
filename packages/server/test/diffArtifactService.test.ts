@@ -133,6 +133,24 @@ describe('DiffArtifactService', () => {
     await expect(service.getFileDiff(repoDir, 'escape.txt')).rejects.toThrow(SecurityError);
   });
 
+  it('keeps non-ASCII paths unescaped even when the repository leaves core.quotePath on', async () => {
+    // Git escapes non-ASCII paths as octal by default. The diff header must
+    // still carry the real path, or it cannot be matched against the path the
+    // rest of the service works with.
+    const repoDir = path.join(tmpRoot, 'cjk-quotepath');
+    await fs.mkdir(repoDir, { recursive: true });
+    await git(repoDir, ['init']);
+    await fs.writeFile(path.join(repoDir, '测试文档.md'), '# 标题\n');
+    await git(repoDir, ['add', '.']);
+    await git(repoDir, ['commit', '-m', 'init']);
+    await fs.writeFile(path.join(repoDir, '测试文档.md'), '# 标题\n\n新增一行\n');
+
+    const diff = await service.getFileDiff(repoDir, '测试文档.md');
+    expect(diff.diff).toContain('diff --git a/测试文档.md b/测试文档.md');
+    expect(diff.diff).toContain('+新增一行');
+    expect(diff.diff).not.toContain('\\346');
+  });
+
   it('truncates diffs exceeding 2000 lines', async () => {
     const repoDir = path.join(tmpRoot, 'big-diff');
     await fs.mkdir(repoDir);

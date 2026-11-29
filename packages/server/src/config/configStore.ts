@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 import type { AppConfig, ProxyEnvConfig, QuotaConfig } from '@agy-acp/shared';
 import { ValidationError } from '../errors.js';
+import { resolveAgyBinPath } from '../platform/executable.js';
 import {
   DEFAULT_KEYCHAIN_ACCOUNT,
   DEFAULT_KEYCHAIN_SERVICE,
@@ -324,7 +325,9 @@ export function resolveRuntimeConfig(
   const envPort = env.AGY_ACP_PORT ? parsePort(env.AGY_ACP_PORT, 'AGY_ACP_PORT') : undefined;
   const host = cliArgs.host?.trim() || env.AGY_ACP_HOST?.trim() || fileConfig.server.host;
   const port = cliArgs.port ?? envPort ?? fileConfig.server.port;
-  const binPath = env.AGY_ACP_BIN?.trim() || fileConfig.agy.binPath;
+  // A background service runs with a much smaller PATH than an interactive
+  // shell, so the CLI is looked up in the usual install prefixes too.
+  const binPath = resolveAgyBinPath(env.AGY_ACP_BIN?.trim() || fileConfig.agy.binPath);
   const quotaTokenPath = env.AGY_ACP_QUOTA_TOKEN_PATH?.trim() || fileConfig.quota?.tokenPath;
 
   return {

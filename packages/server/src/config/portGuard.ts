@@ -1,6 +1,10 @@
 import { execFile } from 'node:child_process';
 import * as net from 'node:net';
 import { promisify } from 'node:util';
+import {
+  findListeningPidsViaLsof,
+  findListeningPidsViaSs,
+} from '../platform/processControl.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -12,9 +16,12 @@ export interface PortConflict {
   launchdLabel: string | null;
   /** Raw holder description, e.g. `node (pid 12467)`. */
   holder: string | null;
+  /** systemd unit owning that PID, when the holder is the user service. */
+  systemdUnit: string | null;
 }
 
 const LAUNCHD_LABEL = 'com.agy-acp.server';
+const SYSTEMD_UNIT = 'agy-acp.service';
 
 function tryListen(port: number, host: string): Promise<{ free: boolean; error?: NodeJS.ErrnoException }> {
   return new Promise((resolve) => {
@@ -32,16 +39,25 @@ function tryListen(port: number, host: string): Promise<{ free: boolean; error?:
 /**
  * Finds the PID listening on a TCP port.
  *
- * `lsof` lives in different places per platform (macOS: /usr/sbin, most Linux
- * distros: /usr/bin) and is not installed at all on some minimal images, so
- * the candidates are tried in turn and a miss simply yields no PID — the
- * conflict message degrades to "port in use" rather than breaking.
+ * `ss` ships with `iproute2` and is present on essentially every Linux
+ * install, while `lsof` lives in different places per platform (macOS:
+ * /usr/sbin, most Linux distros: /usr/bin) and is missing from some minimal
+ * images. Both are tried and a miss simply yields no PID — the conflict
+ * message degrades to "port in use" rather than breaking.
  */
 async function findListeningPid(port: number): Promise<{ pid: number | null; holder: string | null }> {
+  if (process.platform === 'linux') {
+    const pids = await findListeningPidsViaSs(port);
+    const ssPid = pids[0];
+    if (ssPid !== undefined) {
+      return { pid: ssPid, holder: await describeProcess(ssPid) };
+    }
+  }
+
   const args = ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-Fpc'];
   for (const lsof of ['/usr/sbin/lsof', '/usr/bin/lsof', 'lsof']) {
     try {
-      const { stdout } = await execFileAsync(lsof, args, { timeout: 5000 });
+      const { stdout } = await execFileAsync(lsof, args, { timeout: 5000, encoding: 'utf8' });
       const pid = Number(stdout.match(/^p(\d+)/m)?.[1] ?? 0);
       const command = stdout.match(/^c(\S+)/m)?.[1] ?? null;
       return { pid: pid || null, holder: command ? `${command} (pid ${pid})` : null };
@@ -49,7 +65,28 @@ async function findListeningPid(port: number): Promise<{ pid: number | null; hol
       /* try the next candidate */
     }
   }
+
+  const pids = await findListeningPidsViaLsof(port);
+  const lsofPid = pids[0];
+  if (lsofPid !== undefined) {
+    return { pid: lsofPid, holder: await describeProcess(lsofPid) };
+  }
   return { pid: null, holder: null };
+}
+
+/** A short description of a process, e.g. `node (pid 12467)`. */
+async function describeProcess(pid: number): Promise<string> {
+  try {
+    const { stdout } = await execFileAsync('ps', ['-o', 'comm=', '-p', String(pid)], {
+      timeout: 5000,
+      encoding: 'utf8',
+    });
+    const name = stdout.trim();
+    if (name) return `${name} (pid ${pid})`;
+  } catch {
+    /* ps is not available everywhere */
+  }
+  return `pid ${pid}`;
 }
 
 /** Returns the launchd label when the given PID belongs to the agy-acp agent. */
@@ -71,6 +108,25 @@ async function findLaunchdLabel(pid: number | null): Promise<string | null> {
 }
 
 /**
+ * Returns the systemd unit when the given PID belongs to the agy-acp user
+ * service.
+ */
+async function findSystemdUnit(pid: number | null): Promise<string | null> {
+  if (!pid || process.platform !== 'linux') return null;
+  try {
+    const { stdout } = await execFileAsync(
+      'systemctl',
+      ['--user', 'show', '-p', 'MainPID', SYSTEMD_UNIT],
+      { timeout: 5000, encoding: 'utf8' },
+    );
+    const agentPid = Number(stdout.match(/MainPID=(\d+)/)?.[1] ?? 0);
+    return agentPid && agentPid === pid ? SYSTEMD_UNIT : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Detects whether the requested port is already taken, so a foreground start
  * can explain the conflict instead of crashing with a raw EADDRINUSE.
  */
@@ -79,7 +135,8 @@ export async function detectPortConflict(port: number, host: string): Promise<Po
   if (free) return null;
   const { pid, holder } = await findListeningPid(port);
   const launchdLabel = await findLaunchdLabel(pid);
-  return { port, pid, launchdLabel, holder };
+  const systemdUnit = launchdLabel ? null : await findSystemdUnit(pid);
+  return { port, pid, launchdLabel, systemdUnit, holder };
 }
 
 /** Renders the operator-facing explanation for a detected port conflict. */
@@ -89,6 +146,14 @@ export function formatPortConflict(conflict: PortConflict): string {
   if (conflict.launchdLabel) {
     lines.push(
       `   占用进程: ${conflict.holder ?? 'unknown'} — 由 launchd 常驻服务 ${conflict.launchdLabel} 持有。`,
+    );
+    lines.push('   该服务已设为开机自启，如需前台调试请先停止它：');
+    lines.push('     agy-acp stop');
+    lines.push('   或改用其它端口：');
+    lines.push('     npm start -- --port 8788');
+  } else if (conflict.systemdUnit) {
+    lines.push(
+      `   占用进程: ${conflict.holder ?? 'unknown'} — 由 systemd --user 常驻服务 ${conflict.systemdUnit} 持有。`,
     );
     lines.push('   该服务已设为开机自启，如需前台调试请先停止它：');
     lines.push('     agy-acp stop');

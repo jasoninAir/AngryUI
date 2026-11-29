@@ -26,6 +26,7 @@ import type {
   PendingPermission,
   ProxyEnvConfig,
 } from '@agy-acp/shared';
+import { terminateProcessTree } from '../platform/processControl.js';
 
 const KNOWN_SESSION_UPDATES = new Set([
   'user_message_chunk',
@@ -265,6 +266,9 @@ export class AcpAdapter {
       shell: false,
       stdio: ['pipe', 'pipe', 'pipe'],
       env: buildChildEnv(this.options.proxyEnv),
+      // Own process group, so the tools and MCP servers the CLI starts can be
+      // terminated together with it instead of being left behind.
+      detached: process.platform !== 'win32',
     });
     this.proc = proc;
 
@@ -957,21 +961,11 @@ export class AcpAdapter {
       };
 
       proc.once('exit', finish);
-      try {
-        proc.kill('SIGTERM');
-      } catch {
-        finish();
-        return;
-      }
+      // Signals the whole process group on POSIX, so the CLI's own children go
+      // down with it.
+      terminateProcessTree(proc, { graceMs: 3000 });
 
       const killTimer = setTimeout(() => {
-        if (proc.exitCode === null) {
-          try {
-            proc.kill('SIGKILL');
-          } catch {
-            // Ignore
-          }
-        }
         finish();
       }, 3000);
       killTimer.unref();
