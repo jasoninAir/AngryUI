@@ -113,10 +113,16 @@ export async function health() {
     });
     if (!res.ok) return { ok: false, port, detail: `HTTP ${res.status}` };
     const body = await res.json();
+    // The console can be up while the agent is not (no `agy`, not signed in),
+    // so say which it is instead of "unknown v?".
+    const agent = body.agentInfo;
+    const detail = agent
+      ? `${agent.name} v${agent.version ?? '?'}`
+      : 'console up, agent unavailable';
     return {
       ok: true,
       port,
-      detail: `${body.agentInfo?.name ?? 'unknown'} v${body.agentInfo?.version ?? '?'}`,
+      detail,
       agentInfo: body.agentInfo,
       authHealthy: body.authHealthy,
     };
