@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/usecase.webp" alt="AngryUI：左侧工作区侧栏、中间 Agent 对话、右侧检查器抽屉显示项目目录树" width="1000" />
+  <img src="assets/usecase.webp" alt="AngryUI 桌面浏览器视图：左侧图标栏、中间 Agent 对话、右侧检查器显示项目目录树" width="1000" />
 </p>
 
 <p align="center">
@@ -78,7 +78,7 @@ AngryUI 直接讲 **ACP 协议**（JSON-RPC 2.0 over stdio），不是去猜 CLI
 
 | 移动端对话 | 移动端审批 |
 | :-- | :-- |
-| <img src="assets/screenshots/chat-light.png" alt="移动端对话与悬浮输入区" width="300" /> | <img src="assets/screenshots/permission-long.png" alt="移动端权限审批卡片" width="300" /> |
+| <img src="assets/screenshots/mobile-chat.png" alt="移动端对话与悬浮输入区" width="300" /> | <img src="assets/screenshots/mobile-permission.png" alt="移动端权限审批卡片" width="300" /> |
 
 ## 特性
 

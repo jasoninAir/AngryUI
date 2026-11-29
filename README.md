@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/usecase.webp" alt="AngryUI: a workspace sidebar on the left, the agent conversation in the middle, and the inspector drawer showing the project directory tree on the right" width="1000" />
+  <img src="assets/usecase.webp" alt="AngryUI in a desktop browser: a slim icon rail on the left, the agent conversation in the middle, and the inspector showing the project directory tree on the right" width="1000" />
 </p>
 
 <p align="center">
@@ -78,7 +78,7 @@ One process serves the REST API, the WebSocket (`/ws`) and a mobile-first React 
 
 | Mobile chat | Mobile approval |
 | :-- | :-- |
-| <img src="assets/screenshots/chat-light.png" alt="Mobile chat with the floating composer" width="300" /> | <img src="assets/screenshots/permission-long.png" alt="Permission approval card on mobile" width="300" /> |
+| <img src="assets/screenshots/mobile-chat.png" alt="Mobile chat with the floating composer" width="300" /> | <img src="assets/screenshots/mobile-permission.png" alt="Permission approval card on mobile" width="300" /> |
 
 ## Features
 
