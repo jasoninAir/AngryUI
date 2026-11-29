@@ -399,4 +399,18 @@ export const es = {
   'inspector.unpinClose': 'Desfijar y cerrar',
   'settings.readingWidthFull': 'Completo',
   'inspector.tabsLabel': 'Paneles del inspector',
+
+  'editor.edit': 'Editar',
+  'editor.save': 'Guardar',
+  'editor.cancel': 'Cancelar',
+  'editor.content': 'Contenido del archivo',
+  'editor.saved': 'Guardado',
+  'editor.unsaved': 'Cambios sin guardar',
+  'editor.conflict': 'Este archivo se modificó fuera del editor. Recárguelo para continuar.',
+  'editor.reload': 'Recargar',
+  'editor.saveFailed': 'Error al guardar',
+  'editor.discardTitle': '¿Descartar los cambios sin guardar?',
+  'editor.discardBody': 'Tus cambios todavía no se han escrito en el disco.',
+  'editor.discardConfirm': 'Descartar',
+  'editor.discardCancel': 'Seguir editando',
 } satisfies Record<MessageKey, string>;

@@ -43,6 +43,7 @@ import { MarkdownRenderer } from '../markdown/MarkdownRenderer';
 import { ScrollablePre } from '../markdown/ScrollablePre';
 import { OutlinePanel } from '../outline/OutlinePanel';
 import { SkillsPanel } from '../skills/SkillsPanel';
+import { FileViewer } from './FileViewer';
 import { UnifiedDiffViewer } from './UnifiedDiffViewer';
 import { WorkerPanel } from './WorkerPanel';
 
@@ -398,6 +399,29 @@ export function InspectorDrawer() {
     }
   };
 
+  /** Keeps the tree listing's file size in sync after an in-place edit. */
+  const updateTreeFileSize = (relativePath: string, size: number) => {
+    setTreeEntriesByDir((prev) => {
+      const next: Record<string, WorkspaceTreeEntry[]> = {};
+      for (const [dir, entries] of Object.entries(prev)) {
+        next[dir] = entries.map((entry) =>
+          entry.relativePath === relativePath ? { ...entry, size } : entry,
+        );
+      }
+      return next;
+    });
+  };
+
+  /** Keeps the artifact listing's file size in sync after an in-place edit. */
+  const updateArtifactFileSize = (relativePath: string, size: number) => {
+    const patch = (entries: ArtifactEntry[]): ArtifactEntry[] =>
+      entries.map((entry) => {
+        if (entry.relativePath === relativePath) return { ...entry, size };
+        return entry.children ? { ...entry, children: patch(entry.children) } : entry;
+      });
+    setArtifactEntries(patch);
+  };
+
   const openProjectFile = async (entry: WorkspaceTreeEntry) => {
     setTreeLoading(true);
     setTreeError(null);
@@ -703,44 +727,55 @@ export function InspectorDrawer() {
           )
         ) : inspectorTab === 'files' ? (
           selectedProjectFile ? (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedProjectFile(null);
-                    setTreeError(null);
-                  }}
-                  className="m3-touch-y m3-state-tonal inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-surface-container px-3.5 text-label-medium font-medium text-on-surface-variant transition-colors hover:text-on-surface"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                  {t('inspector.backToTree')}
-                </button>
-                <span className="text-label-small text-on-surface-variant">
-                  {selectedProjectFile.size < 1024
-                    ? `${selectedProjectFile.size} B`
-                    : `${Math.round(selectedProjectFile.size / 1024)} KB`}
-                </span>
-              </div>
-              <div className="truncate font-mono text-body-small font-medium text-primary">
-                {selectedProjectFile.relativePath}
-              </div>
-              {/\.(md|mdx|markdown)$/i.test(selectedProjectFile.relativePath) ? (
-                <div className="rounded-2xl bg-surface-container p-4">
-                  <MarkdownRenderer
-                    content={selectedProjectFile.content}
-                    className="markdown-compact"
-                  />
-                </div>
-              ) : (
-                <ScrollablePre
-                  label={t('md.codeBlockRegion', { lang: 'text' })}
-                  className="overflow-x-auto rounded-2xl bg-code-bg p-3.5 font-mono text-body-small text-code-ink"
-                >
-                  {selectedProjectFile.content}
-                </ScrollablePre>
-              )}
-            </div>
+            <FileViewer
+              key={`file:${selectedProjectFile.relativePath}`}
+              relativePath={selectedProjectFile.relativePath}
+              size={selectedProjectFile.size}
+              hash={selectedProjectFile.hash}
+              editable
+              content={selectedProjectFile.content}
+              backLabel={t('inspector.backToTree')}
+              renderPreview={(text) =>
+                /\.(md|mdx|markdown)$/i.test(selectedProjectFile.relativePath) ? (
+                  <div className="rounded-2xl bg-surface-container p-4">
+                    <MarkdownRenderer content={text} className="markdown-compact" />
+                  </div>
+                ) : (
+                  <ScrollablePre
+                    label={t('md.codeBlockRegion', { lang: 'text' })}
+                    className="overflow-x-auto rounded-2xl bg-code-bg p-3.5 font-mono text-body-small text-code-ink"
+                  >
+                    {text}
+                  </ScrollablePre>
+                )
+              }
+              onBack={() => {
+                setSelectedProjectFile(null);
+                setTreeError(null);
+              }}
+              onReload={async () => {
+                const res = await api.fetchSessionFile(
+                  activeSessionId,
+                  treeRootIndex,
+                  selectedProjectFile.relativePath,
+                );
+                setSelectedProjectFile(res);
+              }}
+              onSave={async (content, baseHash) => {
+                const res = await api.saveSessionFile(
+                  activeSessionId,
+                  treeRootIndex,
+                  selectedProjectFile.relativePath,
+                  content,
+                  baseHash,
+                );
+                setSelectedProjectFile((prev) =>
+                  prev ? { ...prev, content, size: res.size, hash: res.hash } : prev,
+                );
+                updateTreeFileSize(selectedProjectFile.relativePath, res.size);
+                void refreshDiffSummary(activeSessionId);
+              }}
+            />
           ) : (
             <div className="space-y-3">
               {treeRoots.length > 1 && (
@@ -803,87 +838,120 @@ export function InspectorDrawer() {
             </div>
           )
         ) : selectedArtifact ? (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setSelectedArtifact(null)}
-                className="m3-touch-y m3-state-tonal inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-surface-container px-3.5 text-label-medium font-medium text-on-surface-variant transition-colors hover:text-on-surface"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                {t('inspector.backToDir')}
-              </button>
-              {selectedArtifact.encoding === 'base64' &&
-                selectedArtifact.mimeType.startsWith('image/') && (
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setImageZoom((z) => Math.max(0.5, z - 0.25))}
-                      className="m3-touch m3-state-tonal flex h-8 w-8 items-center justify-center rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface"
-                    >
-                      <ZoomOut className="h-4 w-4" />
-                    </button>
-                    <span className="w-12 text-center font-mono text-label-medium text-on-surface-variant">
-                      {Math.round(imageZoom * 100)}%
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setImageZoom((z) => Math.min(3, z + 0.25))}
-                      className="m3-touch m3-state-tonal flex h-8 w-8 items-center justify-center rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface"
-                    >
-                      <ZoomIn className="h-4 w-4" />
-                    </button>
+          selectedArtifact.encoding === 'utf-8' &&
+          !selectedArtifact.mimeType.startsWith('image/') ? (
+            <FileViewer
+              key={`artifact:${selectedArtifact.relativePath}`}
+              relativePath={selectedArtifact.relativePath}
+              size={selectedArtifact.size}
+              hash={selectedArtifact.hash}
+              editable
+              content={selectedArtifact.content}
+              backLabel={t('inspector.backToDir')}
+              renderPreview={(text) =>
+                selectedArtifact.mimeType === 'text/markdown' ? (
+                  <div className="rounded-2xl bg-surface-container p-4">
+                    <MarkdownRenderer content={text} className="markdown-compact" />
                   </div>
-                )}
-            </div>
-
-            <div className="truncate font-mono text-body-small font-medium text-primary">
-              {selectedArtifact.relativePath}
-            </div>
-
-            {selectedArtifact.mimeType === 'text/markdown' ? (
-              <div className="rounded-2xl bg-surface-container p-4">
-                <MarkdownRenderer
-                  content={selectedArtifact.content}
-                  className="markdown-compact"
-                />
-              </div>
-            ) : selectedArtifact.mimeType.startsWith('image/') ? (
-              <div className="overflow-auto rounded-2xl bg-surface-container p-3 text-center">
-                {selectedArtifact.encoding === 'base64' ? (
-                  <SafeImage
-                    src={`data:${selectedArtifact.mimeType};base64,${selectedArtifact.content}`}
-                    alt={selectedArtifact.relativePath}
-                    lazy
-                    style={{ transform: `scale(${imageZoom})`, transformOrigin: 'top center' }}
-                    className="mx-auto max-w-full rounded transition-transform"
-                  />
                 ) : (
-                  <SafeImage
-                    src={`/api/sessions/${encodeURIComponent(activeSessionId)}/artifacts/content?path=${encodeURIComponent(selectedArtifact.relativePath)}&raw=1`}
-                    alt={selectedArtifact.relativePath}
-                    lazy
-                    style={{ transform: `scale(${imageZoom})`, transformOrigin: 'top center' }}
-                    className="mx-auto max-w-full rounded transition-transform"
-                  />
-                )}
+                  <ScrollablePre
+                    label={t('md.codeBlockRegion', { lang: 'text' })}
+                    className="overflow-x-auto rounded-2xl bg-code-bg p-3.5 font-mono text-body-small text-code-ink"
+                  >
+                    {text}
+                  </ScrollablePre>
+                )
+              }
+              onBack={() => setSelectedArtifact(null)}
+              onReload={async () => {
+                const res = await api.fetchArtifactContent(
+                  activeSessionId,
+                  selectedArtifact.relativePath,
+                );
+                setSelectedArtifact(res);
+              }}
+              onSave={async (content, baseHash) => {
+                const res = await api.saveArtifactContent(
+                  activeSessionId,
+                  selectedArtifact.relativePath,
+                  content,
+                  baseHash,
+                );
+                setSelectedArtifact((prev) =>
+                  prev ? { ...prev, content, size: res.size, hash: res.hash } : prev,
+                );
+                updateArtifactFileSize(selectedArtifact.relativePath, res.size);
+              }}
+            />
+          ) : (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedArtifact(null)}
+                  className="m3-touch-y m3-state-tonal inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-surface-container px-3.5 text-label-medium font-medium text-on-surface-variant transition-colors hover:text-on-surface"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  {t('inspector.backToDir')}
+                </button>
+                {selectedArtifact.encoding === 'base64' &&
+                  selectedArtifact.mimeType.startsWith('image/') && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setImageZoom((z) => Math.max(0.5, z - 0.25))}
+                        className="m3-touch m3-state-tonal flex h-8 w-8 items-center justify-center rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface"
+                      >
+                        <ZoomOut className="h-4 w-4" />
+                      </button>
+                      <span className="w-12 text-center font-mono text-label-medium text-on-surface-variant">
+                        {Math.round(imageZoom * 100)}%
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setImageZoom((z) => Math.min(3, z + 0.25))}
+                        className="m3-touch m3-state-tonal flex h-8 w-8 items-center justify-center rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface"
+                      >
+                        <ZoomIn className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
               </div>
-            ) : selectedArtifact.encoding === 'utf-8' ? (
-              <ScrollablePre
-                label={t('md.codeBlockRegion', { lang: 'text' })}
-                className="overflow-x-auto rounded-2xl bg-code-bg p-3.5 font-mono text-body-small text-code-ink"
-              >
-                {selectedArtifact.content}
-              </ScrollablePre>
-            ) : (
-              <div className="rounded-2xl bg-surface-container p-4 text-body-small text-on-surface-variant">
-                {t('inspector.binaryArtifact', {
-                  mime: selectedArtifact.mimeType,
-                  size: selectedArtifact.size,
-                })}
+
+              <div className="truncate font-mono text-body-small font-medium text-primary">
+                {selectedArtifact.relativePath}
               </div>
-            )}
-          </div>
+
+              {selectedArtifact.mimeType.startsWith('image/') ? (
+                <div className="overflow-auto rounded-2xl bg-surface-container p-3 text-center">
+                  {selectedArtifact.encoding === 'base64' ? (
+                    <SafeImage
+                      src={`data:${selectedArtifact.mimeType};base64,${selectedArtifact.content}`}
+                      alt={selectedArtifact.relativePath}
+                      lazy
+                      style={{ transform: `scale(${imageZoom})`, transformOrigin: 'top center' }}
+                      className="mx-auto max-w-full rounded transition-transform"
+                    />
+                  ) : (
+                    <SafeImage
+                      src={`/api/sessions/${encodeURIComponent(activeSessionId)}/artifacts/content?path=${encodeURIComponent(selectedArtifact.relativePath)}&raw=1`}
+                      alt={selectedArtifact.relativePath}
+                      lazy
+                      style={{ transform: `scale(${imageZoom})`, transformOrigin: 'top center' }}
+                      className="mx-auto max-w-full rounded transition-transform"
+                    />
+                  )}
+                </div>
+              ) : (
+                <div className="rounded-2xl bg-surface-container p-4 text-body-small text-on-surface-variant">
+                  {t('inspector.binaryArtifact', {
+                    mime: selectedArtifact.mimeType,
+                    size: selectedArtifact.size,
+                  })}
+                </div>
+              )}
+            </div>
+          )
         ) : artifactsLoading ? (
           <div className="flex items-center justify-center py-12 text-body-small text-on-surface-variant">
             <Loader2 className="mr-2 h-4 w-4 animate-spin text-primary" />

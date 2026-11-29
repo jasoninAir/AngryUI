@@ -471,6 +471,84 @@ describe('HttpWsGateway end-to-end (Mock ACP Server)', () => {
     );
   });
 
+  it('writes workspace files and artifacts, rejecting stale writes and traversal', async () => {
+    const wsRes = await fetch(`${baseUrl}/api/workspaces`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: workspaceDir }),
+    });
+    const { workspace } = (await wsRes.json()) as { workspace: { id: string } };
+
+    const sessRes = await fetch(`${baseUrl}/api/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ workspaceId: workspace.id }),
+    });
+    const { snapshot } = (await sessRes.json()) as { snapshot: { sessionId: string } };
+    const sid = snapshot.sessionId;
+
+    const previewRes = await fetch(`${baseUrl}/api/sessions/${sid}/file?path=app.ts`);
+    expect(previewRes.status).toBe(200);
+    const preview = (await previewRes.json()) as { content: string; hash: string };
+    expect(preview.hash).toBeTruthy();
+
+    // A write with the hash the client last read succeeds and hits the disk.
+    const putRes = await fetch(`${baseUrl}/api/sessions/${sid}/file?path=app.ts`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: 'export const x = 2;\n', baseHash: preview.hash }),
+    });
+    expect(putRes.status).toBe(200);
+    const written = (await putRes.json()) as { size: number; hash: string };
+    expect(written.size).toBe(20);
+    expect(await fs.readFile(path.join(workspaceDir, 'app.ts'), 'utf8')).toBe(
+      'export const x = 2;\n',
+    );
+
+    // Replaying the now stale hash is rejected with 409 and the file is kept.
+    const staleRes = await fetch(`${baseUrl}/api/sessions/${sid}/file?path=app.ts`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: 'clobber\n', baseHash: preview.hash }),
+    });
+    expect(staleRes.status).toBe(409);
+    expect((await staleRes.json()) as { code: string }).toMatchObject({ code: 'CONFLICT' });
+    expect(await fs.readFile(path.join(workspaceDir, 'app.ts'), 'utf8')).toBe(
+      'export const x = 2;\n',
+    );
+
+    // Escaping the workspace root is refused.
+    const escapeRes = await fetch(`${baseUrl}/api/sessions/${sid}/file?path=../escape.txt`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: 'nope' }),
+    });
+    expect(escapeRes.status).toBe(403);
+
+    // Artifacts support the same write flow.
+    const artDir = path.join(brainDir, sid);
+    await fs.mkdir(artDir, { recursive: true });
+    await fs.writeFile(path.join(artDir, 'report.md'), '# Report');
+
+    const artPut = await fetch(`${baseUrl}/api/sessions/${sid}/artifacts/content?path=report.md`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: '# Updated\n' }),
+    });
+    expect(artPut.status).toBe(200);
+    expect(await fs.readFile(path.join(artDir, 'report.md'), 'utf8')).toBe('# Updated\n');
+
+    const artEscape = await fetch(
+      `${baseUrl}/api/sessions/${sid}/artifacts/content?path=../escape.txt`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: 'nope' }),
+      },
+    );
+    expect(artEscape.status).toBe(403);
+  });
+
   it('accepts prompt modes and queue operations over the websocket', async () => {
     const wsRes = await fetch(`${baseUrl}/api/workspaces`, {
       method: 'POST',

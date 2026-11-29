@@ -306,7 +306,10 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
   app.use(
     '/api/*',
     bodyLimit({
-      maxSize: 1024 * 1024,
+      // Coarse transport guard only; the real size caps live in the services
+      // (256 KB workspace files, 2 MB artifacts). The slack covers JSON escaping
+      // of a full-size text payload.
+      maxSize: 16 * 1024 * 1024,
       onError: (c) => c.json({ error: 'Request body too large', code: 'FILE_TOO_LARGE' }, 413),
     }),
   );
@@ -592,6 +595,28 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
     return c.json(preview);
   });
 
+  app.put('/api/sessions/:id/file', async (c) => {
+    const rawRootIdx = c.req.query('rootIndex');
+    const rootIndex = rawRootIdx === undefined || rawRootIdx === '' ? 0 : Number(rawRootIdx);
+    const relPath = c.req.query('path') ?? '';
+    const body = await readJsonBody<{ content?: unknown; baseHash?: unknown }>(c.req);
+    if (typeof body.content !== 'string') {
+      throw new ValidationError('Body field "content" must be a string');
+    }
+    if (body.baseHash !== undefined && typeof body.baseHash !== 'string') {
+      throw new ValidationError('Body field "baseHash" must be a string');
+    }
+    const roots = await deps.sessionManager.getSessionRoots(c.req.param('id'));
+    const written = await deps.workspaceRegistry.writeWorkspaceFile(
+      roots,
+      rootIndex,
+      relPath,
+      body.content,
+      body.baseHash,
+    );
+    return c.json(written);
+  });
+
   // 5. Git Diff & Artifacts (read-only)
   app.get('/api/sessions/:id/diff', async (c) => {
     const cwd = await deps.sessionManager.getSessionCwd(c.req.param('id'));
@@ -642,6 +667,27 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
       });
     }
     return c.json(artifact);
+  });
+
+  app.put('/api/sessions/:id/artifacts/content', async (c) => {
+    const relPath = c.req.query('path');
+    if (!relPath) {
+      throw new ValidationError('Query parameter "path" is required');
+    }
+    const body = await readJsonBody<{ content?: unknown; baseHash?: unknown }>(c.req);
+    if (typeof body.content !== 'string') {
+      throw new ValidationError('Body field "content" must be a string');
+    }
+    if (body.baseHash !== undefined && typeof body.baseHash !== 'string') {
+      throw new ValidationError('Body field "baseHash" must be a string');
+    }
+    const written = await deps.diffArtifactService.writeArtifact(
+      c.req.param('id'),
+      relPath,
+      body.content,
+      body.baseHash,
+    );
+    return c.json(written);
   });
 
   app.all('/api/*', (c) => c.json({ error: 'API route not found', code: 'NOT_FOUND' }, 404));

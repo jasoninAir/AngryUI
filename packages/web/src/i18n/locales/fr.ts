@@ -399,4 +399,18 @@ export const fr = {
   'inspector.unpinClose': 'Détacher et fermer',
   'settings.readingWidthFull': 'Pleine largeur',
   'inspector.tabsLabel': 'Panneaux de l’inspecteur',
+
+  'editor.edit': 'Modifier',
+  'editor.save': 'Enregistrer',
+  'editor.cancel': 'Annuler',
+  'editor.content': 'Contenu du fichier',
+  'editor.saved': 'Enregistré',
+  'editor.unsaved': 'Modifications non enregistrées',
+  'editor.conflict': 'Ce fichier a été modifié hors de l’éditeur. Rechargez-le pour continuer.',
+  'editor.reload': 'Recharger',
+  'editor.saveFailed': 'Échec de l’enregistrement',
+  'editor.discardTitle': 'Abandonner les modifications non enregistrées ?',
+  'editor.discardBody': 'Vos modifications n’ont pas encore été écrites sur le disque.',
+  'editor.discardConfirm': 'Abandonner',
+  'editor.discardCancel': 'Continuer l’édition',
 } satisfies Record<MessageKey, string>;

@@ -12,13 +12,16 @@ import type {
   WorkspaceTreeEntry,
   WorkspaceTreeResponse,
   WorkspaceTreeRootInfo,
+  FileWriteResponse,
 } from '@agy-acp/shared';
 import type { ConfigStore } from '../config/configStore.js';
 import { ConflictError, NotFoundError, SecurityError, ValidationError } from '../errors.js';
 import {
   assertPathWithinRoots,
+  hashContent,
   readSafeTextFile,
   validateSessionId,
+  writeSafeTextFile,
 } from '../security/pathGuard.js';
 
 const IGNORED_SEARCH_DIRS = new Set([
@@ -846,6 +849,51 @@ export class WorkspaceRegistry {
       relativePath: relAfterReal.split(path.sep).join('/'),
       size: safeRes.size,
       content: safeRes.content,
+      hash: hashContent(safeRes.content),
+    };
+  }
+
+  /** Overwrites a UTF-8 workspace file, rejecting the write when the file changed since it was read. */
+  async writeWorkspaceFile(
+    roots: string[],
+    rootIndex = 0,
+    relativePath: string,
+    content: string,
+    baseHash?: string,
+  ): Promise<FileWriteResponse> {
+    const resolvedRoots = await this.resolveValidRoots(roots);
+    if (resolvedRoots.length === 0) {
+      throw new SecurityError('No valid workspace root directory available');
+    }
+    if (!Number.isInteger(rootIndex) || rootIndex < 0 || rootIndex >= resolvedRoots.length) {
+      throw new ValidationError('Invalid rootIndex');
+    }
+    const cleanRel = relativePath.trim().replace(/^\/+/, '');
+    if (!cleanRel) {
+      throw new ValidationError('File path is required');
+    }
+    if (hasSystemGeneratedSegment(cleanRel)) {
+      throw new SecurityError('Access to .system_generated is prohibited');
+    }
+
+    const selected = resolvedRoots[rootIndex]!;
+    const candidateAbs = path.resolve(selected.realPath, cleanRel);
+    const resolvedAbs = await assertPathWithinRoots(candidateAbs, [selected.realPath]);
+    const relAfterReal = path.relative(selected.realPath, resolvedAbs);
+    if (hasSystemGeneratedSegment(relAfterReal)) {
+      throw new SecurityError('Access to .system_generated is prohibited');
+    }
+
+    const result = await writeSafeTextFile(resolvedAbs, [selected.realPath], content, {
+      maxBytes: MAX_PREVIEW_BYTES,
+      baseHash,
+    });
+
+    return {
+      path: result.resolvedPath,
+      relativePath: relAfterReal.split(path.sep).join('/'),
+      size: result.size,
+      hash: result.hash,
     };
   }
 }

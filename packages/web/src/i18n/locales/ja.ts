@@ -397,4 +397,18 @@ export const ja = {
   'inspector.unpinClose': 'ピン留を解除して閉じる',
   'settings.readingWidthFull': '全幅',
   'inspector.tabsLabel': 'インスペクターパネル',
+
+  'editor.edit': '編集',
+  'editor.save': '保存',
+  'editor.cancel': 'キャンセル',
+  'editor.content': 'ファイルの内容',
+  'editor.saved': '保存しました',
+  'editor.unsaved': '未保存の変更',
+  'editor.conflict': 'このファイルはエディタ外で変更されました。再読み込みしてください。',
+  'editor.reload': '再読み込み',
+  'editor.saveFailed': '保存に失敗しました',
+  'editor.discardTitle': '未保存の変更を破棄しますか？',
+  'editor.discardBody': '変更はまだディスクに書き込まれていません。',
+  'editor.discardConfirm': '破棄',
+  'editor.discardCancel': '編集を続ける',
 } satisfies Record<MessageKey, string>;

@@ -1,7 +1,9 @@
+import * as crypto from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import {
   BinaryFileError,
+  ConflictError,
   FileTooLargeError,
   NotFoundError,
   SecurityError,
@@ -205,5 +207,81 @@ export async function readSafeTextFile(
     resolvedPath,
     content: buf.toString('utf8'),
     size: buf.length,
+  };
+}
+
+/** Computes the sha256 hex digest of the given content. */
+export function hashContent(content: string | Buffer): string {
+  return crypto.createHash('sha256').update(content).digest('hex');
+}
+
+export interface SafeTextWriteOptions {
+  /** Maximum size of the written content in bytes. */
+  maxBytes?: number;
+  /** sha256 of the content the client last read; the write is rejected when the file changed since. */
+  baseHash?: string;
+}
+
+export interface SafeTextWriteResult {
+  resolvedPath: string;
+  size: number;
+  hash: string;
+}
+
+/**
+ * Atomically overwrites a UTF-8 text file inside `allowedRoots`.
+ *
+ * The write goes through a temporary file in the same directory and is renamed
+ * into place, so a crash mid-write can never leave a half-written file behind.
+ * When `baseHash` is provided the current file content must still hash to it,
+ * otherwise a `ConflictError` is raised and nothing is written.
+ */
+export async function writeSafeTextFile(
+  targetPath: string,
+  allowedRoots: string[],
+  content: string,
+  options?: SafeTextWriteOptions,
+): Promise<SafeTextWriteResult> {
+  const maxBytes = options?.maxBytes ?? 256 * 1024;
+  const resolvedPath = await assertPathWithinRoots(targetPath, allowedRoots);
+  const stat = await fs.stat(resolvedPath);
+  if (!stat.isFile()) {
+    throw new ValidationError('Target path is not a regular file');
+  }
+
+  const buf = Buffer.from(content, 'utf8');
+  if (buf.length > maxBytes) {
+    throw new FileTooLargeError(`File exceeds ${maxBytes} bytes limit (${buf.length} bytes)`);
+  }
+
+  if (options?.baseHash) {
+    const current = await fs.readFile(resolvedPath);
+    if (hashContent(current) !== options.baseHash) {
+      throw new ConflictError('File was modified outside of this session; reload before saving');
+    }
+  }
+
+  const tmpPath = path.join(
+    path.dirname(resolvedPath),
+    `.agy-acp-tmp-${crypto.randomBytes(6).toString('hex')}`,
+  );
+  try {
+    const handle = await fs.open(tmpPath, 'wx', stat.mode & 0o777);
+    try {
+      await handle.writeFile(buf);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await fs.rename(tmpPath, resolvedPath);
+  } catch (err) {
+    await fs.unlink(tmpPath).catch(() => {});
+    throw err;
+  }
+
+  return {
+    resolvedPath,
+    size: buf.length,
+    hash: hashContent(buf),
   };
 }

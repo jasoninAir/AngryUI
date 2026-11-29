@@ -3,6 +3,7 @@ import type {
   ArtifactsListResponse,
   DiffSummaryResponse,
   FileDiffResponse,
+  FileWriteResponse,
   HealthResponse,
   ListDirsResponse,
   QuotaSnapshot,
@@ -304,6 +305,42 @@ export const api = {
     });
     return requestJson<WorkspaceFilePreviewResponse>(
       `/api/sessions/${encodeURIComponent(sessionId)}/file?${params.toString()}`,
+    );
+  },
+
+  saveSessionFile(
+    sessionId: string,
+    rootIndex: number,
+    relativePath: string,
+    content: string,
+    baseHash?: string,
+  ): Promise<FileWriteResponse> {
+    const params = new URLSearchParams({
+      rootIndex: String(rootIndex),
+      path: relativePath,
+    });
+    return requestJson<FileWriteResponse>(
+      `/api/sessions/${encodeURIComponent(sessionId)}/file?${params.toString()}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ content, baseHash }),
+      },
+    );
+  },
+
+  saveArtifactContent(
+    sessionId: string,
+    relativePath: string,
+    content: string,
+    baseHash?: string,
+  ): Promise<FileWriteResponse> {
+    const params = new URLSearchParams({ path: relativePath });
+    return requestJson<FileWriteResponse>(
+      `/api/sessions/${encodeURIComponent(sessionId)}/artifacts/content?${params.toString()}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ content, baseHash }),
+      },
     );
   },
 };

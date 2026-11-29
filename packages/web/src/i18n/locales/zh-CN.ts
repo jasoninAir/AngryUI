@@ -394,4 +394,18 @@ export const zhCN = {
   'inspector.unpinClose': '取消固定并关闭',
   'settings.readingWidthFull': '全宽',
   'inspector.tabsLabel': '检查器面板',
+
+  'editor.edit': '编辑',
+  'editor.save': '保存',
+  'editor.cancel': '取消',
+  'editor.content': '文件内容',
+  'editor.saved': '已保存',
+  'editor.unsaved': '未保存',
+  'editor.conflict': '文件已在别处被修改，请重新载入后再编辑。',
+  'editor.reload': '重新载入',
+  'editor.saveFailed': '保存失败',
+  'editor.discardTitle': '放弃未保存的修改？',
+  'editor.discardBody': '你的修改尚未写入磁盘。',
+  'editor.discardConfirm': '放弃',
+  'editor.discardCancel': '继续编辑',
 } satisfies Record<MessageKey, string>;

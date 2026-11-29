@@ -393,4 +393,18 @@ export const zhTW = {
   'inspector.unpinClose': '取消固定並關閉',
   'settings.readingWidthFull': '全寬',
   'inspector.tabsLabel': '檢查器面板',
+
+  'editor.edit': '編輯',
+  'editor.save': '儲存',
+  'editor.cancel': '取消',
+  'editor.content': '檔案內容',
+  'editor.saved': '已儲存',
+  'editor.unsaved': '未儲存',
+  'editor.conflict': '檔案已在別處被修改，請重新載入後再編輯。',
+  'editor.reload': '重新載入',
+  'editor.saveFailed': '儲存失敗',
+  'editor.discardTitle': '捨棄未儲存的修改？',
+  'editor.discardBody': '你的修改尚未寫入磁碟。',
+  'editor.discardConfirm': '捨棄',
+  'editor.discardCancel': '繼續編輯',
 } satisfies Record<MessageKey, string>;

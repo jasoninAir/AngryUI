@@ -397,6 +397,20 @@ export const en = {
   'inspector.unpinClose': 'Unpin and close',
   'settings.readingWidthFull': 'Full',
   'inspector.tabsLabel': 'Inspector panels',
+
+  'editor.edit': 'Edit',
+  'editor.save': 'Save',
+  'editor.cancel': 'Cancel',
+  'editor.content': 'File content',
+  'editor.saved': 'Saved',
+  'editor.unsaved': 'Unsaved changes',
+  'editor.conflict': 'This file was modified outside the editor. Reload it to continue.',
+  'editor.reload': 'Reload',
+  'editor.saveFailed': 'Save failed',
+  'editor.discardTitle': 'Discard unsaved changes?',
+  'editor.discardBody': 'Your edits have not been written to disk yet.',
+  'editor.discardConfirm': 'Discard',
+  'editor.discardCancel': 'Keep editing',
 } as const;
 
 export type MessageKey = keyof typeof en;

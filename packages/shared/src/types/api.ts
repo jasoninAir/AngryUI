@@ -197,6 +197,8 @@ export interface ArtifactContentResponse {
   size: number;
   encoding: 'utf-8' | 'base64';
   content: string;
+  /** sha256 of the decoded bytes; only present for utf-8 text (editable) artifacts. */
+  hash?: string;
 }
 
 export interface RenameWorkspaceRequest {
@@ -291,6 +293,23 @@ export interface WorkspaceFilePreviewResponse {
   relativePath: string;
   size: number;
   content: string;
+  /** sha256 of the file bytes; sent back on save so the server can detect outside edits. */
+  hash: string;
+}
+
+/** Body of a file write request. */
+export interface FileWriteRequest {
+  content: string;
+  /** sha256 of the content the client last read; the server rejects the write when it no longer matches. */
+  baseHash?: string;
+}
+
+/** Result of a successful file write. */
+export interface FileWriteResponse {
+  path: string;
+  relativePath: string;
+  size: number;
+  hash: string;
 }
 
 export type { AgyConfig, ServerConfig };

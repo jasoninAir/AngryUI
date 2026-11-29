@@ -10,14 +10,17 @@ import type {
   DiffFileSummary,
   DiffSummaryResponse,
   FileDiffResponse,
+  FileWriteResponse,
   GitFileStatus,
 } from '@agy-acp/shared';
 import { FileTooLargeError, NotFoundError, SecurityError, ValidationError } from '../errors.js';
 import { resolveGitBinPath } from '../platform/executable.js';
 import {
   assertPathWithinRoots,
+  hashContent,
   isBinaryBuffer,
   validateSessionId,
+  writeSafeTextFile,
 } from '../security/pathGuard.js';
 
 const execFileAsync = promisify(execFile);
@@ -612,6 +615,57 @@ export class DiffArtifactService {
       size: buf.length,
       encoding: 'utf-8',
       content: buf.toString('utf8'),
+      hash: hashContent(buf),
+    };
+  }
+
+  /** Overwrites a UTF-8 session artifact, rejecting the write when it changed since it was read. */
+  async writeArtifact(
+    sessionId: string,
+    relPath: string,
+    content: string,
+    baseHash?: string,
+    brainBaseDirOverride?: string,
+  ): Promise<FileWriteResponse> {
+    validateSessionId(sessionId);
+    validateRelativeRepoPath(relPath);
+
+    const normalizedPosix = path.posix.normalize(relPath.replace(/\\/g, '/'));
+    if (hasSystemGeneratedSegment(normalizedPosix)) {
+      throw new SecurityError('Access to .system_generated artifacts is forbidden');
+    }
+
+    const baseDir = brainBaseDirOverride ?? this.brainBaseDir;
+    const sessionDir = path.join(baseDir, sessionId);
+    let sessionRootReal: string;
+    try {
+      sessionRootReal = await assertPathWithinRoots(sessionDir, [baseDir]);
+    } catch (err) {
+      if (err instanceof NotFoundError) {
+        throw new NotFoundError('Session artifacts directory not found');
+      }
+      throw err;
+    }
+
+    const resolvedPath = await assertPathWithinRoots(
+      path.resolve(sessionRootReal, relPath),
+      [sessionRootReal],
+    );
+    const resolvedRel = path.relative(sessionRootReal, resolvedPath);
+    if (hasSystemGeneratedSegment(resolvedRel)) {
+      throw new SecurityError('Access to .system_generated artifacts is forbidden');
+    }
+
+    const result = await writeSafeTextFile(resolvedPath, [sessionRootReal], content, {
+      maxBytes: MAX_ARTIFACT_BYTES,
+      baseHash,
+    });
+
+    return {
+      path: result.resolvedPath,
+      relativePath: relPath,
+      size: result.size,
+      hash: result.hash,
     };
   }
 }
