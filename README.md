@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <b>AngryUI</b> — a single-port mobile remote control for the Antigravity CLI, built on the official <code>agy acp</code> (Agent Client Protocol)
+  <b>AngryUI</b> — a 24/7 always-on remote control for the Antigravity CLI, built on the official <code>agy acp</code> (Agent Client Protocol). Runs on a fixed home device; drive it from your phone or your desktop browser.
 </p>
 
 <p align="center">
@@ -14,7 +14,7 @@
 
 ## What is this
 
-It turns the Antigravity CLI running on your own machine into a remote control you can actually use from your phone.
+It turns the Antigravity CLI running on your own machine into a remote control that stays on 24/7 — driven with your thumbs from a phone, or with a mouse and keyboard from a desktop browser. Both talk to the same agent and the same sessions.
 
 AngryUI speaks the **ACP protocol** (JSON-RPC 2.0 over stdio) directly, instead of guessing at CLI output or wrapping it in a proprietary prompt protocol. That means:
 
@@ -27,6 +27,58 @@ One process serves the REST API, the WebSocket (`/ws`) and a mobile-first React 
 > This project supersedes the earlier AngryUI (the implementation built on Claude Code UI). The old one did not speak ACP and could only parse text to guess state, which severely limited its capability and accuracy, so it was abandoned.
 >
 > Package names in the repo still use `agy_acp` (`@agy-acp/shared` / `@agy-acp/server` / `@agy-acp/web`); the product name is AngryUI.
+
+## The setup it is built for
+
+**One always-on machine. One URL. Your phone on the street and your laptop on the desk, talking to the same agent and the same sessions.**
+
+```
+┌───────────────────────────────┐        ┌────────────────────────────────┐
+│  Always-on host (24/7)        │        │  Phone — mobile browser / PWA   │
+│  • launchd / systemd --user   │        │  • install to the home screen   │
+│  • starts on boot             │        │  • one-handed composer         │
+│  • restarts itself on crash   │        │  • approval cards under thumb  │
+│  • one agy acp worker/session │        └───────────────┬────────────────┘
+└───────────────┬───────────────┘                        │
+                │       LAN · Tailscale · Caddy ·          │
+                │       Cloudflare Tunnel · FRP            │
+                └────────────────┬────────────────────────┘
+                                 ▼
+                     ┌───────────────────────────┐
+                     │  AngryUI on :8787         │
+                     │  REST + WebSocket + PWA   │
+                     │  one process, one port    │
+                     └───────────────────────────┘
+                                 ▲
+                                 │  same URL, wider layout
+                     ┌───────────┴───────────────┐
+                     │  Desktop browser          │
+                     │  • split view + icon rail │
+                     │  • keyboard shortcuts     │
+                     │  • diff in a wide pane    │
+                     └───────────────────────────┘
+```
+
+| | |
+| :-- | :-- |
+| **Always on, fixed device** | The host is a box that never sleeps — a Mac mini, a Linux mini PC, a NAS, a VPS. `launchd` / `systemd --user` starts it on boot and restarts it if it dies, so the agent is there before you are. |
+| **Reached from the phone** | The service listens on one port and nothing else. Put it behind Tailscale, Caddy Basic Auth, Cloudflare Tunnel or FRP — or just use the LAN address printed at startup. The phone needs no proxy and no app: open the URL, add it to the home screen, and it behaves like a native app. |
+| **Same app on the desktop** | The same URL in a desktop browser gets the wide layout — pinned sidebar, a real diff pane, and `Mod`-based keyboard shortcuts. Nothing to install, nothing to configure separately. |
+| **The server is the only long-lived thing** | Idle session workers are reaped after `server.idleTimeoutMinutes` (30 by default) to free memory, but the server process itself never exits on its own. `launchd` / `systemd` owns its uptime; you own the credentials. |
+
+## Screenshots
+
+<p align="center">
+  <img src="assets/usecase.png" alt="AngryUI on a desktop browser: workspace sidebar, conversation, and the inspector drawer showing the project directory tree" width="900" />
+</p>
+
+| Mobile | Desktop |
+| :-- | :-- |
+| <img src="docs/ui/screenshots/chat-light.png" alt="Mobile chat with the floating composer" width="300" /> | <img src="docs/ui/screenshots/wide-light.png" alt="Desktop wide layout with the pinned sidebar" width="520" /> |
+
+<p align="center">
+  <img src="docs/ui/screenshots/permission-long.png" alt="Permission approval card on mobile" width="300" />
+</p>
 
 ## Features
 
@@ -41,6 +93,7 @@ One process serves the REST API, the WebSocket (`/ws`) and a mobile-first React 
 | **One-tap copy** | User messages can be copied in one tap (to resend after a failure); replies copy as Markdown by default, with a plain-text `.txt` toggle |
 | **Per-turn model ID** | The server records the model configuration in effect at the start of each turn and shows it directly under the reply |
 | **Mobile-first** | Type `/` and `@` inside the composer to trigger completions; bottom controls collapse to icons on narrow screens |
+| **Installable PWA** | Add to the home screen on iOS / Android and it launches standalone, with an icon, no browser chrome and no address bar |
 | **Floating composer** | The input area does not fill the column: a light-grey capsule on top (model, intensity, mode, quota) holds a white input capsule (attachments / input / send); it grows upward with the draft while send and queue buttons stay pinned bottom-right |
 | **Six languages** | English / 简体中文 / 繁體中文 / Español / 日本語 / Français, and the choice is remembered |
 | **Light / dark** | Follows the system or is set manually, applied before the first frame so there is no flash |
@@ -63,7 +116,7 @@ npm start
 
 The default address is `http://127.0.0.1:8787`; on startup it prints every IPv4 address of the machine (LAN, Tailscale, etc.) so you can open that IP from your phone.
 
-### Long-running deployment (recommended)
+### Long-running deployment (recommended for a 24/7 host)
 
 `npm start` is only the foreground debugging entry point. In production the process is supervised by macOS `launchd` (or `systemd --user` on Linux), managed through the global `agy-acp` command:
 
@@ -74,6 +127,8 @@ npx agy-acp install     # or: cd packages/server && npm link && agy-acp install
 ```
 
 `agy-acp install` writes `~/Library/LaunchAgents/com.agy-acp.server.plist` (`RunAtLoad` + `KeepAlive`, starts on boot and restarts on crash), registers the service and links the global command.
+
+> This is the shape you want for a machine that stays plugged in: the service comes back on its own after a reboot or a crash, so the only thing you have to do from the phone is open the URL.
 
 | Command | Purpose |
 | :--- | :--- |
@@ -214,6 +269,25 @@ packages/web      @agy-acp/web      React 19 + Vite + Tailwind v4 + Zustand PWA
 - **shared**: `applyDomainEventToSnapshot(snapshot, event)` is a side-effect-free pure function, so the frontend's local stream reducer and the server's replay share the same logic.
 - **server**: each session gets its own `agy acp` child process (independent stdio JSON-RPC); events are pushed incrementally through a `SessionEventHub` backed by a `RingBuffer(2000)`; all path access is validated through a `realpath` allowlist. At most one `session/prompt` is in flight per session — the agent's prompt response is the only turn boundary, so a queued user message is sent FIFO after the current turn ends, while "interrupt" issues `session/cancel` first and delivers the new message immediately as the next turn.
 - **web**: the visual layer is unified by `@theme` tokens in `index.css` (canvas / surface / hairline / three ink levels / a single accent), following a minimal "whitespace + hairline + one accent" language; the light theme flips the same tokens and inverts the slate scale, and code blocks and diff panels stay dark in both themes.
+
+## Browser support
+
+The UI is a modern PWA and uses the platform where it pays off: the Popover API for menus, CSS container queries for the responsive layout, native `<dialog>` for focus-trapped modals, and `content-visibility` for long session lists.
+
+| Browser | Minimum |
+| :-- | :-- |
+| Safari (iOS / macOS) | 17 |
+| Chrome / Edge | 114 |
+| Firefox | 125 |
+
+Older browsers still load and chat, but some overlays fall back to a simplified behaviour. Everything else — ACP sessions, streaming, approvals, quota — is unaffected.
+
+## Documentation
+
+| Document | What it covers |
+| :-- | :-- |
+| [docs/README.md](docs/README.md) | Index of the PRD, Windows-compatibility PRD, UI research and every feature design spec |
+| [docs/ui/README.md](docs/ui/README.md) | UI redesign research and the full implementation log |
 
 ## Development and testing
 

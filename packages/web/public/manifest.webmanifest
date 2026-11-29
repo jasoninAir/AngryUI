@@ -1,7 +1,7 @@
 {
   "name": "AngryUI · Antigravity Remote",
   "short_name": "AngryUI",
-  "description": "基于 Antigravity ACP 协议的本机单端口移动端遥控台",
+  "description": "24/7 always-on remote control for the Antigravity CLI, over the official ACP protocol",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0D0D11",

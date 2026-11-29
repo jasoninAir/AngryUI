@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <b>AngryUI</b> —— 基于 Antigravity 官方 <code>agy acp</code>（Agent Client Protocol）协议的本机单端口移动端遥控台
+  <b>AngryUI</b> —— 基于 Antigravity 官方 <code>agy acp</code>（Agent Client Protocol）协议的 7×24 常驻遥控台。跑在一台固定设备上，手机与桌面浏览器都能接管。
 </p>
 
 <p align="center">
@@ -14,7 +14,7 @@
 
 ## 这是什么
 
-把跑在你自己电脑上的 Antigravity CLI，变成手机上一个能真正用的遥控器。
+把跑在你自己机器上的 Antigravity CLI，变成一个 7×24 常驻、随时能接管的遥控器 —— 手机上用手指，桌前用浏览器，接的都是同一个 Agent。
 
 AngryUI 直接讲 **ACP 协议**（JSON-RPC 2.0 over stdio），不是去猜 CLI 的输出、也不是包一层自己的提示词协议。所以：
 
@@ -27,6 +27,58 @@ AngryUI 直接讲 **ACP 协议**（JSON-RPC 2.0 over stdio），不是去猜 CLI
 > 本项目接替早期的 AngryUI（基于 Claude Code UI 的那套实现）。旧实现没有走 ACP 协议，只能靠解析文本猜状态，能力与准确度都很有限，因此被废弃。
 >
 > 仓库内的包名仍沿用 `agy_acp`（`@agy-acp/shared` / `@agy-acp/server` / `@agy-acp/web`），产品名是 AngryUI。
+
+## 典型使用场景
+
+**一台常开的机器、一个地址。人在外面用手机，在桌前用电脑，接的是同一个 Agent、同一批会话。**
+
+```
+┌───────────────────────────────┐        ┌────────────────────────────────┐
+│  常驻主机（7×24 不关机）        │        │  手机 —— 移动浏览器 / PWA       │
+│  • launchd / systemd --user   │        │  • 添加到主屏                   │
+│  • 开机自启                    │        │  • 单手输入区                   │
+│  • 崩溃自愈                    │        │  • 审批卡片在拇指下方            │
+│  • 每个会话一个 agy acp worker │        └───────────────┬────────────────┘
+└───────────────┬───────────────┘                        │
+                │       局域网 · Tailscale · Caddy ·        │
+                │       Cloudflare Tunnel · FRP             │
+                └────────────────┬────────────────────────┘
+                                 ▼
+                     ┌───────────────────────────┐
+                     │  AngryUI 跑在 :8787       │
+                     │  REST + WebSocket + PWA   │
+                     │  单进程、单端口            │
+                     └───────────────────────────┘
+                                 ▲
+                                 │  同一个地址，更宽的版面
+                     ┌───────────┴───────────────┐
+                     │  桌面浏览器                │
+                     │  • 分栏 + 图标侧栏          │
+                     │  • 键盘快捷键               │
+                     │  • 宽幅 Diff 面板           │
+                     └───────────────────────────┘
+```
+
+| | |
+| :-- | :-- |
+| **常开固定设备** | 载体机是一台不睡的机器：Mac mini、Linux 小主机、NAS 或 VPS。`launchd` / `systemd --user` 负责开机自启与崩溃重启，人还没起来它就已经在跑了。 |
+| **手机随时接入** | 服务只开一个端口，别的不管。前面套 Tailscale、Caddy Basic Auth、Cloudflare Tunnel 或 FRP 都行；也可以直接用启动时打印的局域网地址。手机侧不需要装 App、不需要代理：打开网址、加到主屏，就是一个原生 App 的样子。 |
+| **桌面浏览器同样能用** | 同一个地址在桌面浏览器里会展开成宽屏版面：常驻侧栏、独立的 Diff 面板、`Mod` 快捷键。不用另外装任何东西。 |
+| **只有服务端是常驻的** | 空闲会话 worker 会在 `server.idleTimeoutMinutes`（默认 30 分钟）后被回收以省内存，但服务端进程本身不会自己退出。它的存活交给 `launchd` / `systemd`，凭证的存活交给钥匙串。 |
+
+## 截图
+
+<p align="center">
+  <img src="assets/usecase.png" alt="AngryUI 桌面浏览器视图：工作区侧栏、对话区、右侧检查器抽屉（项目目录树）" width="900" />
+</p>
+
+| 移动端 | 桌面端 |
+| :-- | :-- |
+| <img src="docs/ui/screenshots/chat-light.png" alt="移动端对话与悬浮输入区" width="300" /> | <img src="docs/ui/screenshots/wide-light.png" alt="桌面宽屏版面与常驻侧栏" width="520" /> |
+
+<p align="center">
+  <img src="docs/ui/screenshots/permission-long.png" alt="移动端权限审批卡片" width="300" />
+</p>
 
 ## 特性
 
@@ -41,6 +93,7 @@ AngryUI 直接讲 **ACP 协议**（JSON-RPC 2.0 over stdio），不是去猜 CLI
 | **一键复制** | 用户消息可一键复制（故障后重发）；回复默认复制 Markdown，可切换纯文本 `.txt` |
 | **每轮模型 ID** | 服务端在每轮开始时记录当时的模型配置，直接标在回复文本下方 |
 | **移动端优先** | 输入框内直接键入 `/` 与 `@` 唤起补全；底部控件在窄屏自动收成图标 |
+| **可安装 PWA** | iOS / Android 上「添加到主屏」后独立窗口启动，有图标、没有浏览器地址栏 |
 | **悬浮输入区** | 输入区不铺满整列：浅灰胶囊在上（模型、强度、模式、额度），白色输入胶囊嵌在其内（附件 / 输入 / 发送）；随草稿向上增高，发送与排队按钮固定在右下角 |
 | **多语言** | 英文 / 简体中文 / 繁体中文 / 西班牙语 / 日语 / 法语，选择会被记住 |
 | **日间 / 夜间** | 跟随系统或手动指定，首帧前生效不闪屏 |
@@ -63,7 +116,7 @@ npm start
 
 默认地址 `http://127.0.0.1:8787`；启动时会在终端打印所有网卡 IPv4 地址（局域网、Tailscale 等），手机直接用那个 IP 访问。
 
-### 常驻部署（推荐）
+### 常驻部署（推荐用于 7×24 主机）
 
 `npm start` 只是前台调试入口。生产运行由 macOS `launchd`（Linux `systemd --user`）托管，用全局命令 `agy-acp` 管理：
 
@@ -74,6 +127,8 @@ npx agy-acp install     # 或：cd packages/server && npm link && agy-acp instal
 ```
 
 `agy-acp install` 会写入 `~/Library/LaunchAgents/com.agy-acp.server.plist`（`RunAtLoad` + `KeepAlive`，开机自启、崩溃自愈）、注册服务并链接全局命令。
+
+> 这就是「一台一直插着电的机器」想要的形态：重启或崩溃之后服务自己回来，你在手机那边要做的只是打开网址。
 
 | 命令 | 作用 |
 | :--- | :--- |
@@ -213,6 +268,25 @@ packages/web      @agy-acp/web      React 19 + Vite + Tailwind v4 + Zustand PWA
 - **shared**：`applyDomainEventToSnapshot(snapshot, event)` 是无副作用的纯函数，前端本地补流与服务端回放共用同一套归约逻辑。
 - **server**：每个会话一个 `agy acp` 子进程（独立 stdio JSON-RPC），事件经 `SessionEventHub` 的 `RingBuffer(2000)` 增量推送；路径访问一律 `realpath` 白名单校验。同一会话最多一条 `session/prompt` 在飞，agent 的 prompt 响应是唯一的轮次边界 —— 用户排队的新消息在当前轮结束后按 FIFO 依次发出，「打断」则先 `session/cancel` 再把新消息作为下一轮立刻送达。
 - **web**：视觉层用 `index.css` 里的 `@theme` token 统一（canvas / surface / hairline / ink 三级 / 单一 accent），走「留白 + 发丝线 + 单一强调色」的极简语言；日间模式翻转同一套 token 并反转 slate 色阶，代码块与 Diff 面板在两种主题下都保持深色。
+
+## 浏览器支持
+
+界面是现代 PWA，凡是能用平台原生能力的地方就用原生：菜单用 Popover API、响应式版面用 CSS 容器查询、焦点陷阱浮层用原生 `<dialog>`、长会话列表用 `content-visibility`。
+
+| 浏览器 | 最低版本 |
+| :-- | :-- |
+| Safari（iOS / macOS） | 17 |
+| Chrome / Edge | 114 |
+| Firefox | 125 |
+
+更老的浏览器仍能加载与对话，只是部分浮层会退化成简化行为。核心功能（ACP 会话、流式输出、审批、额度）不受影响。
+
+## 文档
+
+| 文档 | 内容 |
+| :-- | :-- |
+| [docs/README.md](docs/README.md) | PRD、Windows 兼容 PRD、UI 调研与各功能设计文档的索引 |
+| [docs/ui/README.md](docs/ui/README.md) | UI 改版调研与完整实施记录 |
 
 ## 开发与测试
 
