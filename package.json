@@ -11,6 +11,8 @@
   "scripts": {
     "build": "npm run build -w packages/shared && npm run build -w packages/server && npm run build -w packages/web",
     "typecheck": "npm run typecheck -w packages/shared && npm run typecheck -w packages/server && npm run typecheck -w packages/web",
+    "pretypecheck": "npm run build -w packages/shared",
+    "pretest": "npm run build -w packages/shared",
     "test": "vitest run",
     "dev:server": "tsx watch packages/server/src/index.ts",
     "dev:web": "npm run dev -w packages/web",
