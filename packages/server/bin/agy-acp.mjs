@@ -112,6 +112,23 @@ function resolveNodeBin() {
   return process.execPath;
 }
 
+/**
+ * The service commands drive a macOS launchd agent. On other platforms there
+ * is no launchd to talk to, so say so plainly instead of failing with a
+ * missing `~/Library/LaunchAgents` or an unknown `launchctl` error.
+ */
+const LAUNCHD_ONLY = new Set(['install', 'start', 'stop', 'restart', 'status', 'logs']);
+
+function requireLaunchd(command) {
+  if (process.platform === 'darwin' || !LAUNCHD_ONLY.has(command)) return;
+  console.error(c.red(`✗ \`agy-acp ${command}\` 只支持 macOS（launchd 常驻服务）。`));
+  console.error(c.dim('  Linux 请使用 systemd --user 单元：'));
+  console.error(c.dim('    cp deploy/agy-acp.service ~/.config/systemd/user/'));
+  console.error(c.dim('    systemctl --user enable --now agy-acp.service'));
+  console.error(c.dim('  其余子命令（build / auth:* / help）在所有平台可用。'));
+  process.exit(1);
+}
+
 async function cmdInstall() {
   let template;
   try {
@@ -124,6 +141,7 @@ async function cmdInstall() {
   const nodeBin = resolveNodeBin();
   const filled = template
     .replaceAll('/Users/YOUR_USER', os.homedir())
+    .replaceAll('YOUR_REPO_ROOT', REPO_ROOT)
     .replaceAll('/opt/homebrew/bin/node', nodeBin);
 
   await fs.mkdir(path.dirname(PLIST_TARGET), { recursive: true });
@@ -404,6 +422,7 @@ const HELP = `${c.bold('agy-acp')} — Antigravity ACP 移动端遥控台 服务
 
 async function main() {
   const [command, ...args] = process.argv.slice(2);
+  requireLaunchd(command ?? '');
   switch (command) {
     case 'install':
       await cmdInstall();

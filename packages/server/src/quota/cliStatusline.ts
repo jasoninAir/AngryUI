@@ -229,45 +229,62 @@ async function runPythonPtyProbe(params: {
   timeoutMs: number;
   env: NodeJS.ProcessEnv;
 }): Promise<void> {
-  const pythonBin = process.platform === 'darwin' ? '/usr/bin/python3' : 'python3';
-  await new Promise<void>((resolve, reject) => {
-    const child = spawn(
-      pythonBin,
-      [
-        '-c',
-        PTY_RUNNER_PY,
-        params.binPath,
-        params.settingsPath,
-        params.capturePath,
-        params.probeCwd,
-        String(params.timeoutMs),
-      ],
-      {
-        cwd: params.probeCwd,
-        shell: false,
-        stdio: ['ignore', 'ignore', 'pipe'],
-        env: params.env,
-      },
-    );
+  // macOS ships /usr/bin/python3, but several Linux distros only expose it on
+  // PATH (and some ship python3.11/3.12 under a versioned name), so fall back
+  // through the common spellings before giving up.
+  const pythonCandidates =
+    process.platform === 'darwin'
+      ? ['/usr/bin/python3', 'python3']
+      : ['python3', '/usr/bin/python3', '/usr/local/bin/python3'];
 
-    const timer = setTimeout(() => {
-      try {
-        child.kill('SIGTERM');
-      } catch {
-        // Ignore kill failures
-      }
-    }, params.timeoutMs + 2000);
-    timer.unref();
+  const args = [
+    '-c',
+    PTY_RUNNER_PY,
+    params.binPath,
+    params.settingsPath,
+    params.capturePath,
+    params.probeCwd,
+    String(params.timeoutMs),
+  ];
 
-    child.once('error', (err) => {
-      clearTimeout(timer);
-      reject(err);
-    });
-    child.once('close', () => {
-      clearTimeout(timer);
-      resolve();
-    });
-  });
+  let lastError: Error | null = null;
+  for (const pythonBin of pythonCandidates) {
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const child = spawn(pythonBin, args, {
+          cwd: params.probeCwd,
+          shell: false,
+          stdio: ['ignore', 'ignore', 'pipe'],
+          env: params.env,
+        });
+
+        const timer = setTimeout(() => {
+          try {
+            child.kill('SIGTERM');
+          } catch {
+            // Ignore kill failures
+          }
+        }, params.timeoutMs + 2000);
+        timer.unref();
+
+        child.once('error', (err) => {
+          clearTimeout(timer);
+          reject(err);
+        });
+        child.once('close', () => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+      return;
+    } catch (err) {
+      // ENOENT means this spelling does not exist on this machine — try the
+      // next one. Anything else is a real failure worth reporting.
+      lastError = err as Error;
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+    }
+  }
+  throw lastError ?? new Error('no python3 interpreter found');
 }
 
 /**

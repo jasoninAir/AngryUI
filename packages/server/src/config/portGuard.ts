@@ -29,20 +29,27 @@ function tryListen(port: number, host: string): Promise<{ free: boolean; error?:
   });
 }
 
-/** Finds the PID listening on a TCP port (lsof is the only portable-enough tool here). */
+/**
+ * Finds the PID listening on a TCP port.
+ *
+ * `lsof` lives in different places per platform (macOS: /usr/sbin, most Linux
+ * distros: /usr/bin) and is not installed at all on some minimal images, so
+ * the candidates are tried in turn and a miss simply yields no PID — the
+ * conflict message degrades to "port in use" rather than breaking.
+ */
 async function findListeningPid(port: number): Promise<{ pid: number | null; holder: string | null }> {
-  try {
-    const { stdout } = await execFileAsync(
-      '/usr/sbin/lsof',
-      ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-Fpc'],
-      { timeout: 5000 },
-    );
-    const pid = Number(stdout.match(/^p(\d+)/m)?.[1] ?? 0);
-    const command = stdout.match(/^c(\S+)/m)?.[1] ?? null;
-    return { pid: pid || null, holder: command ? `${command} (pid ${pid})` : null };
-  } catch {
-    return { pid: null, holder: null };
+  const args = ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-Fpc'];
+  for (const lsof of ['/usr/sbin/lsof', '/usr/bin/lsof', 'lsof']) {
+    try {
+      const { stdout } = await execFileAsync(lsof, args, { timeout: 5000 });
+      const pid = Number(stdout.match(/^p(\d+)/m)?.[1] ?? 0);
+      const command = stdout.match(/^c(\S+)/m)?.[1] ?? null;
+      return { pid: pid || null, holder: command ? `${command} (pid ${pid})` : null };
+    } catch {
+      /* try the next candidate */
+    }
   }
+  return { pid: null, holder: null };
 }
 
 /** Returns the launchd label when the given PID belongs to the agy-acp agent. */

@@ -305,7 +305,14 @@ export class AcpAdapter {
     proc.on('exit', (code, signal) => handleProcessEnded(code, signal));
     proc.on('close', (code, signal) => handleProcessEnded(code, signal));
     proc.on('error', (err) => {
-      this.stderrLines.push(`Process error: ${err.message}`);
+      const code = (err as NodeJS.ErrnoException).code;
+      this.stderrLines.push(
+        code === 'ENOENT'
+          ? `Process error: could not execute "${this.options.binPath}" (ENOENT). ` +
+            `Install the Antigravity CLI and make sure it is on PATH, or set an absolute ` +
+            `path in the "agy.binPath" field of ~/.agy-acp/config.json.`
+          : `Process error: ${err.message}`,
+      );
       handleProcessEnded(null, null);
     });
 

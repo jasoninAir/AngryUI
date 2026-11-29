@@ -5,14 +5,16 @@
   <key>Label</key>
   <string>com.agy-acp.server</string>
 
+  <!-- `agy-acp install` fills in the placeholders automatically.
+       Copying this file by hand? Replace them with absolute paths. -->
   <key>ProgramArguments</key>
   <array>
     <string>/opt/homebrew/bin/node</string>
-    <string>/Users/YOUR_USER/myprojects/agy_acp/packages/server/dist/index.js</string>
+    <string>YOUR_REPO_ROOT/packages/server/dist/index.js</string>
   </array>
 
   <key>WorkingDirectory</key>
-  <string>/Users/YOUR_USER/myprojects/agy_acp</string>
+  <string>YOUR_REPO_ROOT</string>
 
   <key>EnvironmentVariables</key>
   <dict>

@@ -142,8 +142,10 @@ npx agy-acp install     # 或：cd packages/server && npm link && agy-acp instal
 
 手动部署方式：
 
-- **macOS (`launchd`)**：复制 [deploy/com.agy-acp.server.plist](deploy/com.agy-acp.server.plist) 到 `~/Library/LaunchAgents/`（替换 `YOUR_USER` 与 node 绝对路径），再 `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.agy-acp.server.plist`
-- **Linux (`systemd --user`)**：复制 [deploy/agy-acp.service](deploy/agy-acp.service) 到 `~/.config/systemd/user/`，然后 `systemctl --user enable --now agy-acp.service`
+- **macOS (`launchd`)**：复制 [deploy/com.agy-acp.server.plist](deploy/com.agy-acp.server.plist) 到 `~/Library/LaunchAgents/`（把 `YOUR_USER` 换成你的家目录、`YOUR_REPO_ROOT` 换成本仓库的绝对路径），再 `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.agy-acp.server.plist`
+- **Linux (`systemd --user`)**：复制 [deploy/agy-acp.service](deploy/agy-acp.service) 到 `~/.config/systemd/user/`（把 `YOUR_REPO_ROOT` 换成本仓库的绝对路径），然后 `systemctl --user enable --now agy-acp.service`
+
+`agy-acp` 命令行本身驱动的是 launchd，仅限 macOS；Linux 请用上面的 systemd 单元（`agy-acp build` 与 `agy-acp auth:*` 在所有平台可用）。
 
 ## 配置
 

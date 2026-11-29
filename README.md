@@ -142,8 +142,10 @@ npx agy-acp install     # or: cd packages/server && npm link && agy-acp install
 
 Manual deployment:
 
-- **macOS (`launchd`)**: copy [deploy/com.agy-acp.server.plist](deploy/com.agy-acp.server.plist) to `~/Library/LaunchAgents/` (replace `YOUR_USER` and the absolute node path), then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.agy-acp.server.plist`
-- **Linux (`systemd --user`)**: copy [deploy/agy-acp.service](deploy/agy-acp.service) to `~/.config/systemd/user/`, then `systemctl --user enable --now agy-acp.service`
+- **macOS (`launchd`)**: copy [deploy/com.agy-acp.server.plist](deploy/com.agy-acp.server.plist) to `~/Library/LaunchAgents/`, replacing `YOUR_USER` with your home directory and `YOUR_REPO_ROOT` with this repo's absolute path, then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.agy-acp.server.plist`
+- **Linux (`systemd --user`)**: copy [deploy/agy-acp.service](deploy/agy-acp.service) to `~/.config/systemd/user/`, replacing `YOUR_REPO_ROOT` with this repo's absolute path, then `systemctl --user enable --now agy-acp.service`
+
+The `agy` CLI itself drives launchd and is macOS-only; on Linux use the systemd unit above (`agy-acp build` and `agy-acp auth:*` still work everywhere).
 
 ## Configuration
 

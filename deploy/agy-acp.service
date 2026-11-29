@@ -3,10 +3,11 @@ Description=agy_acp Antigravity ACP Web/PWA Remote Control Bridge
 After=network-online.target
 Wants=network-online.target
 
+# Replace YOUR_REPO_ROOT with the absolute path this repo was cloned to.
 [Service]
 Type=simple
-WorkingDirectory=%h/myprojects/agy_acp
-ExecStart=/usr/bin/env node %h/myprojects/agy_acp/packages/server/dist/index.js
+WorkingDirectory=YOUR_REPO_ROOT
+ExecStart=/usr/bin/env node YOUR_REPO_ROOT/packages/server/dist/index.js
 Restart=always
 RestartSec=3
 Environment=NODE_ENV=production
