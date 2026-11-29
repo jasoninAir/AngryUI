@@ -3,57 +3,57 @@
 </p>
 
 <p align="center">
-  <b>AngryUI</b> —— 基于 Antigravity 官方 <code>agy acp</code>（Agent Client Protocol）协议的本机单端口移动端遥控台
+  <b>AngryUI</b> — a single-port mobile remote control for the Antigravity CLI, built on the official <code>agy acp</code> (Agent Client Protocol)
 </p>
 
 <p align="center">
-  <a href="#english">English</a> · 简体中文
+  <b>English</b> · <a href="./README.zh-CN.md">简体中文</a>
 </p>
 
 ---
 
-## 这是什么
+## What is this
 
-把跑在你自己电脑上的 Antigravity CLI，变成手机上一个能真正用的遥控器。
+It turns the Antigravity CLI running on your own machine into a remote control you can actually use from your phone.
 
-AngryUI 直接讲 **ACP 协议**（JSON-RPC 2.0 over stdio），不是去猜 CLI 的输出、也不是包一层自己的提示词协议。所以：
+AngryUI speaks the **ACP protocol** (JSON-RPC 2.0 over stdio) directly, instead of guessing at CLI output or wrapping it in a proprietary prompt protocol. That means:
 
-- 模型、思考强度、执行模式、`/` 技能列表**全部来自协议元数据**，前端不硬编码任何枚举，CLI 升级后自动跟随；
-- 思考链、工具调用、权限请求、上下文占用、每轮真实使用的模型，都是协议里的原生事件，界面如实呈现；
-- 同一个载体机上可以并行开多个会话，每个会话一个独立 worker，互不干扰。
+- Models, thinking levels, execution modes and the `/` skill list **all come from protocol metadata** — the frontend hard-codes no enums, so it follows CLI upgrades automatically;
+- Thinking chains, tool calls, permission requests, context usage and the actual model used for each turn are native protocol events, rendered as-is;
+- Multiple concurrent sessions can run on the same host, each with its own independent worker.
 
-一个进程同时提供 REST API、WebSocket（`/ws`）与移动端优先的 React PWA（默认 `0.0.0.0:8787`）。网络层完全解耦：Tailscale、Caddy Basic Auth、Cloudflare Tunnel、FRP 想怎么接就怎么接，手机侧不需要代理。
+One process serves the REST API, the WebSocket (`/ws`) and a mobile-first React PWA (`0.0.0.0:8787` by default). The network layer is fully decoupled: Tailscale, Caddy Basic Auth, Cloudflare Tunnel or FRP — wire up whatever you like; the phone side needs no proxy.
 
-> 本项目接替早期的 AngryUI（基于 Claude Code UI 的那套实现）。旧实现没有走 ACP 协议，只能靠解析文本猜状态，能力与准确度都很有限，因此被废弃。
+> This project supersedes the earlier AngryUI (the implementation built on Claude Code UI). The old one did not speak ACP and could only parse text to guess state, which severely limited its capability and accuracy, so it was abandoned.
 >
-> 仓库内的包名仍沿用 `agy_acp`（`@agy-acp/shared` / `@agy-acp/server` / `@agy-acp/web`），产品名是 AngryUI。
+> Package names in the repo still use `agy_acp` (`@agy-acp/shared` / `@agy-acp/server` / `@agy-acp/web`); the product name is AngryUI.
 
-## 特性
+## Features
 
 | | |
 | :-- | :-- |
-| **协议原生** | 模型 / 思考等级 / 模式 / 技能列表来自 ACP 元数据；未知协议更新优雅降级为折叠只读块，不丢事件 |
-| **多会话** | 每会话独立 worker + 独立历史；断线、切后台自动重连并按 `seq` 增量补流 |
-| **过程可见** | 思考链与工具调用折叠成一行（如 `思考 · 8 个工具调用`），点开才展开 |
-| **随时纠偏** | agent 生成中也能补话：「排队发送」等本轮结束后送达，「打断并发送」立刻中断当前轮并按新指令重来；等待审批时同样可用 |
-| **权限可控** | 逐条审批卡片；另有「单会话免审批」与「所有会话免审批」两级总闸 |
-| **额度面板** | 5 小时 / 每周窗口余额与重置倒计时，数据来自桌面端直连、CLI `statusLine` 无头采集或本地快照 |
-| **一键复制** | 用户消息可一键复制（故障后重发）；回复默认复制 Markdown，可切换纯文本 `.txt` |
-| **每轮模型 ID** | 服务端在每轮开始时记录当时的模型配置，直接标在回复文本下方 |
-| **移动端优先** | 输入框内直接键入 `/` 与 `@` 唤起补全；底部控件在窄屏自动收成图标 |
-| **悬浮输入区** | 输入区不铺满整列：浅灰胶囊在上（模型、强度、模式、额度），白色输入胶囊嵌在其内（附件 / 输入 / 发送）；随草稿向上增高，发送与排队按钮固定在右下角 |
-| **多语言** | 英文 / 简体中文 / 繁体中文 / 西班牙语 / 日语 / 法语，选择会被记住 |
-| **日间 / 夜间** | 跟随系统或手动指定，首帧前生效不闪屏 |
-| **工作区检查器** | 只读 Git Diff、Artifacts 产物、项目目录树，全部可在手机上预览 |
+| **Protocol-native** | Models / thinking levels / modes / skills come from ACP metadata; unknown protocol updates degrade gracefully into collapsed read-only blocks without dropping events |
+| **Multi-session** | Per-session worker + independent history; reconnects and backgrounding auto-resume and back-fill the stream by `seq` |
+| **Visible process** | Thinking chains and tool calls collapse into one row (e.g. `Thinking · 8 tool calls`), expanded on tap |
+| **Steer at any time** | You can add messages while the agent is generating: "Queue send" delivers after the current turn ends, "Interrupt and send" cancels the current turn immediately and restarts with the new instruction; both work while an approval is pending |
+| **Controllable permissions** | Per-item approval cards, plus two global switches ("Skip approval for this session" / "Skip approval for all sessions") |
+| **Quota panel** | 5-hour / weekly window balances and reset countdowns, sourced from a direct desktop connection, a headless CLI `statusLine` probe, or a local snapshot |
+| **One-tap copy** | User messages can be copied in one tap (to resend after a failure); replies copy as Markdown by default, with a plain-text `.txt` toggle |
+| **Per-turn model ID** | The server records the model configuration in effect at the start of each turn and shows it directly under the reply |
+| **Mobile-first** | Type `/` and `@` inside the composer to trigger completions; bottom controls collapse to icons on narrow screens |
+| **Floating composer** | The input area does not fill the column: a light-grey capsule on top (model, intensity, mode, quota) holds a white input capsule (attachments / input / send); it grows upward with the draft while send and queue buttons stay pinned bottom-right |
+| **Six languages** | English / 简体中文 / 繁體中文 / Español / 日本語 / Français, and the choice is remembered |
+| **Light / dark** | Follows the system or is set manually, applied before the first frame so there is no flash |
+| **Workspace inspector** | Read-only Git diffs, artifact outputs and the project directory tree, all previewable on your phone |
 
-## 快速开始
+## Quick start
 
-### 前置条件
+### Prerequisites
 
-1. Node.js `>= 20`（开发环境实测 `v26.13.1`）
-2. 本机已安装并登录 Antigravity CLI（`agy acp --login`）
+1. Node.js `>= 20` (developed against `v26.13.1`)
+2. The Antigravity CLI installed and logged in on this machine (`agy acp --login`)
 
-### 开发运行
+### Run in development
 
 ```bash
 npm install
@@ -61,38 +61,38 @@ npm run build
 npm start
 ```
 
-默认地址 `http://127.0.0.1:8787`；启动时会在终端打印所有网卡 IPv4 地址（局域网、Tailscale 等），手机直接用那个 IP 访问。
+The default address is `http://127.0.0.1:8787`; on startup it prints every IPv4 address of the machine (LAN, Tailscale, etc.) so you can open that IP from your phone.
 
-### 常驻部署（推荐）
+### Long-running deployment (recommended)
 
-`npm start` 只是前台调试入口。生产运行由 macOS `launchd`（Linux `systemd --user`）托管，用全局命令 `agy-acp` 管理：
+`npm start` is only the foreground debugging entry point. In production the process is supervised by macOS `launchd` (or `systemd --user` on Linux), managed through the global `agy-acp` command:
 
 ```bash
 npm install
 npm run build
-npx agy-acp install     # 或：cd packages/server && npm link && agy-acp install
+npx agy-acp install     # or: cd packages/server && npm link && agy-acp install
 ```
 
-`agy-acp install` 会写入 `~/Library/LaunchAgents/com.agy-acp.server.plist`（`RunAtLoad` + `KeepAlive`，开机自启、崩溃自愈）、注册服务并链接全局命令。
+`agy-acp install` writes `~/Library/LaunchAgents/com.agy-acp.server.plist` (`RunAtLoad` + `KeepAlive`, starts on boot and restarts on crash), registers the service and links the global command.
 
-| 命令 | 作用 |
+| Command | Purpose |
 | :--- | :--- |
-| `agy-acp install` | 安装 / 更新 launchd 服务并链接全局命令（幂等） |
-| `agy-acp start` / `stop` / `restart` | 启停 / 重启服务 |
-| `agy-acp status` | 服务状态、监听端口、健康检查 |
-| `agy-acp logs [-f]` | 查看 / 跟踪服务日志 |
-| `agy-acp build` | 重新构建 shared + server + web |
-| `agy-acp auth:status` | 查看 Antigravity 凭证状态（钥匙串 / CLI 凭证文件） |
-| `agy-acp auth:sync` | 从 macOS 钥匙串回写 Antigravity CLI 凭证文件 |
+| `agy-acp install` | Install / update the launchd service and link the global command (idempotent) |
+| `agy-acp start` / `stop` / `restart` | Start / stop / restart the service |
+| `agy-acp status` | Service status, listening port, health check |
+| `agy-acp logs [-f]` | View / follow service logs |
+| `agy-acp build` | Rebuild shared + server + web |
+| `agy-acp auth:status` | Show Antigravity credential status (keychain / CLI credential file) |
+| `agy-acp auth:sync` | Write Antigravity CLI credentials back from the macOS keychain |
 
-手动部署方式：
+Manual deployment:
 
-- **macOS (`launchd`)**：复制 [deploy/com.agy-acp.server.plist](deploy/com.agy-acp.server.plist) 到 `~/Library/LaunchAgents/`（替换 `YOUR_USER` 与 node 绝对路径），再 `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.agy-acp.server.plist`
-- **Linux (`systemd --user`)**：复制 [deploy/agy-acp.service](deploy/agy-acp.service) 到 `~/.config/systemd/user/`，然后 `systemctl --user enable --now agy-acp.service`
+- **macOS (`launchd`)**: copy [deploy/com.agy-acp.server.plist](deploy/com.agy-acp.server.plist) to `~/Library/LaunchAgents/` (replace `YOUR_USER` and the absolute node path), then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.agy-acp.server.plist`
+- **Linux (`systemd --user`)**: copy [deploy/agy-acp.service](deploy/agy-acp.service) to `~/.config/systemd/user/`, then `systemctl --user enable --now agy-acp.service`
 
-## 配置
+## Configuration
 
-配置文件位于 `~/.agy-acp/config.json`：
+The config file lives at `~/.agy-acp/config.json`:
 
 ```json
 {
@@ -112,157 +112,122 @@ npx agy-acp install     # 或：cd packages/server && npm link && agy-acp instal
 }
 ```
 
-`launchd` / `systemd` 启动的服务不会继承交互式终端的代理变量，需要把代理写进 `agy.proxyEnv`，它会被注入 `agy acp` 子进程。
+A service started by `launchd` / `systemd` does not inherit the interactive shell's proxy variables, so put the proxy settings into `agy.proxyEnv`; they are injected into the `agy acp` child process.
 
-前台进程另有命令行参数：`--host` / `--port` / `--config`，或环境变量 `AGY_ACP_HOST` / `AGY_ACP_PORT` / `AGY_ACP_CONFIG`。优先级：**CLI 参数 > 环境变量 > 配置文件 > 默认值**。
+The foreground process additionally accepts `--host` / `--port` / `--config`, or the environment variables `AGY_ACP_HOST` / `AGY_ACP_PORT` / `AGY_ACP_CONFIG`. Precedence: **CLI flags > environment variables > config file > defaults**.
 
-### 新会话默认配置（模型 / 思考等级 / 模式）
+### Default configuration for new sessions (model / thinking level / mode)
 
-ACP 协议**不允许**在建会话时指定模型：`session/new` 只接受 `cwd` / `additionalDirectories` / `mcpServers` / `systemPrompt`。所以本项目在 `session/new` 之后**自动补一次 `session/set_config_option`**：
+The ACP protocol **does not allow** choosing the model when creating a session: `session/new` only accepts `cwd` / `additionalDirectories` / `mcpServers` / `systemPrompt`. So this project automatically issues one `session/set_config_option` call after `session/new`:
 
-- 设置面板 →「新会话默认配置」→ 模型 / 思考等级 / 模式，每项留空 = 跟随 CLI 默认
-- 存储在 `~/.agy-acp/config.json` 的 `sessionDefaults`，接口 `PATCH /api/settings`
-- 服务端实现：`SessionManager.applySessionDefaults()`
-- 已知协议行为：**切换模型会把思考等级重置**为该模型自身的默认档（实现上先换模型、稍后再设思考等级并重试一次）；**每个模型族只支持自己的档位**（如 `gemini-4-argon` 只有 low/medium/high）
+- Settings panel → "New session defaults" → model / thinking level / mode; leaving an item empty means "follow the CLI default"
+- Stored under `sessionDefaults` in `~/.agy-acp/config.json`, via `PATCH /api/settings`
+- Server implementation: `SessionManager.applySessionDefaults()`
+- Known protocol behaviour: **switching the model resets the thinking level** to that model's own default tier (implemented by switching the model first and setting the thinking level shortly after, with one retry); **each model family supports only its own tiers** (e.g. `gemini-4-argon` has only low/medium/high)
 
-### 免审批（`--dangerously-skip-permissions`）
+### Skip approval (`--dangerously-skip-permissions`)
 
-`agy acp` 默认每条命令、每次改文件都要点一次审批。本项目提供两级控制：
+`agy acp` asks for an approval on every command and every file write by default. This project provides two levels of control:
 
-| 层级 | 位置 | 作用范围 | 默认 |
+| Level | Where | Scope | Default |
 | :--- | :--- | :--- | :--- |
-| **单会话** | 输入框下方「免审批」开关 | 只对该会话生效（切换会重启该会话 worker，CLI 会恢复历史） | 关 |
-| **总闸** | 设置面板 →「所有会话免审批」 | 所有新会话 | 关 |
+| **Per session** | "Skip approval" toggle below the composer | Applies to that session only (toggling it restarts the session worker; the CLI restores history) | Off |
+| **Global** | Settings panel → "Skip approval for all sessions" | All new sessions | Off |
 
-开启后 ACP 不再发 `session/request_permission`，前端审批卡片自然不再出现。
+Once enabled, ACP no longer sends `session/request_permission`, and the approval cards naturally stop appearing in the UI.
 
-> ⚠️ 免审批模式下 Agent 不会二次确认即可执行命令与改写文件。若实例通过公网暴露，请确保外层鉴权网关开启。
+> ⚠️ In skip-approval mode the agent executes commands and rewrites files without a second confirmation. If the instance is exposed to the public internet, make sure an authenticating gateway is in front of it.
 
-### 桌面端快捷键
+### Desktop shortcuts
 
-只在**电脑浏览器**（主指针是鼠标 / 触控板）生效；手机浏览器的软键盘会吃掉修饰键，所以不注册监听。
+These only apply in a **desktop browser** (primary pointer is a mouse / trackpad); mobile browsers' soft keyboards swallow modifier keys, so no listeners are registered there.
 
-`Mod` = macOS 的 `⌘`，其它平台的 `Ctrl`。
+`Mod` = `⌘` on macOS, `Ctrl` elsewhere.
 
-| 快捷键 | 作用 |
+| Shortcut | Action |
 | :--- | :--- |
-| `Mod+B` | 左抽屉 pin / unpin（窄屏时改为打开抽屉） |
-| `Mod+I` | 右抽屉 pin / unpin（窄屏时改为打开抽屉） |
-| `Mod+,` | 打开设置面板 |
-| `Mod+Shift+H` | 直接打开设置面板的「快捷键」页 |
-| `Mod+Shift+M` | 打开模型选择 |
-| `Mod+Shift+E` | 打开思考强度选择（该模型不支持独立强度档时无动作） |
-| `Mod+Shift+D` | 打开模式选择 |
-| `Mod+Shift+L` | 打开限额面板并强制刷新 |
+| `Mod+B` | Pin / unpin the left drawer (opens it on narrow screens) |
+| `Mod+I` | Pin / unpin the right drawer (opens it on narrow screens) |
+| `Mod+,` | Open the settings panel |
+| `Mod+Shift+H` | Jump straight to the "Shortcuts" page of the settings panel |
+| `Mod+Shift+M` | Open the model picker |
+| `Mod+Shift+E` | Open the thinking-level picker (no action if the model has no separate tier) |
+| `Mod+Shift+D` | Open the mode picker |
+| `Mod+Shift+L` | Open the quota panel and force a refresh |
 
-键位表集中在 `packages/web/src/lib/hotkeys.ts`，改一行即可换键；设置面板的「快捷键」页直接由这张表渲染。
+The key map is centralised in `packages/web/src/lib/hotkeys.ts`, so changing a binding is a one-line edit; the "Shortcuts" page of the settings panel renders directly from that table.
 
-### 设置面板的三个分支
+### The three branches of the settings panel
 
-设置面板不再是瀑布流，按用途分成三个分支：
+The settings panel is no longer a waterfall; it is split into three branches by purpose:
 
-| 分支 | 内容 |
+| Branch | Contents |
 | :--- | :--- |
-| **通用** | 外观（主题）、语言、阅读宽度、声音提醒 |
-| **智能体** | 新会话默认权限（模型 / 思考等级 / 模式）、无审查模式总闸、`agy` 路径、ACP 连接与能力（协议版本、Agent 版本、登录状态、活跃 worker、capabilities JSON） |
-| **快捷键** | 桌面端快捷键一览（由键位表渲染，带平台对应的按键样式） |
+| **General** | Appearance (theme), language, reading width, sound notifications |
+| **Agent** | Default permissions for new sessions (model / thinking level / mode), global no-review switch, `agy` path, ACP connection and capabilities (protocol version, agent version, login status, active workers, capabilities JSON) |
+| **Shortcuts** | A table of desktop shortcuts (rendered from the key map, with platform-specific key styling) |
 
-## 账号额度查询
+## Account quota
 
-`agy acp` 协议本身不暴露账号额度（`usage_update` 只是单会话上下文占用）。额度来自 Antigravity 的真实配额通道，**无需保持桌面端开启**，按以下顺序回退：
+The `agy acp` protocol itself does not expose account quota (`usage_update` is only per-session context usage). Quota comes from Antigravity's real quota channel, **without needing the desktop app running**, falling back in this order:
 
-1. **Antigravity 桌面端语言服务器直连**（桌面端在运行时可用）：`POST http://127.0.0.1:<httpPort>/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary`，端口与 CSRF 取自 `~/.gemini/antigravity/daemon/hub_*.json`。
-2. **CLI `statusLine` 契约无头采集**：通过隔离临时目录 + 伪终端（PTY）短暂拉起 `agy --settings <ephemeral-settings.json>`，等待 `statusLine` 传入真实 `quota` 桶（`remaining_fraction`、`reset_time`）后原子落盘到 `~/.agy-acp/statusline.json` 并立即结束进程组；不改动用户全局设置，不会在 `session/list` 留下会话残留。
-3. **本地快照回退**：`~/.agy-acp/quota-snapshot.json`，面板标注「快照」与时间。
-4. **CLI 账号 HTTP 接口兜底**：`POST https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary`。这是 Code Assist 视角，**经常恒返回 100%**，仅在前述通道都不可用时作为最后兜底并提示用户。
+1. **Direct connection to the Antigravity desktop language server** (when the desktop app is running): `POST http://127.0.0.1:<httpPort>/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary`, with the port and CSRF token taken from `~/.gemini/antigravity/daemon/hub_*.json`.
+2. **Headless collection via the CLI `statusLine` contract**: briefly launch `agy --settings <ephemeral-settings.json>` in an isolated temp directory with a pseudo-terminal (PTY), wait for `statusLine` to deliver a real `quota` bucket (`remaining_fraction`, `reset_time`), then atomically persist it to `~/.agy-acp/statusline.json` and immediately kill the process group; it does not modify your global settings and leaves no session residue in `session/list`.
+3. **Local snapshot fallback**: `~/.agy-acp/quota-snapshot.json`, labelled "snapshot" with its timestamp in the panel.
+4. **CLI account HTTP endpoint as a last resort**: `POST https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary`. This is the Code Assist view and **often returns a constant 100%**; it is only used when all the above are unavailable, with a user-facing hint.
 
-- **返回结构**：按额度组（Gemini / Claude+GPT / Gemini 4 Argon）组织的 5 小时窗口与每周窗口余额。
-- **凭证**：复用本机 Antigravity CLI 的 OAuth 凭证。CLI 新版已把凭证迁移进 **macOS 钥匙串**（service `gemini`、account `antigravity`），`QuotaService` 先读钥匙串，再回退到旧文件 `~/.gemini/antigravity-cli/antigravity-oauth-token`。凭证只在服务端读取，**不会**返回给浏览器，也不会写日志。
-- **服务端缓存**：`GET /api/quota` 默认缓存 60 秒，`?refresh=1` 强制刷新。
+- **Response shape**: 5-hour and weekly window balances, grouped by quota group (Gemini / Claude+GPT / Gemini 4 Argon).
+- **Credentials**: reuses the local Antigravity CLI's OAuth credentials. Newer CLI versions have moved them into the **macOS keychain** (service `gemini`, account `antigravity`); `QuotaService` reads the keychain first and falls back to the old file `~/.gemini/antigravity-cli/antigravity-oauth-token`. Credentials are only read on the server, are **never** returned to the browser and are **never** logged.
+- **Server cache**: `GET /api/quota` caches for 60 seconds by default; `?refresh=1` forces a refresh.
 
-## 凭证位置（Antigravity CLI 登录态）
+## Credential location (Antigravity CLI login state)
 
-CLI 新版把 OAuth 凭证写进了 **macOS 钥匙串**，并删除了旧文件。副作用是：**无头 `agy acp` 进程读不到钥匙串**（钥匙串条目只信任写入它的应用），它会回退去读旧文件 —— 文件没了就会变成 `You are not logged into Antigravity`，会话无法执行。
+Newer CLI versions write the OAuth credentials into the **macOS keychain** and delete the old file. The side effect: a **headless `agy acp` process cannot read the keychain** (keychain entries only trust the app that wrote them), so it falls back to the old file — and since that file is gone, you get `You are not logged into Antigravity` and sessions cannot execute.
 
-一次性处理办法：
+One-time fix:
 
 ```bash
-# 1) 在你自己的终端里执行，macOS 弹窗后点「始终允许」
+# 1) Run this in your own terminal and click "Always Allow" in the macOS prompt
 security find-generic-password -s gemini -a antigravity -w
 
-# 2) 回写 CLI 凭证文件，让无头 agy acp 与额度查询都能读到
+# 2) Write the credentials back to the CLI credential file so headless agy acp and quota queries can read them
 agy-acp auth:sync
 
-# 3) 重启服务
+# 3) Restart the service
 agy-acp restart
 ```
 
-> 第 1 步必须点「**始终允许**」：点「允许」只对那一次生效，CLI 下次刷新 token 会删掉旧文件。
+> Step 1 must use "**Always Allow**": "Allow" only applies to that single use, and the CLI deletes the old file the next time it refreshes the token.
 >
-> 服务端内置 `CredentialKeeper`（`packages/server/src/auth/credential.ts`）：每 5 分钟检查一次 CLI 凭证文件，缺失或过期就从钥匙串重新写回，所以做完第 1 步就不会再复发。
+> The server ships a `CredentialKeeper` (`packages/server/src/auth/credential.ts`): every 5 minutes it checks the CLI credential file and, if it is missing or expired, writes it back from the keychain — so this never happens again after step 1.
 
-## 架构
+## Architecture
 
 ```
-packages/shared   @agy-acp/shared   领域事件 DomainEvent、WS 帧协议、REST DTO、纯函数快照归约器
-packages/server   @agy-acp/server   ACP 单点协议适配、多会话 worker 池、增量补流、路径白名单、
-                                   只读 Git Diff / Artifacts、额度查询、凭证保管
+packages/shared   @agy-acp/shared   Domain events, WS frame protocol, REST DTOs, pure snapshot reducer
+packages/server   @agy-acp/server   Single-point ACP adapter, multi-session worker pool, incremental
+                                   back-fill, path allowlist, read-only Git diff / artifacts,
+                                   quota queries, credential custody
 packages/web      @agy-acp/web      React 19 + Vite + Tailwind v4 + Zustand PWA
 ```
 
-- **shared**：`applyDomainEventToSnapshot(snapshot, event)` 是无副作用的纯函数，前端本地补流与服务端回放共用同一套归约逻辑。
-- **server**：每个会话一个 `agy acp` 子进程（独立 stdio JSON-RPC），事件经 `SessionEventHub` 的 `RingBuffer(2000)` 增量推送；路径访问一律 `realpath` 白名单校验。同一会话最多一条 `session/prompt` 在飞，agent 的 prompt 响应是唯一的轮次边界 —— 用户排队的新消息在当前轮结束后按 FIFO 依次发出，「打断」则先 `session/cancel` 再把新消息作为下一轮立刻送达。
-- **web**：视觉层用 `index.css` 里的 `@theme` token 统一（canvas / surface / hairline / ink 三级 / 单一 accent），走「留白 + 发丝线 + 单一强调色」的极简语言；日间模式翻转同一套 token 并反转 slate 色阶，代码块与 Diff 面板在两种主题下都保持深色。
+- **shared**: `applyDomainEventToSnapshot(snapshot, event)` is a side-effect-free pure function, so the frontend's local stream reducer and the server's replay share the same logic.
+- **server**: each session gets its own `agy acp` child process (independent stdio JSON-RPC); events are pushed incrementally through a `SessionEventHub` backed by a `RingBuffer(2000)`; all path access is validated through a `realpath` allowlist. At most one `session/prompt` is in flight per session — the agent's prompt response is the only turn boundary, so a queued user message is sent FIFO after the current turn ends, while "interrupt" issues `session/cancel` first and delivers the new message immediately as the next turn.
+- **web**: the visual layer is unified by `@theme` tokens in `index.css` (canvas / surface / hairline / three ink levels / a single accent), following a minimal "whitespace + hairline + one accent" language; the light theme flips the same tokens and inverts the slate scale, and code blocks and diff panels stay dark in both themes.
 
-## 开发与测试
-
-```bash
-npm run typecheck   # 全仓库 TypeScript 类型检查
-npm test            # Vitest 单元测试 + Mock ACP 集成测试
-npm run dev:server  # 后端热重载
-npm run dev:web     # 前端 Vite 开发模式（代理 /api 与 /ws 到 8787）
-```
-
-## 安全提示
-
-AngryUI **默认不内置 Web 登录鉴权**。请仅在受信任的 Tailscale / 内网使用，或在前面挂 Caddy Basic Auth、Cloudflare Access 等外层鉴权网关再暴露到公网。路径访问有白名单保护，但命令执行能力依然跟随 Antigravity CLI 自身的权限模型。
-
-## 许可
-
-暂未附带开源许可证，保留所有权利。
-
----
-
-## English
-
-**AngryUI** turns the Antigravity CLI running on your own machine into a remote control you can actually use from your phone.
-
-It speaks the official **Agent Client Protocol** (`agy acp`, JSON-RPC 2.0 over stdio) instead of guessing at CLI output, so models, thinking levels, execution modes and `/` skills all come from real protocol metadata — nothing is hard-coded on the frontend.
-
-**What it does**
-
-- One process serves the REST API, the WebSocket stream (`/ws`) and a mobile-first React PWA on `0.0.0.0:8787`; put it behind Tailscale, Caddy, Cloudflare Tunnel or FRP as you like.
-- Multiple concurrent sessions, each with its own worker and history; reconnects resume the stream by sequence number.
-- Thinking chains and tool calls collapse into one row; permission requests get a proper approval card.
-- Keep steering while the agent works: queue a message to be delivered when the current turn ends, or interrupt the running turn and have your correction picked up immediately — both work while a tool approval is pending.
-- Account quota panel (5-hour and weekly windows) sourced from the desktop language server, a headless CLI `statusLine` probe, or a local snapshot.
-- Copy a sent message to resend it after a failure; copy a reply as Markdown or plain text; the model id used for that turn is shown under the reply.
-- Six UI languages (English, 简体中文, 繁體中文, Español, 日本語, Français) and light / dark / follow-system themes.
-- Read-only inspector for Git diffs, artifacts and the project tree.
-- Desktop keyboard shortcuts (mouse/trackpad only): `Mod+B` / `Mod+I` toggle the left / right drawer, `Mod+,` opens settings, `Mod+Shift+H` jumps straight to the shortcut list, `Mod+Shift+M` / `E` / `D` open the model, thinking-level and mode pickers, `Mod+Shift+L` opens and refreshes the quota panel. `Mod` is `Cmd` on macOS and `Ctrl` elsewhere.
-- The settings panel is split into three branches — general (appearance, language, reading width, sounds), agent (defaults, approval switch, `agy` path, ACP connection) and shortcuts.
-
-**Requirements**: Node.js >= 20 and a logged-in Antigravity CLI (`agy acp --login`).
+## Development and testing
 
 ```bash
-npm install
-npm run build
-npm start          # foreground
-npx agy-acp install   # or: launchd / systemd --user service
+npm run typecheck   # TypeScript typecheck across the whole repo
+npm test            # Vitest unit tests + mock ACP integration tests
+npm run dev:server  # Backend with hot reload
+npm run dev:web     # Frontend Vite dev server (proxies /api and /ws to 8787)
 ```
 
-Configuration lives in `~/.agy-acp/config.json` (server host/port, `agy` binary path, proxy env, quota settings).
+## Security note
 
-**Security note**: there is no built-in web login. Run it on a trusted network only, or put an authenticating proxy in front of it.
+AngryUI **does not ship with built-in web login authentication** by default. Use it only on a trusted Tailscale / LAN, or put an authenticating gateway such as Caddy Basic Auth or Cloudflare Access in front of it before exposing it to the public internet. Path access is protected by an allowlist, but the ability to execute commands still follows the Antigravity CLI's own permission model.
 
-Licensing: no license file yet; all rights reserved.
+## License
+
+No open-source license is attached yet; all rights reserved.
