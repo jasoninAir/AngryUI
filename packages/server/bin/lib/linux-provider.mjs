@@ -55,15 +55,29 @@ WantedBy=default.target
 `;
 }
 
+/**
+ * Whether a `systemctl --user` call failed because there is no user manager.
+ *
+ * Three shapes turn up in practice: an error naming the bus, a "not been
+ * booted with systemd" message from a container, and `is-system-running`
+ * printing `offline` (with exit code 1) when the binaries exist but nothing
+ * is running. The exit code alone is not enough — `degraded` is also non-zero
+ * on a perfectly usable machine.
+ */
+export function busLooksUnavailable(result) {
+  const stdout = result.stdout ?? '';
+  const stderr = result.stderr ?? '';
+  if (/^\s*offline\s*$/i.test(stdout.trim())) return true;
+  return /Failed to connect to bus|not been booted with systemd|Connection refused|Host is down|No such file or directory/i.test(
+    `${stderr}${stdout}`,
+  );
+}
+
 /** Whether a systemd user bus is reachable at all. */
 async function hasUserBus() {
   if (!commandExists('systemctl')) return false;
   const result = await run('systemctl', ['--user', 'is-system-running'], { timeout: 5000 });
-  // `is-system-running` exits non-zero for a degraded bus too, so the output
-  // matters more than the exit code.
-  return !/Failed to connect to bus|not been booted|Connection refused/i.test(
-    `${result.stderr}${result.stdout}`,
-  );
+  return !busLooksUnavailable(result);
 }
 
 /** Whether the user session survives the last logout. */

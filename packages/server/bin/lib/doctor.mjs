@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { c, commandExists, health, padDisplay, readConfig, run } from './shared.mjs';
+import { busLooksUnavailable } from './linux-provider.mjs';
 import {
   CLI_TOKEN_FILE,
   credentialHint,
@@ -132,9 +133,7 @@ export async function cmdDoctor() {
     const bus = commandExists('systemctl')
       ? await run('systemctl', ['--user', 'is-system-running'], { timeout: 5000 })
       : { code: 1, stdout: '', stderr: 'systemctl not found' };
-    const hasBus =
-      commandExists('systemctl') &&
-      !/Failed to connect to bus|not been booted/i.test(`${bus.stderr}${bus.stdout}`);
+    const hasBus = commandExists('systemctl') && !busLooksUnavailable(bus);
     if (hasBus) {
       ok('systemd --user', '可用');
       const linger = await run('loginctl', ['show-user', os.userInfo().username, '-p', 'Linger'], {
