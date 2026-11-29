@@ -1,20 +1,37 @@
+# Dependencies & build outputs
 node_modules/
 dist/
-.DS_Store
 *.tsbuildinfo
 coverage/
-.superpowers/
+
+# OS metadata (macOS / Windows / Linux)
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+*~
 
 # Internal working documents — not part of the published project.
 PRD*.md
 docs/
 
-# Local tooling state.
+# Local AI/agent & IDE tooling state.
+.superpowers/
 .codegraph/
-.claude/settings.local.json
 .playwright-mcp/
+.claude/settings.local.json
+CLAUDE.local.md
+.gemini/
+.vscode/
+.idea/
 
-# Local environment overrides.
+# Runtime logs, PIDs & temporary files.
+*.log
+*.pid
+.agy-acp-tmp-*
+
+# Local environment & secret overrides.
 .env
-.env.local
+.env.*
+!.env.example
 *.local
