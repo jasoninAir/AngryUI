@@ -86,7 +86,24 @@ async function readLinger() {
     timeout: 5000,
   });
   const value = result.stdout.match(/Linger=(\w+)/)?.[1];
+  // `null` means "cannot tell" — a container has no logind to ask.
+  if (!value) return null;
   return value === 'yes';
+}
+
+/**
+ * Parses `systemctl show` output.
+ *
+ * In a chroot or a container systemctl can exit 0 while printing
+ * "Running in chroot, ignoring command 'show'" and no properties at all.
+ * A missing `ActiveState` therefore means "no service here", not "unknown
+ * state".
+ */
+export function parseUnitStatus(stdout) {
+  const active = stdout.match(/ActiveState=(\S+)/)?.[1];
+  if (!active) return null;
+  const pid = Number(stdout.match(/MainPID=(\d+)/)?.[1] ?? 0);
+  return { active, pid: pid || null, running: active === 'active' };
 }
 
 async function unitStatus() {
@@ -96,9 +113,7 @@ async function unitStatus() {
     { timeout: 5000 },
   );
   if (result.code !== 0) return null;
-  const active = result.stdout.match(/ActiveState=(\S+)/)?.[1] ?? 'unknown';
-  const pid = Number(result.stdout.match(/MainPID=(\d+)/)?.[1] ?? 0);
-  return { active, pid: pid || null, running: active === 'active' };
+  return parseUnitStatus(result.stdout);
 }
 
 export class LinuxSystemdProvider {
@@ -135,11 +150,14 @@ export class LinuxSystemdProvider {
 
     // Without lingering, systemd stops the unit when the last session ends —
     // which on a headless server means the console dies with the SSH session.
-    if (await readLinger()) {
+    const linger = await readLinger();
+    if (linger === true) {
       console.log(c.green('✓ 用户会话已配置 linger，SSH 断开后服务仍会运行'));
-    } else {
+    } else if (linger === false) {
       console.log(c.yellow('⚠ 当前用户未启用 linger，SSH 断开后服务会被停止'));
       console.log(c.dim(`  执行一次即可持久生效: loginctl enable-linger ${os.userInfo().username}`));
+    } else {
+      console.log(c.dim('  linger 状态未知（loginctl 不可用），若服务随 SSH 退出而停止，请执行 loginctl enable-linger'));
     }
 
     await linkGlobalCommand();
@@ -223,9 +241,10 @@ export class LinuxSystemdProvider {
       `  健康    : ${check.ok ? c.green('ok') : c.yellow('unreachable')} ${c.dim(check.detail)}`,
     );
     console.log(`  日志    : ${c.dim(this.logHint)}`);
-    console.log(
-      `  linger  : ${(await readLinger()) ? c.green('已启用') : c.yellow('未启用')} ${c.dim('(SSH 断开后服务是否继续运行)')}`,
-    );
+    const linger = await readLinger();
+    const lingerText =
+      linger === null ? c.dim('不可用') : linger ? c.green('已启用') : c.yellow('未启用');
+    console.log(`  linger  : ${lingerText} ${c.dim('(SSH 断开后服务是否继续运行)')}`);
   }
 
   async logs(args) {

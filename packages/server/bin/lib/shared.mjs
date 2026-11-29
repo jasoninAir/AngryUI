@@ -75,9 +75,23 @@ export function commandExists(cmd) {
 }
 
 /** The console's configuration file, or `null` when it has none yet. */
+/** The config file, honouring `--config` and `AGY_ACP_CONFIG` like the server. */
+export function configPathFromArgs(argv = process.argv.slice(2)) {
+  const flag = argv.findIndex((arg) => arg === '--config' || arg.startsWith('--config='));
+  if (flag !== -1) {
+    const inline = argv[flag].slice('--config='.length);
+    if (argv[flag].startsWith('--config=') && inline) return path.resolve(inline);
+    const next = argv[flag + 1];
+    if (!argv[flag].startsWith('--config=') && next) return path.resolve(next);
+  }
+  const envPath = process.env.AGY_ACP_CONFIG?.trim();
+  if (envPath) return path.resolve(envPath);
+  return path.join(os.homedir(), '.agy-acp', 'config.json');
+}
+
 export async function readConfig() {
   try {
-    const raw = await fs.readFile(path.join(os.homedir(), '.agy-acp', 'config.json'), 'utf8');
+    const raw = await fs.readFile(configPathFromArgs(), 'utf8');
     return JSON.parse(raw);
   } catch {
     return null;

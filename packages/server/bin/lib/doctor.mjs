@@ -141,8 +141,10 @@ export async function cmdDoctor() {
       });
       if (/Linger=yes/.test(linger.stdout)) {
         ok('linger', '已启用，SSH 断开后服务继续运行');
-      } else {
+      } else if (/Linger=no/.test(linger.stdout)) {
         warn('linger', `未启用，SSH 断开后服务会被停止：loginctl enable-linger ${os.userInfo().username}`);
+      } else {
+        console.log(`  ${padDisplay('linger', 18)} ${c.dim('loginctl 不可用，无法判断')}`);
       }
     } else {
       warn('systemd --user', '不可用（容器 / WSL1 / 精简镜像），请用 npm start 前台运行');

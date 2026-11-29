@@ -25,6 +25,10 @@ async function busUnavailable(result: unknown): Promise<boolean> {
   )) as boolean;
 }
 
+async function unitStatus(stdout: string): Promise<unknown> {
+  return evalModule(`m.parseUnitStatus(${JSON.stringify(stdout)})`);
+}
+
 describe('busLooksUnavailable', () => {
   it('detects a container where systemd is not PID 1', async () => {
     expect(
@@ -66,5 +70,34 @@ describe('busLooksUnavailable', () => {
     expect(await busUnavailable({ code: 0, stdout: 'running', stderr: 'note: offline-mode' })).toBe(
       false,
     );
+  });
+});
+
+describe('parseUnitStatus', () => {
+  it('reads a running unit', async () => {
+    expect(await unitStatus('ActiveState=active\nSubState=running\nMainPID=4242\n')).toEqual({
+      active: 'active',
+      pid: 4242,
+      running: true,
+    });
+  });
+
+  it('reports an installed but stopped unit', async () => {
+    expect(await unitStatus('ActiveState=inactive\nSubState=dead\nMainPID=0\n')).toEqual({
+      active: 'inactive',
+      pid: null,
+      running: false,
+    });
+  });
+
+  it('returns null when systemctl printed a message instead of a state', async () => {
+    // In a chroot systemctl exits 0 while printing this, with no properties.
+    expect(
+      await unitStatus("Running in chroot, ignoring command 'show'\n"),
+    ).toBeNull();
+  });
+
+  it('returns null for empty output', async () => {
+    expect(await unitStatus('')).toBeNull();
   });
 });
