@@ -72,13 +72,9 @@ One process serves the REST API, the WebSocket (`/ws`) and a mobile-first React 
   <img src="assets/usecase.png" alt="AngryUI on a desktop browser: workspace sidebar, conversation, and the inspector drawer showing the project directory tree" width="900" />
 </p>
 
-| Mobile | Desktop |
+| Mobile chat | Mobile approval |
 | :-- | :-- |
-| <img src="docs/ui/screenshots/chat-light.png" alt="Mobile chat with the floating composer" width="300" /> | <img src="docs/ui/screenshots/wide-light.png" alt="Desktop wide layout with the pinned sidebar" width="520" /> |
-
-<p align="center">
-  <img src="docs/ui/screenshots/permission-long.png" alt="Permission approval card on mobile" width="300" />
-</p>
+| <img src="assets/screenshots/chat-light.png" alt="Mobile chat with the floating composer" width="300" /> | <img src="assets/screenshots/permission-long.png" alt="Permission approval card on mobile" width="300" /> |
 
 ## Features
 
@@ -286,8 +282,7 @@ Older browsers still load and chat, but some overlays fall back to a simplified 
 
 | Document | What it covers |
 | :-- | :-- |
-| [docs/README.md](docs/README.md) | Index of the PRD, Windows-compatibility PRD, UI research and every feature design spec |
-| [docs/ui/README.md](docs/ui/README.md) | UI redesign research and the full implementation log |
+| [PRD-windows.md](PRD-windows.md) | Windows host compatibility: compatibility matrix, codebase gap audit, cross-platform target architecture, `agy-acp` service CLI on Windows, credential manager and path-security parity |
 
 ## Development and testing
 

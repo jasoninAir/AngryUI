@@ -72,13 +72,9 @@ AngryUI 直接讲 **ACP 协议**（JSON-RPC 2.0 over stdio），不是去猜 CLI
   <img src="assets/usecase.png" alt="AngryUI 桌面浏览器视图：工作区侧栏、对话区、右侧检查器抽屉（项目目录树）" width="900" />
 </p>
 
-| 移动端 | 桌面端 |
+| 移动端对话 | 移动端审批 |
 | :-- | :-- |
-| <img src="docs/ui/screenshots/chat-light.png" alt="移动端对话与悬浮输入区" width="300" /> | <img src="docs/ui/screenshots/wide-light.png" alt="桌面宽屏版面与常驻侧栏" width="520" /> |
-
-<p align="center">
-  <img src="docs/ui/screenshots/permission-long.png" alt="移动端权限审批卡片" width="300" />
-</p>
+| <img src="assets/screenshots/chat-light.png" alt="移动端对话与悬浮输入区" width="300" /> | <img src="assets/screenshots/permission-long.png" alt="移动端权限审批卡片" width="300" /> |
 
 ## 特性
 
@@ -285,8 +281,7 @@ packages/web      @agy-acp/web      React 19 + Vite + Tailwind v4 + Zustand PWA
 
 | 文档 | 内容 |
 | :-- | :-- |
-| [docs/README.md](docs/README.md) | PRD、Windows 兼容 PRD、UI 调研与各功能设计文档的索引 |
-| [docs/ui/README.md](docs/ui/README.md) | UI 改版调研与完整实施记录 |
+| [PRD-windows.md](PRD-windows.md) | Windows 主机兼容：兼容矩阵、代码差距审计、跨平台目标架构、`agy-acp` 服务端 CLI 的 Windows 实现、凭证管理器与路径安全对齐 |
 
 ## 开发与测试
 
