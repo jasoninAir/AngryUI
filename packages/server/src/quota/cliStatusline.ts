@@ -283,7 +283,7 @@ export async function refreshStatuslinePayload(
     return readStatuslinePayload(options.payloadPath);
   }
 
-  const binPath = options.binPath ?? '/Users/jason/.local/bin/agy';
+  const binPath = options.binPath ?? 'agy';
   const payloadPath = options.payloadPath ?? STATUSLINE_PAYLOAD_PATH();
   const timeoutMs = options.timeoutMs ?? 15_000;
   const env = buildProbeEnv(options.proxyEnv);

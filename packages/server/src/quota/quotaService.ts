@@ -289,7 +289,7 @@ export class QuotaService {
     this.useCliStatusline = options.useCliStatusline ?? true;
     this.statuslinePayloadPath = options.statuslinePayloadPath ?? STATUSLINE_PAYLOAD_PATH();
     this.statuslineRefreshIntervalMs = options.statuslineRefreshIntervalMs ?? 5 * 60_000;
-    this.agyBinPath = options.agyBinPath ?? '/Users/jason/.local/bin/agy';
+    this.agyBinPath = options.agyBinPath ?? 'agy';
     this.proxyEnv = options.proxyEnv;
     this.refreshStatusline = options.refreshStatusline ?? refreshStatuslinePayload;
     this.discoverHub = options.discoverHub ?? discoverLocalHub;

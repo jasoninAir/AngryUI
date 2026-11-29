@@ -279,7 +279,7 @@ function AddWorkspaceModal({
                 type="text"
                 value={selectedPath}
                 onChange={(e) => setSelectedPath(e.target.value)}
-                placeholder="/Users/jason/myprojects/..."
+                placeholder="/path/to/project/..."
                 className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-body-medium text-on-surface placeholder:text-on-surface-variant transition-shadow focus:border-outline focus:shadow-level-1 focus:outline-none"
               />
               <button

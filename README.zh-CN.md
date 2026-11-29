@@ -10,6 +10,14 @@
   <a href="./README.md">English</a> · <b>简体中文</b>
 </p>
 
+<p align="center">
+  <img src="assets/usecase.webp" alt="AngryUI：左侧工作区侧栏、中间 Agent 对话、右侧检查器抽屉显示项目目录树" width="1000" />
+</p>
+
+<p align="center">
+  <sub>一台常开的机器 &mdash; 手机与桌面浏览器，接管的是同一个 Agent。</sub>
+</p>
+
 ---
 
 ## 这是什么
@@ -67,10 +75,6 @@ AngryUI 直接讲 **ACP 协议**（JSON-RPC 2.0 over stdio），不是去猜 CLI
 | **只有服务端是常驻的** | 空闲会话 worker 会在 `server.idleTimeoutMinutes`（默认 30 分钟）后被回收以省内存，但服务端进程本身不会自己退出。它的存活交给 `launchd` / `systemd`，凭证的存活交给钥匙串。 |
 
 ## 截图
-
-<p align="center">
-  <img src="assets/usecase.png" alt="AngryUI 桌面浏览器视图：工作区侧栏、对话区、右侧检查器抽屉（项目目录树）" width="900" />
-</p>
 
 | 移动端对话 | 移动端审批 |
 | :-- | :-- |
@@ -153,7 +157,7 @@ npx agy-acp install     # 或：cd packages/server && npm link && agy-acp instal
     "idleTimeoutMinutes": 30
   },
   "agy": {
-    "binPath": "/Users/jason/.local/bin/agy",
+    "binPath": "agy",
     "proxyEnv": {
       "HTTP_PROXY": "http://127.0.0.1:7890",
       "HTTPS_PROXY": "http://127.0.0.1:7890",
@@ -276,12 +280,6 @@ packages/web      @agy-acp/web      React 19 + Vite + Tailwind v4 + Zustand PWA
 | Firefox | 125 |
 
 更老的浏览器仍能加载与对话，只是部分浮层会退化成简化行为。核心功能（ACP 会话、流式输出、审批、额度）不受影响。
-
-## 文档
-
-| 文档 | 内容 |
-| :-- | :-- |
-| [PRD-windows.md](PRD-windows.md) | Windows 主机兼容：兼容矩阵、代码差距审计、跨平台目标架构、`agy-acp` 服务端 CLI 的 Windows 实现、凭证管理器与路径安全对齐 |
 
 ## 开发与测试
 

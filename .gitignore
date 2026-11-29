@@ -4,3 +4,17 @@ dist/
 *.tsbuildinfo
 coverage/
 .superpowers/
+
+# Internal working documents — not part of the published project.
+PRD*.md
+docs/
+
+# Local tooling state.
+.codegraph/
+.claude/settings.local.json
+.playwright-mcp/
+
+# Local environment overrides.
+.env
+.env.local
+*.local

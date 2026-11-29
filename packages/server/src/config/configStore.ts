@@ -18,7 +18,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
     idleTimeoutMinutes: 30,
   },
   agy: {
-    binPath: '/Users/jason/.local/bin/agy',
+    binPath: 'agy',
     proxyEnv: {
       HTTP_PROXY: '',
       HTTPS_PROXY: '',

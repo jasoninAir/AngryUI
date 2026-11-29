@@ -10,6 +10,14 @@
   <b>English</b> · <a href="./README.zh-CN.md">简体中文</a>
 </p>
 
+<p align="center">
+  <img src="assets/usecase.webp" alt="AngryUI: a workspace sidebar on the left, the agent conversation in the middle, and the inspector drawer showing the project directory tree on the right" width="1000" />
+</p>
+
+<p align="center">
+  <sub>One always-on machine &mdash; your phone and your desktop browser, driving the same agent.</sub>
+</p>
+
 ---
 
 ## What is this
@@ -67,10 +75,6 @@ One process serves the REST API, the WebSocket (`/ws`) and a mobile-first React 
 | **The server is the only long-lived thing** | Idle session workers are reaped after `server.idleTimeoutMinutes` (30 by default) to free memory, but the server process itself never exits on its own. `launchd` / `systemd` owns its uptime; you own the credentials. |
 
 ## Screenshots
-
-<p align="center">
-  <img src="assets/usecase.png" alt="AngryUI on a desktop browser: workspace sidebar, conversation, and the inspector drawer showing the project directory tree" width="900" />
-</p>
 
 | Mobile chat | Mobile approval |
 | :-- | :-- |
@@ -153,7 +157,7 @@ The config file lives at `~/.agy-acp/config.json`:
     "idleTimeoutMinutes": 30
   },
   "agy": {
-    "binPath": "/Users/jason/.local/bin/agy",
+    "binPath": "agy",
     "proxyEnv": {
       "HTTP_PROXY": "http://127.0.0.1:7890",
       "HTTPS_PROXY": "http://127.0.0.1:7890",
@@ -277,12 +281,6 @@ The UI is a modern PWA and uses the platform where it pays off: the Popover API 
 | Firefox | 125 |
 
 Older browsers still load and chat, but some overlays fall back to a simplified behaviour. Everything else — ACP sessions, streaming, approvals, quota — is unaffected.
-
-## Documentation
-
-| Document | What it covers |
-| :-- | :-- |
-| [PRD-windows.md](PRD-windows.md) | Windows host compatibility: compatibility matrix, codebase gap audit, cross-platform target architecture, `agy-acp` service CLI on Windows, credential manager and path-security parity |
 
 ## Development and testing
 
