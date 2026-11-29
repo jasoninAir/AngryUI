@@ -18,6 +18,7 @@ import {
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
 import { useT } from '../../i18n';
+import { useIsDesktopBrowser } from '../../lib/device';
 import { SafeImage } from '../common/SafeImage';
 import { QuotaButton } from './QuotaButton';
 import { SkipPermissionsToggle } from './SkipPermissionsToggle';
@@ -301,6 +302,12 @@ export function Composer() {
   const [fileResults, setFileResults] = useState<FileMatch[]>([]);
   const [fileLoading, setFileLoading] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+
+  // A phone gives the composer far less room than a desktop window, so the
+  // controls around the input give up their padding and size there. Declared
+  // with the other hooks: a hook after an early return would change the hook
+  // order once a session loads.
+  const isDesktop = useIsDesktopBrowser();
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -692,7 +699,7 @@ export function Composer() {
         {/* M3 Two-tier Floating Composer Shell */}
         <div className="rounded-[28px] bg-surface-container-high pb-1.5 shadow-level-2">
           {/* Status bar row */}
-          <div className="px-3 pt-1.5 pb-1">
+          <div className={isDesktop ? 'px-3 pt-1.5 pb-1' : 'px-2.5 pt-1 pb-0.5'}>
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]">
                 {snapshot.configOptions.map((opt) => {
@@ -724,26 +731,36 @@ export function Composer() {
                       }}
                       aria-label={`${shortLabel}: ${currentLabel}`}
                       data-tip={`${shortLabel}: ${currentLabel}`}
-                      className={`m3-touch-y inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg px-2.5 py-0.5 text-label-medium transition-colors @min-[40rem]:gap-1.5 ${
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-lg text-label-medium transition-colors @min-[40rem]:gap-1.5 ${
+                        isDesktop
+                          ? 'm3-touch-y min-h-[32px] px-2.5 py-0.5'
+                          : 'min-h-[28px] px-2 py-0'
+                      } ${
                         isOpen
                           ? 'bg-secondary-container text-on-secondary-container'
                           : 'm3-state-surface text-on-surface-variant'
                       }`}
                     >
-                      {Icon && <Icon className="h-3.5 w-3.5 shrink-0 @min-[40rem]:hidden" />}
+                      {Icon && (
+                        <Icon
+                          className={`shrink-0 @min-[40rem]:hidden ${isDesktop ? 'h-3.5 w-3.5' : 'h-3 w-3'}`}
+                        />
+                      )}
                       <span className="hidden text-on-surface-variant @min-[40rem]:inline">
                         {shortLabel}
                       </span>
                       <span className="hidden max-w-[120px] truncate font-medium text-on-surface @min-[40rem]:inline">
                         {currentLabel}
                       </span>
-                      <ChevronUp className="h-3.5 w-3.5 shrink-0 text-on-surface-variant" />
+                      <ChevronUp
+                        className={`shrink-0 text-on-surface-variant ${isDesktop ? 'h-3.5 w-3.5' : 'h-3 w-3'}`}
+                      />
                     </button>
                   );
                 })}
               </div>
 
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className={`flex shrink-0 items-center ${isDesktop ? 'gap-1.5' : 'gap-1'}`}>
                 {snapshot.usage && (
                   <div className="flex shrink-0 items-center gap-2 text-label-small text-on-surface-variant">
                     <div className="hidden h-1.5 w-10 overflow-hidden rounded-full bg-surface-container-highest @min-[40rem]:block">
@@ -847,11 +864,13 @@ export function Composer() {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="m3-touch m3-state-surface flex h-10 w-10 items-center justify-center rounded-full text-on-surface-variant disabled:opacity-38"
+                  className={`m3-state-surface flex items-center justify-center rounded-full text-on-surface-variant disabled:opacity-38 ${
+                    isDesktop ? 'm3-touch h-10 w-10' : 'h-8 w-8'
+                  }`}
                   aria-label={t('composer.uploadImage')}
                   data-tip={t('composer.uploadImage')}
                 >
-                  <ImagePlus className="h-5 w-5" />
+                  <ImagePlus className={isDesktop ? 'h-5 w-5' : 'h-4 w-4'} />
                 </button>
               </div>
 
@@ -863,7 +882,9 @@ export function Composer() {
                 placeholder={
                   isAwaitingPermission
                     ? t('composer.placeholderPermission')
-                    : t('composer.placeholder')
+                    : isDesktop
+                      ? t('composer.placeholder')
+                      : t('composer.placeholderCompact')
                 }
                 onChange={(e) => {
                   setText(e.target.value);

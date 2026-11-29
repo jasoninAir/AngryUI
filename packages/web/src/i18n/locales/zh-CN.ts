@@ -67,6 +67,7 @@ export const zhCN = {
   'composer.configThought': '思考',
   'composer.configMode': '模式',
   'composer.placeholder': '输入指令（/ 技能 · @ 文件）',
+  'composer.placeholderCompact': '/ 技能 · @ 文件',
   'composer.placeholderPermission': '可写下纠正说明；「打断并发送」会取消待审批项...',
   'composer.send': '发送',
   'composer.stop': '停止生成',

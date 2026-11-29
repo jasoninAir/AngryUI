@@ -8,6 +8,7 @@ import {
 import { Gauge, Loader2, RefreshCw, X } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useAppStore } from '../../stores/appStore';
+import { useIsDesktopBrowser } from '../../lib/device';
 
 type Translate = ReturnType<typeof useT>;
 
@@ -92,6 +93,8 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const quotaPanelRequest = useAppStore((s) => s.quotaPanelRequest);
+  // The status bar is thin on a phone, so the chip gives up its touch padding.
+  const isDesktop = useIsDesktopBrowser();
 
   useEffect(() => {
     if (quota === null) void refreshQuota();
@@ -267,7 +270,11 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
       <button
         type="button"
         popoverTarget="quota-panel"
-        className={`m3-touch-y inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-2 py-0.5 text-label-medium transition-colors ${
+        className={`inline-flex items-center gap-1 rounded-lg text-label-medium transition-colors ${
+          isDesktop
+            ? 'm3-touch-y min-h-[32px] gap-1.5 px-2 py-0.5'
+            : 'min-h-[28px] px-1.5 py-0 text-label-small'
+        } ${
           open
             ? 'bg-secondary-container text-on-secondary-container'
             : 'm3-state-surface text-on-surface-variant'
@@ -277,9 +284,11 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
         data-tip={t('quota.panel')}
       >
         {quotaLoading && !available ? (
-          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-primary" />
+          <Loader2
+            className={`shrink-0 animate-spin text-primary ${isDesktop ? 'h-3.5 w-3.5' : 'h-3 w-3'}`}
+          />
         ) : (
-          <Gauge className="h-3.5 w-3.5 shrink-0" />
+          <Gauge className={`shrink-0 ${isDesktop ? 'h-3.5 w-3.5' : 'h-3 w-3'}`} />
         )}
         <span
           className={`font-medium tabular-nums ${

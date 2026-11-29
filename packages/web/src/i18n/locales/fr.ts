@@ -67,6 +67,7 @@ export const fr = {
   'composer.configThought': 'Réflexion',
   'composer.configMode': 'Mode',
   'composer.placeholder': 'Saisissez une instruction (/ compétences · @ fichiers)',
+  'composer.placeholderCompact': '/ compétences · @ fichiers',
   'composer.placeholderPermission': 'Rédigez votre correction : l’interruption annule l’approbation en attente...',
   'composer.send': 'Envoyer',
   'composer.stop': 'Arrêter la génération',
