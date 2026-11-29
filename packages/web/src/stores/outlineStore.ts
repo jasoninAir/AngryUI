@@ -34,6 +34,12 @@ interface OutlineState {
   setActive: (turnId: string | null, headingId: string | null) => void;
   toggleTurn: (id: string) => void;
   requestJump: (targetId: string) => void;
+  /**
+   * Marks the pending jump as handled. A jump must fire once: without this the
+   * stream would re-scroll to the same target every time a new message
+   * arrives, yanking the reader back to the turn they had clicked.
+   */
+  clearJump: () => void;
 }
 
 export const useOutlineStore = create<OutlineState>((set) => ({
@@ -53,4 +59,5 @@ export const useOutlineStore = create<OutlineState>((set) => ({
     })),
   requestJump: (targetId) =>
     set((state) => ({ jump: { targetId, seq: (state.jump?.seq ?? 0) + 1 } })),
+  clearJump: () => set({ jump: null }),
 }));

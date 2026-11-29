@@ -43,6 +43,7 @@ export function useReadingOutline({
 }: ReadingOutlineOptions) {
   const setTurns = useOutlineStore((s) => s.setTurns);
   const setActive = useOutlineStore((s) => s.setActive);
+  const clearJump = useOutlineStore((s) => s.clearJump);
   const jump = useOutlineStore((s) => s.jump);
 
   const turnsRef = useRef<OutlineTurn[]>([]);
@@ -140,9 +141,12 @@ export function useReadingOutline({
       if (element) {
         pendingJumpRef.current = null;
         scrollToElement(element);
+        // The jump has been served; do not let it fire again on the next
+        // message.
+        clearJump();
       }
     }
-  }, [labelFor, messages, scrollRef, setTurns]);
+  }, [labelFor, messages, scrollRef, setTurns, clearJump]);
 
   const scheduleExtract = useCallback(
     (delay = EXTRACT_DEBOUNCE_MS) => {
@@ -225,6 +229,10 @@ export function useReadingOutline({
     const element = document.getElementById(target);
     if (element) {
       scrollToElement(element);
+      // The jump has been served. Clearing it stops the stream from scrolling
+      // back to this target every time a new message arrives.
+      pendingJumpRef.current = null;
+      clearJump();
       return;
     }
     // The message is not rendered yet: open the window that contains it and
@@ -236,7 +244,7 @@ export function useReadingOutline({
     if (index < 0) return;
     pendingJumpRef.current = target;
     ensureMessageRef.current(index);
-  }, [jump, messages, scrollToElement]);
+  }, [jump, messages, scrollToElement, clearJump]);
 
   return { extract, scheduleExtract };
 }

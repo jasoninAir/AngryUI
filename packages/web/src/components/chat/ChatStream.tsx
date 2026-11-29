@@ -21,6 +21,7 @@ import {
   isActivityRunning,
   type ActivityBlock,
 } from './activityGroups';
+import { shouldFocusNewContent } from './chatScroll';
 import { MarkdownRenderer } from '../markdown/MarkdownRenderer';
 import { ScrollablePre } from '../markdown/ScrollablePre';
 import { LogoLoader } from '../common/LogoLoader';
@@ -589,6 +590,9 @@ export function ChatStream() {
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_MESSAGES);
   const [distanceFromBottom, setDistanceFromBottom] = useState(0);
   const [distanceFromTop, setDistanceFromTop] = useState(0);
+  /** The scroll offset of the previous scroll event, to tell a reader's own
+   * upward scroll apart from a programmatic one. */
+  const previousScrollTopRef = useRef(0);
 
   const snapshot = activeSessionId ? snapshots[activeSessionId] : undefined;
   const sessionModelId =
@@ -607,6 +611,7 @@ export function ChatStream() {
     setStickToBottom(true);
     setDistanceFromBottom(0);
     setDistanceFromTop(0);
+    previousLatestIdRef.current = undefined;
   }, [activeSessionId]);
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
@@ -627,20 +632,60 @@ export function ChatStream() {
     setVisibleCount((count) => count + MESSAGE_PAGE_SIZE);
   }, []);
 
+  /**
+   * Follows the conversation as it grows.
+   *
+   * The reader is pulled to the newest turn when they sent the message
+   * themselves — that request wins over wherever they were scrolled to. An
+   * assistant reply only pulls the view when the reader is already at the
+   * bottom; someone reading history is left where they are.
+   *
+   * While the reply streams, the newest message keeps its id but grows, so
+   * staying pinned to the bottom happens on every update, not just on new
+   * messages.
+   */
+  const previousLatestIdRef = useRef<string | undefined>(undefined);
+  const latestMessage = snapshot?.messages[snapshot.messages.length - 1];
   useEffect(() => {
-    if (!stickToBottom || !scrollRef.current) return;
-    scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-  }, [snapshot?.latestSeq, snapshot?.messages.length, stickToBottom]);
+    const previousLatestId = previousLatestIdRef.current;
+    previousLatestIdRef.current = latestMessage?.id;
+
+    const el = scrollRef.current;
+    if (!el) return;
+
+    const focus = shouldFocusNewContent({
+      latestMessage,
+      previousLatestId,
+      atBottom: stickToBottom,
+    });
+    if (focus) {
+      // The reader just sent this: go to it, even from further up the history.
+      el.scrollTop = el.scrollHeight;
+      setStickToBottom(true);
+      return;
+    }
+    if (!stickToBottom) return;
+    el.scrollTop = el.scrollHeight;
+  }, [snapshot?.latestSeq, latestMessage?.id, stickToBottom]);
 
   const handleScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
     chatScroll.onScroll();
     const bottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const previousTop = previousScrollTopRef.current;
+    previousScrollTopRef.current = el.scrollTop;
     setStickToBottom(bottom < 80);
     setDistanceFromBottom(bottom);
     setDistanceFromTop(el.scrollTop);
-    if (el.scrollTop < 200 && hiddenCount > 0) {
+
+    // Load earlier messages only when the reader moves up towards the top
+    // themselves. Reacting to any position under 200px would also fire during
+    // programmatic scrolls — a jump to an older turn, or restoring a session —
+    // and growing the window that way pushes the content the reader is
+    // looking at thousands of pixels down the page.
+    const movingUp = el.scrollTop < previousTop;
+    if (movingUp && el.scrollTop < 200 && hiddenCount > 0) {
       loadMore();
     }
   };
