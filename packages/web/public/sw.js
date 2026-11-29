@@ -1,5 +1,5 @@
-const CACHE_NAME = 'agy-acp-shell-v3';
-const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/icon.png'];
+const CACHE_NAME = 'agy-acp-shell-v4';
+const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/icon.svg', '/icon.png', '/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

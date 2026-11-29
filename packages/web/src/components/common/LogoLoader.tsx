@@ -1,3 +1,5 @@
+import { BrandLogo } from './BrandLogo';
+
 /**
  * The app's loading mark.
  *
@@ -13,13 +15,7 @@ export function LogoLoader({ label, size = 56 }: { label?: string; size?: number
       aria-live="polite"
     >
       <span className="logo-loader" style={{ width: size, height: size }}>
-        <img
-          src="/icon.png"
-          alt=""
-          width={size}
-          height={size}
-          className="logo-loader-mark"
-        />
+        <BrandLogo size={size} className="logo-loader-mark text-primary" />
         <span className="logo-loader-arc" aria-hidden="true" />
       </span>
       {label && <span className="text-body-small tracking-wide text-on-surface-variant">{label}</span>}

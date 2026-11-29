@@ -28,7 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import { M3AlertDialog } from '../common/M3AlertDialog';
-import { SafeImage } from '../common/SafeImage';
+import { BrandLogo } from '../common/BrandLogo';
 import { useT, type Locale } from '../../i18n';
 import { useAutoHideScrollbar } from '../../lib/useAutoHideScrollbar';
 import { useMediaQuery } from '../../lib/useMediaQuery';
@@ -627,27 +627,16 @@ export function SidebarDrawer() {
           if (isExpanded) setSidebarPinned(true);
           else setSidebarOpen(true);
         }}
-        className="group m3-touch-y flex w-full flex-col items-center gap-1 py-1 text-center"
+        className={`m3-touch flex h-10 w-10 items-center justify-center rounded-full transition-colors ${
+          selected
+            ? 'bg-secondary-container text-on-secondary-container'
+            : 'm3-state-surface text-on-surface-variant hover:text-on-surface'
+        }`}
         aria-label={label}
         data-tip={label}
         aria-pressed={selected}
       >
-        <span
-          className={`flex h-8 w-14 items-center justify-center rounded-full transition-colors ${
-            selected
-              ? 'bg-secondary-container text-on-secondary-container'
-              : 'text-on-surface-variant group-hover:bg-on-surface/8 group-active:bg-on-surface/12'
-          }`}
-        >
-          <Icon className="h-5 w-5" />
-        </span>
-        <span
-          className={`max-w-[72px] truncate text-label-medium font-medium ${
-            selected ? 'text-on-surface' : 'text-on-surface-variant'
-          }`}
-        >
-          {label}
-        </span>
+        <Icon className="h-5 w-5" />
       </button>
     );
   };
@@ -677,13 +666,11 @@ export function SidebarDrawer() {
         >
           {isExpanded ? <Menu className="h-5 w-5" /> : <X className="h-5 w-5" />}
         </button>
-        <SafeImage
-          src="/icon.png"
-          alt={t('sidebar.title')}
+        <BrandLogo
+          size={36}
+          label={t('sidebar.title')}
           tip={t('sidebar.title')}
-          width={36}
-          height={36}
-          className="h-9 w-9 shrink-0"
+          className="h-9 w-9 shrink-0 text-primary"
         />
       </div>
 
@@ -1159,46 +1146,40 @@ export function SidebarDrawer() {
         </aside>
       )}
 
-      {/* Medium layout or unpinned Expanded layout: M3 Navigation Rail */}
+      {/* Medium layout or unpinned Expanded layout: Icon-only Navigation Rail */}
       {showRail && (
-        <aside className="relative hidden h-full w-20 shrink-0 flex-col items-center bg-surface-container-low py-3 md:flex">
-          <div className="flex flex-col items-center">
-            <button
-              type="button"
-              onClick={() => {
-                if (isExpanded) setSidebarPinned(true);
-                else setSidebarOpen(true);
-              }}
-              className="m3-touch m3-state-surface flex h-12 w-12 items-center justify-center rounded-full"
-              aria-label={t('sidebar.pin')}
-              data-tip={t('sidebar.pin')}
-            >
-              <SafeImage
-                src="/icon.png"
-                alt={t('sidebar.title')}
-                tip={t('sidebar.title')}
-                width={32}
-                height={32}
-                className="h-8 w-8"
-              />
-            </button>
+        <aside className="relative hidden h-full w-16 shrink-0 flex-col items-center bg-surface-container-low py-3 md:flex">
+          <button
+            type="button"
+            onClick={() => {
+              if (isExpanded) setSidebarPinned(true);
+              else setSidebarOpen(true);
+            }}
+            className="m3-touch m3-state-surface flex h-12 w-12 items-center justify-center rounded-full"
+            aria-label={t('sidebar.pin')}
+            data-tip={t('sidebar.pin')}
+          >
+            <BrandLogo
+              size={32}
+              label={t('sidebar.title')}
+              tip={t('sidebar.title')}
+              className="h-8 w-8 text-primary"
+            />
+          </button>
 
-            {/* M3 Standard FAB */}
-            <button
-              type="button"
-              onClick={() => setAddWsOpen(true)}
-              className="m3-state-tonal mt-2 mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-container text-on-primary-container shadow-level-1 hover:shadow-level-2"
-              aria-label={t('sidebar.addWorkspace')}
-              data-tip={t('sidebar.addWorkspace')}
-            >
-              <FolderPlus className="h-6 w-6" />
-            </button>
-          </div>
-
-          <div className="flex w-full flex-col items-center gap-1.5">
+          <div className="mt-3 flex flex-col items-center gap-2">
             {railDestination('all', t('sidebar.filterAll'), FolderTree)}
             {railDestination('starred', t('sidebar.filterStarred'), Star)}
             {railDestination('active', t('sidebar.filterActive'), Activity)}
+            <button
+              type="button"
+              onClick={() => setAddWsOpen(true)}
+              className="m3-touch m3-state-tonal flex h-10 w-10 items-center justify-center rounded-full text-primary hover:bg-primary-container/60"
+              aria-label={t('sidebar.addWorkspace')}
+              data-tip={t('sidebar.addWorkspace')}
+            >
+              <FolderPlus className="h-5 w-5" />
+            </button>
           </div>
 
           <div className="mt-auto flex flex-col items-center gap-1.5">
