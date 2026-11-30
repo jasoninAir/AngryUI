@@ -4,6 +4,7 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { ProxyEnvConfig } from '@agy-acp/shared';
+import { buildChildEnvironment } from '../platform/childEnv.js';
 import { findPythonBinPath, resolveAgyBinPath } from '../platform/executable.js';
 
 /**
@@ -196,15 +197,7 @@ export async function readStatuslinePayload(
 }
 
 function buildProbeEnv(proxyEnv?: ProxyEnvConfig): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env, TERM: 'xterm-256color' };
-  if (proxyEnv) {
-    for (const [key, value] of Object.entries(proxyEnv)) {
-      if (typeof value === 'string' && value.trim() !== '') {
-        env[key] = value.trim();
-      }
-    }
-  }
-  return env;
+  return buildChildEnvironment(process.env, { TERM: 'xterm-256color', ...proxyEnv });
 }
 
 export interface RefreshStatuslineOptions {
@@ -260,6 +253,7 @@ async function runPythonPtyProbe(params: {
           shell: false,
           stdio: ['ignore', 'ignore', 'pipe'],
           env: params.env,
+          windowsHide: true,
         });
 
         const timer = setTimeout(() => {

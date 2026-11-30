@@ -60,6 +60,7 @@ async function runGit(
       shell: false,
       maxBuffer: GIT_MAX_BUFFER,
       encoding: 'utf8',
+      windowsHide: true,
       env: {
         ...process.env,
         GIT_TERMINAL_PROMPT: '0',

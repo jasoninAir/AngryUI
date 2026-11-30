@@ -26,7 +26,9 @@ import type {
   PendingPermission,
   ProxyEnvConfig,
 } from '@agy-acp/shared';
+import { buildChildEnvironment } from '../platform/childEnv.js';
 import { terminateProcessTree } from '../platform/processControl.js';
+import { spawnSpecFor } from '../platform/windowsShim.js';
 
 const KNOWN_SESSION_UPDATES = new Set([
   'user_message_chunk',
@@ -200,15 +202,7 @@ export function normalizeConfigOptions(
 }
 
 function buildChildEnv(proxyEnv?: ProxyEnvConfig): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env };
-  if (proxyEnv) {
-    for (const [key, value] of Object.entries(proxyEnv)) {
-      if (typeof value === 'string' && value.trim() !== '') {
-        env[key] = value.trim();
-      }
-    }
-  }
-  return env;
+  return buildChildEnvironment(process.env, proxyEnv ?? {});
 }
 
 interface PendingPermissionWaiter {
@@ -261,7 +255,10 @@ export class AcpAdapter {
     }
 
     const args = this.options.args ?? ['acp', '--stdio'];
-    const proc = spawn(this.options.binPath, args, {
+    // On Windows the CLI may be an npm `.cmd` shim, which Node refuses to
+    // spawn without a shell; the shim is unpacked into its real command.
+    const spec = spawnSpecFor(this.options.binPath, args);
+    const proc = spawn(spec.command, spec.args, {
       cwd: this.options.cwd,
       shell: false,
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -269,6 +266,7 @@ export class AcpAdapter {
       // Own process group, so the tools and MCP servers the CLI starts can be
       // terminated together with it instead of being left behind.
       detached: process.platform !== 'win32',
+      windowsHide: true,
     });
     this.proc = proc;
 

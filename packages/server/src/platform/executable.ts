@@ -47,12 +47,27 @@ export function expandHome(file: string): string {
   return file;
 }
 
+/**
+ * The extensions Windows appends when resolving a bare command name, most
+ * likely first. `.exe` before the script shims, as `cmd` itself does.
+ */
+export function windowsPathExts(env: NodeJS.ProcessEnv = process.env): string[] {
+  const raw = (env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean);
+  const order = ['.exe', '.cmd', '.bat', '.com'];
+  const normalised = raw.map((ext) => ext.toLowerCase());
+  return [...order.filter((ext) => normalised.includes(ext)), ...normalised.filter((ext) => !order.includes(ext))];
+}
+
 /** Looks a bare executable name up in every directory on `PATH`. */
 export function scanPath(name: string, env: NodeJS.ProcessEnv = process.env): string | null {
   const dirs = (env.PATH ?? '').split(path.delimiter).filter(Boolean);
+  const exts = process.platform === 'win32' ? windowsPathExts(env) : [''];
+
   for (const dir of dirs) {
-    const candidate = path.join(dir, name);
-    if (isExecutableFile(candidate)) return candidate;
+    for (const ext of exts) {
+      const candidate = path.join(dir, `${name}${ext}`);
+      if (isExecutableFile(candidate)) return candidate;
+    }
   }
   return null;
 }
@@ -111,7 +126,25 @@ export function clearExecutableCache(): void {
   resolutionCache.clear();
 }
 
-function agyCandidates(): string[] {
+/** Where a Windows install of the CLI usually lands, most likely first. */
+function agyCandidatesWindows(env: NodeJS.ProcessEnv): string[] {
+  const localAppData = env.LOCALAPPDATA;
+  const roamingAppData = env.APPDATA;
+  const userProfile = env.USERPROFILE;
+  const programData = env.ProgramData;
+  const candidates: (string | undefined)[] = [
+    localAppData && path.join(localAppData, 'agy', 'bin', 'agy.exe'),
+    userProfile && path.join(userProfile, '.local', 'bin', 'agy.exe'),
+    localAppData && path.join(localAppData, 'Programs', 'agy', 'agy.exe'),
+    userProfile && path.join(userProfile, 'scoop', 'shims', 'agy.exe'),
+    roamingAppData && path.join(roamingAppData, 'npm', 'agy.cmd'),
+    programData && path.join(programData, 'chocolatey', 'bin', 'agy.exe'),
+  ];
+  return candidates.filter((c): c is string => Boolean(c));
+}
+
+function agyCandidates(env: NodeJS.ProcessEnv = process.env): string[] {
+  if (process.platform === 'win32') return agyCandidatesWindows(env);
   const common = [
     '~/.local/bin/agy',
     '/usr/local/bin/agy',
@@ -123,6 +156,17 @@ function agyCandidates(): string[] {
     return ['~/.local/bin/agy', '/opt/homebrew/bin/agy', ...common.slice(1)];
   }
   return common;
+}
+
+/** Where a Windows install of git usually lands. */
+function gitCandidatesWindows(env: NodeJS.ProcessEnv): string[] {
+  const localAppData = env.LOCALAPPDATA;
+  return [
+    'C:\\Program Files\\Git\\cmd\\git.exe',
+    'C:\\Program Files (x86)\\Git\\cmd\\git.exe',
+    ...(localAppData ? [path.join(localAppData, 'Programs', 'Git', 'cmd', 'git.exe')] : []),
+    ...(localAppData ? [path.join(localAppData, 'Git', 'cmd', 'git.exe')] : []),
+  ];
 }
 
 /**
@@ -138,12 +182,10 @@ export function resolveAgyBinPath(override?: string): string {
 export function resolveGitBinPath(override?: string): string {
   return resolveExecutable('git', {
     override,
-    candidates: [
-      '/usr/bin/git',
-      '/usr/local/bin/git',
-      '/opt/homebrew/bin/git',
-      '~/.local/bin/git',
-    ],
+    candidates:
+      process.platform === 'win32'
+        ? gitCandidatesWindows(process.env)
+        : ['/usr/bin/git', '/usr/local/bin/git', '/opt/homebrew/bin/git', '~/.local/bin/git'],
   });
 }
 

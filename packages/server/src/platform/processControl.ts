@@ -58,12 +58,22 @@ export function terminateProcessTree(
       } catch {
         /* fall through to the single-process kill */
       }
+      try {
+        proc.kill('SIGKILL');
+      } catch {
+        /* the process is already gone */
+      }
+      return;
     }
-    try {
-      proc.kill('SIGKILL');
-    } catch {
-      /* the process is already gone */
-    }
+    // Windows has no process groups to signal: `proc.kill` ends only the
+    // direct child and the CLI's own tools survive. `taskkill /T` walks the
+    // tree. Exit code 128 means the pid is already gone.
+    execFileAsync('taskkill', ['/PID', String(pid), '/T', '/F'], {
+      timeout: 10_000,
+      windowsHide: true,
+    }).catch(() => {
+      /* already exited, or taskkill is unavailable */
+    });
   }, graceMs);
   timer.unref();
 }
@@ -92,7 +102,7 @@ export async function findListeningPidsViaSs(port: number): Promise<number[]> {
     const { stdout } = await execFileAsync(
       'ss',
       ['-tlnp', `sport = :${port}`],
-      { timeout: 5000, encoding: 'utf8' },
+      { timeout: 5000, encoding: 'utf8', windowsHide: true },
     );
     const pids: number[] = [];
     for (const match of stdout.matchAll(/pid=(\d+)/g)) {
@@ -111,7 +121,7 @@ export async function findListeningPidsViaLsof(port: number): Promise<number[]> 
     const { stdout } = await execFileAsync(
       '/usr/bin/lsof',
       ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-Fpc'],
-      { timeout: 5000, encoding: 'utf8' },
+      { timeout: 5000, encoding: 'utf8', windowsHide: true },
     );
     const pids: number[] = [];
     for (const match of stdout.matchAll(/^p(\d+)/gm)) {

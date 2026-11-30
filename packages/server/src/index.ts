@@ -7,6 +7,7 @@ import {
   resolveRuntimeConfig,
 } from './config/configStore.js';
 import { detectPortConflict, formatPortConflict } from './config/portGuard.js';
+import { rankAccessibleAddresses } from './platform/networkAddresses.js';
 import { DiffArtifactService } from './diff/diffArtifactService.js';
 import { createHttpWsGateway } from './gateway/httpWsGateway.js';
 import { SessionEventHub } from './hub/sessionEventHub.js';
@@ -20,14 +21,8 @@ function collectAccessibleUrls(host: string, port: number): string[] {
   }
 
   const urls = new Set<string>([`http://127.0.0.1:${port}`]);
-  const nets = os.networkInterfaces();
-  for (const entries of Object.values(nets)) {
-    if (!entries) continue;
-    for (const iface of entries) {
-      if (iface.family === 'IPv4' && !iface.internal) {
-        urls.add(`http://${iface.address}:${port}`);
-      }
-    }
+  for (const address of rankAccessibleAddresses(os.networkInterfaces())) {
+    urls.add(`http://${address}:${port}`);
   }
   return Array.from(urls);
 }
@@ -102,6 +97,11 @@ async function main(): Promise<void> {
 
   process.once('SIGINT', () => void shutdown('SIGINT'));
   process.once('SIGTERM', () => void shutdown('SIGTERM'));
+  // Windows sends SIGBREAK for Ctrl+Break and SIGHUP when the console closes.
+  if (process.platform === 'win32') {
+    process.once('SIGBREAK', () => void shutdown('SIGBREAK'));
+    process.once('SIGHUP', () => void shutdown('SIGHUP'));
+  }
 
   const health = await sessionManager.probeHealth();
 
