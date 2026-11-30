@@ -6,6 +6,12 @@ import * as path from 'node:path';
 import type { ProxyEnvConfig } from '@agy-acp/shared';
 import { buildChildEnvironment } from '../platform/childEnv.js';
 import { findPythonBinPath, resolveAgyBinPath } from '../platform/executable.js';
+import {
+  buildCaptureScript,
+  runConptyProbe,
+  supportsConpty,
+} from '../platform/windowsConpty.js';
+import { spawnSpecFor } from '../platform/windowsShim.js';
 
 /**
  * CLI-native quota source using Antigravity's official `statusLine` contract.
@@ -28,7 +34,13 @@ export const CLI_SETTINGS_PATH = () =>
 export const STATUSLINE_PAYLOAD_PATH = () =>
   path.join(os.homedir(), '.agy-acp', 'statusline.json');
 
-const DUMP_SCRIPT_PATH = () => path.join(os.homedir(), '.agy-acp', 'dump-statusline.sh');
+const DUMP_SCRIPT_PATH = () =>
+  process.platform === 'win32'
+    ? path.join(os.homedir(), '.agy-acp', 'dump-statusline.cjs')
+    : path.join(os.homedir(), '.agy-acp', 'dump-statusline.sh');
+
+/** Windows needs a batch file to run the Node capture script as one token. */
+const DUMP_BATCH_PATH = () => path.join(os.homedir(), '.agy-acp', 'dump-statusline.cmd');
 
 const PTY_RUNNER_PY = [
   'import fcntl, json, os, pty, signal, struct, subprocess, sys, termios, time',
@@ -110,6 +122,20 @@ function buildFilteredDumpScript(outputPath: string): string {
   ].join('\n');
 }
 
+/**
+ * The Windows counterpart of the shell script: a Node script that reads the
+ * frame from stdin, plus a batch file that starts it.
+ *
+ * The CLI runs the `statusLine` command as one token, so the command is the
+ * batch file; everything with a space in it lives inside the batch file,
+ * where the Windows quoting rules are the ones we control.
+ */
+function buildWindowsDumpScript(outputPath: string): { script: string; batch: string } {
+  const script = buildCaptureScript(outputPath);
+  const batch = ['@echo off', `"${process.execPath}" "${DUMP_SCRIPT_PATH()}"`, ''].join('\r\n');
+  return { script, batch };
+}
+
 async function writeJsonAtomic(filePath: string, value: unknown, mode = 0o600): Promise<void> {
   await fs.mkdir(path.dirname(filePath), { recursive: true, mode: 0o700 });
   const tmp = `${filePath}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
@@ -148,15 +174,25 @@ export async function installStatuslineCommand(options: {
 
   await fs.mkdir(path.dirname(payloadPath), { recursive: true, mode: 0o700 });
   const script = DUMP_SCRIPT_PATH();
-  await fs.writeFile(script, buildFilteredDumpScript(payloadPath), {
-    encoding: 'utf8',
-    mode: 0o700,
-  });
+  let command: string;
+  if (process.platform === 'win32') {
+    const { script: scriptSource, batch } = buildWindowsDumpScript(payloadPath);
+    await fs.writeFile(script, scriptSource, { encoding: 'utf8', mode: 0o700 });
+    const batchPath = DUMP_BATCH_PATH();
+    await fs.writeFile(batchPath, batch, { encoding: 'ascii', mode: 0o700 });
+    command = `"${batchPath}"`;
+  } else {
+    await fs.writeFile(script, buildFilteredDumpScript(payloadPath), {
+      encoding: 'utf8',
+      mode: 0o700,
+    });
+    command = script;
+  }
 
   const next = {
     ...(isPlainObject(previous) ? previous : {}),
     type: 'command',
-    command: script,
+    command,
     enabled: true,
     stack_with_default: true,
   };
@@ -286,6 +322,94 @@ async function runPythonPtyProbe(params: {
 }
 
 /**
+ * Removes the probe directory.
+ *
+ * Windows keeps a handle on a file for a moment after the process that wrote
+ * it exited, so the removal is retried before it is given up on.
+ */
+async function removeProbeDir(dir: string): Promise<void> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      await fs.rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+      return;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
+    }
+  }
+}
+
+/**
+ * The command line for the CLI process.
+ *
+ * `CreateProcess` cannot start a batch file, so a `.cmd` that survived the
+ * shim unpacking is started through the command interpreter.
+ */
+export function buildWindowsCommandLine(command: string, args: string[]): string {
+  const quotedArgs = args.map((arg) => `"${arg}"`).join(' ');
+  if (/\.(cmd|bat)$/i.test(command)) {
+    const comspec = process.env.ComSpec ?? 'cmd.exe';
+    // `/s` strips the outer quotes of the remainder, so the inner quoting of
+    // the batch file survives.
+    return `"${comspec}" /d /s /c ""${command}" ${quotedArgs}"`;
+  }
+  return [`"${command}"`, quotedArgs].filter(Boolean).join(' ');
+}
+
+/**
+ * Refreshes the payload with the Windows pseudo-terminal probe.
+ *
+ * Windows 10 1809 and newer can create a ConPTY, which is what the CLI needs
+ * to believe it is attached to a terminal. Older builds — and a policy that
+ * forbids `Add-Type` — have no live probe at all, so only the passive
+ * `statusLine` payload is used there.
+ */
+async function refreshWindowsStatuslinePayload(
+  options: RefreshStatuslineOptions,
+): Promise<Record<string, unknown> | null> {
+  const payloadPath = options.payloadPath ?? STATUSLINE_PAYLOAD_PATH();
+  if (!supportsConpty()) return null;
+
+  const binPath = resolveAgyBinPath(options.binPath);
+  const timeoutMs = options.timeoutMs ?? 15_000;
+  const env = buildProbeEnv(options.proxyEnv);
+
+  const probeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'agy-acp-quota-'));
+  const capturePath = path.join(probeDir, 'capture.json');
+  const scriptPath = path.join(probeDir, 'capture-statusline.cjs');
+  const settingsPath = path.join(probeDir, 'settings.json');
+
+  try {
+    await fs.writeFile(scriptPath, buildCaptureScript(capturePath), {
+      encoding: 'utf8',
+      mode: 0o700,
+    });
+
+    const spec = spawnSpecFor(binPath, ['--settings', settingsPath]);
+    const result = await runConptyProbe({
+      commandLine: buildWindowsCommandLine(spec.command, spec.args),
+      capturePath,
+      settingsPath,
+      nodePath: process.execPath,
+      cwd: probeDir,
+      timeoutMs,
+      env,
+    });
+    if (!result.captured) return null;
+
+    const raw = await fs.readFile(capturePath, 'utf8');
+    const parsed: unknown = JSON.parse(raw);
+    if (!hasValidQuotaField(parsed)) return null;
+    await writeJsonAtomic(payloadPath, parsed);
+    return parsed;
+  } catch {
+    // The probe timed out or the CLI never produced a valid quota frame.
+    return null;
+  } finally {
+    await removeProbeDir(probeDir);
+  }
+}
+
+/**
  * Briefly starts the Antigravity CLI TUI under a `120x30` pseudo-terminal using an
  * ephemeral `--settings` file, waits for a `statusLine` payload carrying real `quota`
  * buckets, persists it atomically to `payloadPath`, and terminates cleanly without
@@ -295,7 +419,7 @@ export async function refreshStatuslinePayload(
   options: RefreshStatuslineOptions = {},
 ): Promise<Record<string, unknown> | null> {
   if (process.platform === 'win32') {
-    return readStatuslinePayload(options.payloadPath);
+    return refreshWindowsStatuslinePayload(options);
   }
 
   // The probe drives a pseudo-terminal through Python. A minimal container
