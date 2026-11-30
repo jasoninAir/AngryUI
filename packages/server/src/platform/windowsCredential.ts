@@ -26,22 +26,21 @@ using System.Runtime.InteropServices;
 using System.Text;
 
 public static class AgyCredReader {
+  // The field order is the one in wincred.h. Getting it wrong still lets
+  // CredRead succeed, but CredentialBlobSize then reads as zero.
   [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
   struct CREDENTIAL {
     public int Flags;
     public int Type;
     [MarshalAs(UnmanagedType.LPWStr)] public string TargetName;
     [MarshalAs(UnmanagedType.LPWStr)] public string Comment;
-    public long LastWritten;
+    public System.Runtime.InteropServices.ComTypes.FILETIME LastWritten;
     public int CredentialBlobSize;
-    public int CredentialCount;
-    [MarshalAs(UnmanagedType.LPWStr)] public string AttributeList;
-    public int AttributeSize;
-    public int ValueSize;
     public IntPtr CredentialBlob;
     public int Persist;
     public int AttributeCount;
-    [MarshalAs(UnmanagedType.LPWStr)] public string Target;
+    public IntPtr Attributes;
+    [MarshalAs(UnmanagedType.LPWStr)] public string TargetAlias;
     [MarshalAs(UnmanagedType.LPWStr)] public string UserName;
   }
 
