@@ -4,6 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
 import { findExecutable } from '../platform/executable.js';
+import { readWindowsCredential } from '../platform/windowsCredential.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -118,7 +119,23 @@ export async function readOsCredential(
 ): Promise<AntigravityCredential> {
   if (process.platform === 'darwin') return readKeychainCredential(service, account);
   if (process.platform === 'linux') return readSecretServiceCredential(service, account);
+  if (process.platform === 'win32') return readWindowsKeychainCredential(service, account);
   return { accessToken: null, expiry: null };
+}
+
+/**
+ * Reads a credential from the Windows Credential Manager.
+ *
+ * The CLI's Go keyring stores it as a generic credential named
+ * `<service>:<account>`; a missing entry, or a machine policy that forbids the
+ * PowerShell shim, is simply "no credential here".
+ */
+export async function readWindowsKeychainCredential(
+  service = DEFAULT_KEYCHAIN_SERVICE,
+  account = DEFAULT_KEYCHAIN_ACCOUNT,
+): Promise<AntigravityCredential> {
+  const secret = await readWindowsCredential(`${service}:${account}`);
+  return secret ? parseCredential(secret) : { accessToken: null, expiry: null };
 }
 
 /**
