@@ -1,5 +1,3 @@
-import * as path from 'node:path';
-
 /**
  * Path rules that differ between a POSIX filesystem and NTFS.
  *
@@ -84,7 +82,9 @@ export function hasTrailingDotOrSpace(segment: string): boolean {
  * same separator, so the comparison has to as well.
  */
 export function pathComparisonKey(candidate: string, platform: NodeJS.Platform = process.platform): string {
-  const separator = platform === 'win32' ? '\\' : path.sep;
+  // The separator follows the platform being compared for, not the host: a
+  // POSIX path is still separated by `/` when the comparison runs on Windows.
+  const separator = platform === 'win32' ? '\\' : '/';
   let normalised = candidate;
   if (platform === 'win32') {
     normalised = normalised.replace(/\//g, '\\');
@@ -113,7 +113,7 @@ export function isPathWithinRoot(
   const key = pathComparisonKey(candidate, platform);
   const rootKey = pathComparisonKey(root, platform);
   if (key === rootKey) return true;
-  const separator = platform === 'win32' ? '\\' : path.sep;
+  const separator = platform === 'win32' ? '\\' : '/';
   const prefix = rootKey.endsWith(separator) ? rootKey : rootKey + separator;
   return key.startsWith(prefix);
 }
