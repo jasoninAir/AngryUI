@@ -5,6 +5,10 @@ import {
   findListeningPidsViaLsof,
   findListeningPidsViaSs,
 } from '../platform/processControl.js';
+import {
+  findListeningPidsViaNetstat,
+  parseTasklistName,
+} from '../platform/windowsNetstat.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -46,6 +50,15 @@ function tryListen(port: number, host: string): Promise<{ free: boolean; error?:
  * message degrades to "port in use" rather than breaking.
  */
 async function findListeningPid(port: number): Promise<{ pid: number | null; holder: string | null }> {
+  if (process.platform === 'win32') {
+    const pids = await findListeningPidsViaNetstat(port);
+    const pid = pids[0];
+    if (pid !== undefined) {
+      return { pid, holder: await describeWindowsProcess(pid) };
+    }
+    return { pid: null, holder: null };
+  }
+
   if (process.platform === 'linux') {
     const pids = await findListeningPidsViaSs(port);
     const ssPid = pids[0];
@@ -72,6 +85,21 @@ async function findListeningPid(port: number): Promise<{ pid: number | null; hol
     return { pid: lsofPid, holder: await describeProcess(lsofPid) };
   }
   return { pid: null, holder: null };
+}
+
+/** The name of a Windows process, from `tasklist`. */
+async function describeWindowsProcess(pid: number): Promise<string> {
+  try {
+    const { stdout } = await execFileAsync(
+      'tasklist',
+      ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'],
+      { timeout: 5000, encoding: 'utf8', windowsHide: true },
+    );
+    const name = parseTasklistName(stdout);
+    return name ? `${name} (pid ${pid})` : `pid ${pid}`;
+  } catch {
+    return `pid ${pid}`;
+  }
 }
 
 /** A short description of a process, e.g. `node (pid 12467)`. */
