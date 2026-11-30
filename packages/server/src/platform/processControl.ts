@@ -19,11 +19,19 @@ export interface TerminateProcessTreeOptions {
  * lets the whole group be signalled at once.
  */
 export function terminateProcessTree(
-  proc: { pid?: number; killed: boolean; kill(signal?: NodeJS.Signals | number): boolean },
+  proc: {
+    pid?: number;
+    killed: boolean;
+    exitCode?: number | null;
+    kill(signal?: NodeJS.Signals | number): boolean;
+  },
   options: TerminateProcessTreeOptions = {},
 ): void {
   const { graceMs = 2000, force = true } = options;
   if (!proc.pid) return;
+  // A pid that has already been reaped can be handed to another process, so
+  // nothing is signalled once the child is known to be gone.
+  if (proc.exitCode !== null && proc.exitCode !== undefined) return;
 
   const pid = proc.pid;
   const isPosix = process.platform !== 'win32';
@@ -40,6 +48,19 @@ export function terminateProcessTree(
         /* the process is already gone */
       }
     }
+  } else if (force) {
+    // Windows has no process groups and no graceful signal: TerminateProcess
+    // ends the direct child only, leaving the CLI's own tools behind, and a
+    // tree can only be walked while its root is still alive. So the tree is
+    // killed now, while the pid is certainly still ours — waiting first would
+    // risk signalling a pid the OS has already handed to another process.
+    execFileAsync('taskkill', ['/PID', String(pid), '/T', '/F'], {
+      timeout: 10_000,
+      windowsHide: true,
+    }).catch(() => {
+      /* the process already exited, or taskkill is unavailable */
+    });
+    return;
   } else {
     try {
       proc.kill('SIGTERM');
@@ -63,17 +84,7 @@ export function terminateProcessTree(
       } catch {
         /* the process is already gone */
       }
-      return;
     }
-    // Windows has no process groups to signal: `proc.kill` ends only the
-    // direct child and the CLI's own tools survive. `taskkill /T` walks the
-    // tree. Exit code 128 means the pid is already gone.
-    execFileAsync('taskkill', ['/PID', String(pid), '/T', '/F'], {
-      timeout: 10_000,
-      windowsHide: true,
-    }).catch(() => {
-      /* already exited, or taskkill is unavailable */
-    });
   }, graceMs);
   timer.unref();
 }
