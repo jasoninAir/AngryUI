@@ -21,10 +21,6 @@ import * as os from 'node:os';
 /** Windows 10 1809 / Server 2019 introduced ConPTY. */
 export const CONPTY_MIN_BUILD = 17763;
 
-/** The probe talks to the CLI through a 120x30 terminal, like the POSIX one. */
-export const CONPTY_COLUMNS = 120;
-export const CONPTY_ROWS = 30;
-
 /** The build number out of a Windows release string, e.g. `10.0.22631.4890`. */
 export function windowsBuildNumber(release: string = os.release()): number {
   const build = Number(String(release).split('.')[2]);
