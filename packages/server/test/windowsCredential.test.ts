@@ -50,56 +50,37 @@ describe.skipIf(process.platform !== 'win32')('Windows Credential Manager', () =
   });
 });
 describe.skipIf(process.platform !== 'win32')('credential diagnostics', () => {
-  it('isolates the invocation from the script', async () => {
+  it('tells a parse error from a runtime error', async () => {
     const { execFile } = await import('node:child_process');
     const { promisify } = await import('node:util');
     const fs = await import('node:fs/promises');
     const os = await import('node:os');
     const path = await import('node:path');
+    const { PS_SCRIPT } = await import('../src/platform/windowsCredential.js');
     const execFileAsync = promisify(execFile);
+
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'agy-diag-'));
+    const marker = path.join(dir, 'marker.txt').replace(/\\/g, '/');
+    const target = 'agy-acp-test:diag';
+    await execFileAsync('cmdkey', [`/generic:${target}`, '/user:antigravity', '/pass:diag-secret']);
 
-    async function attempt(name: string, script: string): Promise<string> {
-      const file = path.join(dir, `${name}.txt`);
-      const encoded = Buffer.from(script, 'utf16le').toString('base64');
-      try {
-        const res = await execFileAsync(
-          'powershell',
-          ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
-          { windowsHide: true, timeout: 20_000, encoding: 'utf8' },
-        );
-        const written = await fs.readFile(file, 'utf8').catch(() => '<no file>');
-        return `${name}: ok stdout=${JSON.stringify(res.stdout.trim())} file=${JSON.stringify(written.trim())}`;
-      } catch (err) {
-        const e = err as { code?: unknown; stdout?: string; stderr?: string; message?: string };
-        return `${name}: FAIL code=${String(e.code)} msg=${e.message} out=${JSON.stringify((e.stdout ?? '').slice(0, 120))} err=${JSON.stringify((e.stderr ?? '').slice(0, 120))}`;
-      }
-    }
+    // Write a marker first: if it is missing, the script never parsed.
+    const body = PS_SCRIPT.replace("$ErrorActionPreference = 'Stop'", '');
+    const script = `Set-Content -Path '${marker}' -Value 'PARSED' -Encoding UTF8\n`
+      + `try {\n${body}\n} catch { Add-Content -Path '${marker}' -Value ('RUNTIME:' + $_.Exception.Message) -Encoding UTF8 }`;
 
-    const results: string[] = [];
+    const encoded = Buffer.from(script, 'utf16le').toString('base64');
+    const err = await execFileAsync(
+      'powershell',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
+      { windowsHide: true, timeout: 20_000, encoding: 'utf8', env: { ...process.env, AGY_ACP_CRED_TARGET: target } },
+    ).catch((e) => e as { stderr?: string; stdout?: string });
 
-    results.push(
-      await attempt(
-        'trivial',
-        `Set-Content -Path '${path.join(dir, 'trivial.txt').replace(/\\/g, '/')}' -Value 'hello' -Encoding UTF8`,
-      ),
-    );
+    const written = await fs.readFile(marker, 'utf8').catch(() => '<no marker - parse error>');
+    console.log('DIAG marker=', JSON.stringify(written.trim()).slice(0, 600));
+    console.log('DIAG stderr=', JSON.stringify(String((err as { stderr?: string }).stderr ?? '')).slice(0, 600));
 
-    results.push(
-      await attempt(
-        'v2',
-        `powershell -Version` ,
-      ),
-    );
-
-    results.push(
-      await attempt(
-        'addtype',
-        `try { Add-Type -TypeDefinition 'public static class P { public static string X() { return "y"; } }'; 'ADD_OK' | Set-Content -Path '${path.join(dir, 'addtype.txt').replace(/\\/g, '/')}' -Encoding UTF8 } catch { ('FAIL:' + $_.Exception.Message) | Set-Content -Path '${path.join(dir, 'addtype.txt').replace(/\\/g, '/')}' -Encoding UTF8 }`,
-      ),
-    );
-
-    console.log('DIAG\n' + results.join('\n'));
+    await execFileAsync('cmdkey', [`/delete:${target}`]).catch(() => {});
     expect(true).toBe(true);
   });
 });
