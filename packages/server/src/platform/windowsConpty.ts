@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 
@@ -82,6 +82,28 @@ export function buildCaptureScript(capturePath: string): string {
     "process.stdin.on('error', () => process.exit(0));",
     '',
   ].join('\n');
+}
+
+/**
+ * The 8.3 name of a file, when the volume has short names.
+ *
+ * A short path has no spaces, which is what a `statusLine` command needs to
+ * stay a single token. The path is returned unchanged when there is no short
+ * name or the file does not exist.
+ */
+export function shortPath(filePath: string): string {
+  if (process.platform !== 'win32') return filePath;
+  try {
+    const out = execFileSync(
+      process.env.ComSpec || 'cmd.exe',
+      ['/d', '/s', '/c', `for %I in ("${filePath}") do @echo %~sI`],
+      { encoding: 'utf8', windowsHide: true, timeout: 5000 },
+    );
+    const trimmed = out.trim();
+    return trimmed && !/\s/.test(trimmed) ? trimmed : filePath;
+  } catch {
+    return filePath;
+  }
 }
 
 /**

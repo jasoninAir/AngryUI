@@ -8,6 +8,7 @@ import {
   PS_CONPTY_SCRIPT,
   buildCaptureScript,
   runConptyProbe,
+  shortPath,
   supportsConpty,
   windowsBuildNumber,
 } from '../src/platform/windowsConpty.js';
@@ -129,6 +130,15 @@ describe('PS_CONPTY_SCRIPT', () => {
 });
 
 describe.skipIf(process.platform !== 'win32')('the ConPTY probe on Windows', () => {
+  it('shortens a path so the command stays one token', () => {
+    const dir = tempDir();
+    const file = path.join(dir, 'capture-statusline.cmd');
+    fs.writeFileSync(file, '@echo off\r\n');
+    const shortened = shortPath(file);
+    expect(shortened).not.toMatch(/\s/);
+    expect(fs.existsSync(shortened)).toBe(true);
+  });
+
   it('runs a program under a pseudoconsole and collects its payload', async () => {
     const dir = tempDir();
     const capturePath = path.join(dir, 'capture.json');

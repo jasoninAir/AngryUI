@@ -184,7 +184,7 @@ Manual deployment (without the CLI):
   ```
   `agy-acp doctor` prints this exact command when no rule exists.
 - **Credentials**: the Antigravity CLI keeps its OAuth token in the **Windows Credential Manager** (entry `gemini:antigravity`). The server reads that entry through `CredReadW` — a small PowerShell shim, the secret never reaches a command line or a log — and mirrors it into `~\.gemini\antigravity-cli\antigravity-oauth-token`, which is what the headless `agy acp` worker reads. If a policy locks PowerShell down to Constrained Language mode, that read is skipped and the token file is used on its own; run `agy acp --login` once in your own terminal after such a policy change.
-- **Quota panel**: the live quota probe needs a pseudo-terminal. On Windows it currently uses the passive `statusLine` payload and the local snapshot instead, so the panel shows the last known windows rather than a live reading. Everything else in the panel is unaffected.
+- **Quota panel**: the live quota probe needs a pseudo-terminal. On Windows it creates one with ConPTY (`CreatePseudoConsole`), so the panel shows a live reading like on macOS and Linux. On Windows 10 1808 and older — and where a policy forbids the PowerShell shim it needs — the probe is skipped and the panel falls back to the last known payload.
 - **WSL2**: with `networkingMode=mirrored` in `%UserProfile%\.wslconfig` (Windows 11 22H2 and newer), WSL2 shares the Windows network and reaches the console at `http://localhost:8787`. Without it, forward the port from the Windows host into WSL2:
   ```powershell
   netsh interface portproxy add v4tov4 listenport=8787 listenaddress=0.0.0.0 connectport=8787 connectaddress=<windows-ip>

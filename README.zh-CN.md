@@ -184,7 +184,7 @@ npx agy-acp install     # 或：cd packages/server && npm link && agy-acp instal
   ```
   找不到规则时 `agy-acp doctor` 会原样打印这条命令。
 - **凭证**：Antigravity CLI 把 OAuth token 存在 **Windows 凭据管理器**（条目 `gemini:antigravity`）。服务端通过 `CredReadW` 读取——一段很小的 PowerShell 片段，秘密既不进命令行也不进日志——再镜像回 `~\.gemini\antigravity-cli\antigravity-oauth-token`，无头的 `agy acp` worker 读的就是这个文件。若策略把 PowerShell 限制成受限语言模式，该读取会被跳过，改为只用 token 文件；遇到这种情况在自己终端里执行一次 `agy acp --login`。
-- **额度面板**：实时额度探针需要伪终端。Windows 上目前走被动的 `statusLine` 载荷与本地快照，所以面板显示的是最近一次已知额度而不是实时值，面板其余部分不受影响。
+- **额度面板**：实时额度探针需要伪终端。Windows 上通过 ConPTY（`CreatePseudoConsole`）创建，因此面板与 macOS / Linux 一样显示实时额度。Windows 10 1808 及更早版本（以及策略禁用了它所需的 PowerShell 片段时）会跳过实时探针，回退到最近一次的载荷。
 - **WSL2 互通**：在 `%UserProfile%\.wslconfig` 里设置 `networkingMode=mirrored`（Windows 11 22H2 及以后），WSL2 与 Windows 共用网络，可直接访问 `http://localhost:8787`；不开启则从 Windows 侧做端口转发：
   ```powershell
   netsh interface portproxy add v4tov4 listenport=8787 listenaddress=0.0.0.0 connectport=8787 connectaddress=<windows-ip>
