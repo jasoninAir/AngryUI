@@ -93,6 +93,7 @@ export function buildCaptureScript(capturePath: string): string {
  */
 export const PS_CONPTY_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 
 Add-Type -TypeDefinition @'
 using System;
@@ -260,9 +261,12 @@ public static class AgyConptyProbe
 
             IntPtr attributeSize = IntPtr.Zero;
             InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, ref attributeSize);
-            attributeList = Marshal.AllocHGlobal(attributeSize);
+            if (attributeSize == IntPtr.Zero) return 13;
+            attributeList = Marshal.AllocHGlobal((int)attributeSize);
             if (!InitializeProcThreadAttributeList(attributeList, 1, 0, ref attributeSize)) return 13;
-            if (!UpdateProcThreadAttribute(attributeList, 0, (IntPtr)PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, hPC, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero)) return 14;
+            // The attribute value is the pseudoconsole handle, so its size has
+            // to be passed along with it.
+            if (!UpdateProcThreadAttribute(attributeList, 0, (IntPtr)PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, hPC, (IntPtr)IntPtr.Size, IntPtr.Zero, IntPtr.Zero)) return 14;
 
             STARTUPINFOEX startup = new STARTUPINFOEX();
             startup.StartupInfo.cb = Marshal.SizeOf(typeof(STARTUPINFOEX));
@@ -339,31 +343,39 @@ if ($env:AGY_ACP_PROBE_TIMEOUT_MS) { $timeoutMs = [int]$env:AGY_ACP_PROBE_TIMEOU
 if (-not $commandLine -or -not $capturePath -or -not $settingsPath) { exit 2 }
 if (-not $workingDirectory) { $workingDirectory = Split-Path -Parent $settingsPath }
 
-# The statusLine command has to survive however the CLI splits it, so it is
-# a single token: a batch file that calls the Node capture script. The batch
-# file lives in the probe directory and is addressed by its 8.3 name, which
-# has no spaces even when the temporary directory does.
-$probeDir = Split-Path -Parent $settingsPath
-$captureScript = Join-Path $probeDir 'capture-statusline.cjs'
-$batchPath = Join-Path $probeDir 'capture-statusline.cmd'
-$crlf = [string][char]13 + [string][char]10
-$batch = '@echo off' + $crlf + '"' + $nodePath + '" "' + $captureScript + '"' + $crlf
-[IO.File]::WriteAllText($batchPath, $batch, (New-Object Text.ASCIIEncoding))
+try {
+  # The statusLine command has to survive however the CLI splits it, so it is
+  # a single token: a batch file that calls the Node capture script. The batch
+  # file lives in the probe directory and is addressed by its 8.3 name, which
+  # has no spaces even when the temporary directory does.
+  $probeDir = Split-Path -Parent $settingsPath
+  $captureScript = Join-Path $probeDir 'capture-statusline.cjs'
+  $batchPath = Join-Path $probeDir 'capture-statusline.cmd'
+  $crlf = [string][char]13 + [string][char]10
+  $batch = '@echo off' + $crlf + '"' + $nodePath + '" "' + $captureScript + '"' + $crlf
+  [IO.File]::WriteAllText($batchPath, $batch, (New-Object System.Text.ASCIIEncoding))
 
-$shortBatch = [AgyConptyProbe]::ShortPath($batchPath)
-if ($shortBatch -match '\s') { $shortBatch = '"' + $batchPath + '"' }
+  $shortBatch = [AgyConptyProbe]::ShortPath($batchPath)
+  if ($shortBatch -match '\s') { $shortBatch = '"' + $batchPath + '"' }
 
-$settings = @{
-  statusLine = @{
-    type = 'command'
-    command = $shortBatch
-    enabled = $true
-    stack_with_default = $true
-  }
-} | ConvertTo-Json -Depth 5
-[IO.File]::WriteAllText($settingsPath, $settings, (New-Object Text.UTF8Encoding($false)))
+  $settings = @{
+    statusLine = @{
+      type = 'command'
+      command = $shortBatch
+      enabled = $true
+      stack_with_default = $true
+    }
+  } | ConvertTo-Json -Depth 5
+  [IO.File]::WriteAllText($settingsPath, $settings, (New-Object System.Text.UTF8Encoding($false)))
 
-exit [AgyConptyProbe]::Run($commandLine, $workingDirectory, $capturePath, $timeoutMs)
+  $code = [AgyConptyProbe]::Run($commandLine, $workingDirectory, $capturePath, $timeoutMs)
+  [Console]::Out.WriteLine('agy-conpty-probe: exit=' + $code)
+  exit $code
+}
+catch {
+  [Console]::Out.WriteLine('agy-conpty-probe: ' + $_.Exception.Message)
+  exit 3
+}
 `;
 
 export interface ConptyProbeParams {
@@ -421,6 +433,10 @@ export async function runConptyProbe(params: ConptyProbeParams): Promise<ConptyP
     );
 
     let stderr = '';
+    let stdout = '';
+    child.stdout?.on('data', (chunk: Buffer) => {
+      stdout += chunk.toString('utf8');
+    });
     child.stderr?.on('data', (chunk: Buffer) => {
       stderr += chunk.toString('utf8');
     });
@@ -431,10 +447,18 @@ export async function runConptyProbe(params: ConptyProbeParams): Promise<ConptyP
 
     child.once('close', (code) => {
       const captured = code === 0;
+      // The script reports its own exit code on stdout; the stderr of a
+      // PowerShell host is mostly progress noise.
+      const report = stdout
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line.startsWith('agy-conpty-probe:'))
+        .pop();
+      const fallback = stderr.trim().split('\n').slice(-1)[0];
       resolve({
         captured,
         exitCode: code,
-        error: captured ? undefined : stderr.trim().split('\n').slice(-1)[0] || 'probe failed',
+        error: captured ? undefined : report ?? fallback ?? 'probe failed',
       });
     });
   });

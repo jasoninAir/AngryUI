@@ -160,8 +160,9 @@ describe.skipIf(process.platform !== 'win32')('the ConPTY probe on Windows', () 
       env: process.env,
     });
 
-    expect(result.error).toBeUndefined();
-    expect(result.captured).toBe(true);
+    if (!result.captured) {
+      throw new Error(`probe failed: ${result.error} (exit ${result.exitCode})`);
+    }
     expect(JSON.parse(fs.readFileSync(capturePath, 'utf8')).quota['5h'].remaining_fraction).toBe(
       0.25,
     );
@@ -172,7 +173,15 @@ describe.skipIf(process.platform !== 'win32')('the ConPTY probe on Windows', () 
 
     // The job object took the child process with it.
     const childPid = Number(fs.readFileSync(pidFile, 'utf8'));
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    expect(() => process.kill(childPid, 0)).toThrow();
+    let alive = true;
+    for (let attempt = 0; attempt < 30 && alive; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      try {
+        process.kill(childPid, 0);
+      } catch {
+        alive = false;
+      }
+    }
+    expect(alive).toBe(false);
   });
 });
