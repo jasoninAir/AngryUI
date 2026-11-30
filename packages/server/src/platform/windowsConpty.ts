@@ -174,8 +174,10 @@ public static class AgyConptyProbe
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool CloseHandle(IntPtr hObject);
 
+    // CreatePseudoConsole returns an HRESULT, not a BOOL: S_OK is zero, so a
+    // BOOL signature would read a success as a failure.
     [DllImport("kernel32.dll", SetLastError = true)]
-    static extern bool CreatePseudoConsole(COORD size, IntPtr hInput, IntPtr hOutput, uint dwFlags, out IntPtr phPC);
+    static extern int CreatePseudoConsole(COORD size, IntPtr hInput, IntPtr hOutput, uint dwFlags, out IntPtr phPC);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool ClosePseudoConsole(IntPtr hPC);
@@ -254,7 +256,7 @@ public static class AgyConptyProbe
             COORD size = new COORD();
             size.X = 120;
             size.Y = 30;
-            if (!CreatePseudoConsole(size, hInputRead, hOutputWrite, 0, out hPC)) return 12;
+            if (CreatePseudoConsole(size, hInputRead, hOutputWrite, 0, out hPC) < 0) return 12;
 
             // The console host owns these ends now.
             CloseHandle(hInputRead); hInputRead = IntPtr.Zero;
