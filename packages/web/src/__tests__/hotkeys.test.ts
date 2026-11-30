@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { HOTKEY_BINDINGS, matchHotkey, type HotkeyEventLike } from '../lib/hotkeys';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  HOTKEY_BINDINGS,
+  formatHotkey,
+  isApplePlatform,
+  matchHotkey,
+  type HotkeyEventLike,
+} from '../lib/hotkeys';
 
 function press(key: string, mods: Partial<HotkeyEventLike> = {}): HotkeyEventLike {
   return {
@@ -46,5 +52,37 @@ describe('matchHotkey', () => {
   it('ignores keys that are not bound', () => {
     expect(matchHotkey(press('k', { metaKey: true }))).toBeNull();
     expect(matchHotkey(press('1', { metaKey: true }))).toBeNull();
+  });
+});
+
+describe('formatHotkey', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function stubPlatform(platform: string, userAgent: string): void {
+    vi.stubGlobal('navigator', { platform, userAgent });
+  }
+
+  it('shows Ctrl on Windows', () => {
+    stubPlatform('Win32', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0');
+    expect(isApplePlatform()).toBe(false);
+    const plain = HOTKEY_BINDINGS.find((binding) => binding.id === 'sidebar.pin')!;
+    expect(formatHotkey(plain)).toBe('Ctrl+B');
+  });
+
+  it('shows the Command glyph on macOS', () => {
+    stubPlatform('MacIntel', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)');
+    expect(isApplePlatform()).toBe(true);
+    const plain = HOTKEY_BINDINGS.find((binding) => binding.id === 'sidebar.pin')!;
+    expect(formatHotkey(plain)).toBe('⌘B');
+  });
+
+  it('spells out Shift and Alt on Windows', () => {
+    stubPlatform('Win32', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0');
+    const shifted = HOTKEY_BINDINGS.find((binding) => binding.id === 'config.model')!;
+    expect(formatHotkey(shifted)).toBe('Ctrl+Shift+M');
+    const comma = HOTKEY_BINDINGS.find((binding) => binding.id === 'settings.open')!;
+    expect(formatHotkey(comma)).toBe('Ctrl+,');
   });
 });

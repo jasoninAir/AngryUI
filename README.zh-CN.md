@@ -118,7 +118,7 @@ npm start
 
 ### 常驻部署（推荐用于 7×24 主机）
 
-`npm start` 只是前台调试入口。生产运行由 macOS `launchd` 或 Linux `systemd --user` 托管，两端都用同一个全局命令 `agy-acp` 管理：
+`npm start` 只是前台调试入口。生产运行由 macOS `launchd`、Linux `systemd --user` 或 Windows 任务计划程序托管，三端都用同一个全局命令 `agy-acp` 管理：
 
 ```bash
 npm install
@@ -130,6 +130,7 @@ npx agy-acp install     # 或：cd packages/server && npm link && agy-acp instal
 
 - **macOS**：`~/Library/LaunchAgents/com.agy-acp.server.plist`（`RunAtLoad` + `KeepAlive`）
 - **Linux**：`~/.config/systemd/user/agy-acp.service`（`Restart=always`、`WantedBy=default.target`）
+- **Windows**：名为 `agy-acp` 的**当前用户计划任务**（登录触发、`ExecutionTimeLimit=PT0S`、`RestartOnFailure`、免管理员、无 `.vbs`）
 
 随后链接全局命令。装完可以跑一次 `agy-acp doctor`，一屏看清依赖、凭证、服务、防火墙与代理状态。
 
@@ -141,11 +142,11 @@ npx agy-acp install     # 或：cd packages/server && npm link && agy-acp instal
 | `agy-acp uninstall` | 停止并移除后台服务 |
 | `agy-acp start` / `stop` / `restart` | 启停 / 重启服务 |
 | `agy-acp status` | 服务状态、监听端口、健康检查（Linux 另报 `linger`） |
-| `agy-acp logs [-f]` | 查看 / 跟踪服务日志（Linux 走 `journalctl`） |
+| `agy-acp logs [-f]` | 查看 / 跟踪服务日志（Linux 走 `journalctl`，Windows 走 `~\.agy-acp\logs\agy-acp.log`） |
 | `agy-acp doctor` | 体检：依赖、凭证、服务、网络与代理 |
 | `agy-acp build` | 重新构建 shared + server + web |
 | `agy-acp auth:status` | 查看 Antigravity 凭证状态（系统密钥环 / CLI 凭证文件） |
-| `agy-acp auth:sync` | 从系统密钥环回写 Antigravity CLI 凭证文件 |
+| `agy-acp auth:sync` | 从系统密钥环回写 Antigravity CLI 凭证文件（macOS / Linux） |
 
 ### Linux 注意事项
 
@@ -162,6 +163,33 @@ npx agy-acp install     # 或：cd packages/server && npm link && agy-acp instal
 
 - **macOS (`launchd`)**：复制 [deploy/com.agy-acp.server.plist](deploy/com.agy-acp.server.plist) 到 `~/Library/LaunchAgents/`（把 `YOUR_USER` 换成你的家目录、`YOUR_REPO_ROOT` 换成本仓库的绝对路径），再 `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.agy-acp.server.plist`
 - **Linux (`systemd --user`)**：复制 [deploy/agy-acp.service](deploy/agy-acp.service) 到 `~/.config/systemd/user/`（把 `YOUR_REPO_ROOT` 换成本仓库的绝对路径），然后 `systemctl --user enable --now agy-acp.service`
+- **Windows（可选服务）**：[deploy/windows/agy-acp.winsw.xml](deploy/windows/agy-acp.winsw.xml) 是 WinSW 描述文件，[deploy/windows/install-service.ps1](deploy/windows/install-service.ps1) 负责填占位符并安装。这条路需要管理员权限和专用服务账号——脚本会拒绝 `LocalSystem`。
+
+### Windows 注意事项
+
+- **安装**：`agy-acp install` 注册一个**当前用户的计划任务**，任务名 `agy-acp`：免管理员、不需要服务账号、不依赖 `.vbs`。它在登录时启动，没有 72 小时执行时长限制，电池供电也继续跑，崩溃后自动重启。`agy-acp status` 会显示当前用的是哪种托管方式，`agy-acp uninstall` 负责清理。
+- **日志在哪**：任务计划程序启动控制台时没有终端，所以由服务端自己写日志和 pid 文件——`~\.agy-acp\logs\agy-acp.log`（单个 10 MB，保留 3 个）和 `~\.agy-acp\server.pid`。`agy-acp logs [-f]` 读的就是它；前台 `npm start` 不产生文件。
+- **登录时不弹黑框**：任务动作是 `conhost.exe powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command "…"`。用 conhost 包住 PowerShell 很重要：Windows 11 24H2 及以后默认终端会接管进程从而忽略 `-WindowStyle Hidden`，仍然会闪一个窗口。
+- **其它安装模式**：
+  - `--mode startup` 写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\agy-acp`，用一个轻量隐藏启动器拉起控制台。当组策略禁止 `schtasks` 时用它——任务注册被拒绝时 `agy-acp install` 会自动回退到该模式。
+  - `--mode service` 会打印上面那条可选 WinSW 服务的确切命令。
+- **用版本管理器装的 Node**（nvm-windows / fnm / Volta）没问题：任务里记录的是稳定 `node.exe` 的绝对路径（`NVM_SYMLINK`、`%ProgramFiles%\nodejs`、Volta shim 或 fnm 的 default 别名）。换了 Node 版本后重跑一次 `agy-acp install`。
+- **长路径**：超过 260 字符的路径需要长路径支持。`agy-acp doctor` 会报告 `LongPathsEnabled` 注册表状态以及开启命令（管理员 PowerShell）：
+  ```powershell
+  reg add HKLM\SYSTEM\CurrentControlSet\Control\FileSystem /v LongPathsEnabled /t REG_DWORD /d 1 /f
+  ```
+- **防火墙**：Windows 没有放行规则的入站连接会被拦下。只在**专用网络**配置文件上放行端口：
+  ```powershell
+  netsh advfirewall firewall add rule name="agy-acp" dir=in action=allow protocol=TCP localport=8787 profile=private
+  ```
+  找不到规则时 `agy-acp doctor` 会原样打印这条命令。
+- **凭证**：Antigravity CLI 把 OAuth token 存在 **Windows 凭据管理器**（条目 `gemini:antigravity`）。服务端通过 `CredReadW` 读取——一段很小的 PowerShell 片段，秘密既不进命令行也不进日志——再镜像回 `~\.gemini\antigravity-cli\antigravity-oauth-token`，无头的 `agy acp` worker 读的就是这个文件。若策略把 PowerShell 限制成受限语言模式，该读取会被跳过，改为只用 token 文件；遇到这种情况在自己终端里执行一次 `agy acp --login`。
+- **额度面板**：实时额度探针需要伪终端。Windows 上目前走被动的 `statusLine` 载荷与本地快照，所以面板显示的是最近一次已知额度而不是实时值，面板其余部分不受影响。
+- **WSL2 互通**：在 `%UserProfile%\.wslconfig` 里设置 `networkingMode=mirrored`（Windows 11 22H2 及以后），WSL2 与 Windows 共用网络，可直接访问 `http://localhost:8787`；不开启则从 Windows 侧做端口转发：
+  ```powershell
+  netsh interface portproxy add v4tov4 listenport=8787 listenaddress=0.0.0.0 connectport=8787 connectaddress=<windows-ip>
+  ```
+  并在防火墙的专用网络配置文件上放行该端口。
 
 ## 配置
 
@@ -230,6 +258,8 @@ ACP 协议**不允许**在建会话时指定模型：`session/new` 只接受 `cw
 
 键位表集中在 `packages/web/src/lib/hotkeys.ts`，改一行即可换键；设置面板的「快捷键」页直接由这张表渲染。
 
+在 Windows 上这些 `Ctrl` 组合键同时也是浏览器快捷键：Chrome 与 Edge 会自己吃掉 `Ctrl+B`（书签栏）、`Ctrl+,`（浏览器设置）以及 `Ctrl+Shift+M` / `Ctrl+Shift+D` / `Ctrl+Shift+H` / `Ctrl+Shift+E`（切换配置文件、收藏所有标签页、主页、搜索标签页）。在普通标签页里浏览器先处理，页面根本收不到；**安装成 PWA 窗口**后（没有标签栏、没有浏览器界面）它们才会送达页面。Windows 上若有快捷键没反应，先把应用装成 PWA。
+
 ### 设置面板的三个分支
 
 设置面板不再是瀑布流，按用途分成三个分支：
@@ -273,6 +303,8 @@ agy-acp restart
 > 第 1 步必须点「**始终允许**」：点「允许」只对那一次生效，CLI 下次刷新 token 会删掉旧文件。
 >
 > 服务端内置 `CredentialKeeper`（`packages/server/src/auth/credential.ts`）：每 5 分钟检查一次 CLI 凭证文件，缺失或过期就从钥匙串重新写回，所以做完第 1 步就不会再复发。
+
+Windows 上是同一套机制，只是凭证放在 **Windows 凭据管理器**里：CLI 存成 `gemini:antigravity` 条目，服务端通过 `CredReadW` 读出来，再用同一个 `CredentialKeeper` 镜像回 CLI 凭证文件。这里没有「始终允许」的弹窗可点——如果服务端报告凭证读不到（受限语言模式挡住了那段 PowerShell），在自己终端里执行一次 `agy acp --login` 再重启服务即可。
 
 ## 架构
 

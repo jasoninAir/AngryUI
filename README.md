@@ -118,7 +118,7 @@ The default address is `http://127.0.0.1:8787`; on startup it prints every IPv4 
 
 ### Long-running deployment (recommended for a 24/7 host)
 
-`npm start` is only the foreground debugging entry point. In production the process is supervised by macOS `launchd` or Linux `systemd --user`, managed through the same global `agy-acp` command on both:
+`npm start` is only the foreground debugging entry point. In production the process is supervised by macOS `launchd`, Linux `systemd --user` or Windows Task Scheduler, managed through the same global `agy-acp` command on all three:
 
 ```bash
 npm install
@@ -130,6 +130,7 @@ npx agy-acp install     # or: cd packages/server && npm link && agy-acp install
 
 - **macOS**: `~/Library/LaunchAgents/com.agy-acp.server.plist` (`RunAtLoad` + `KeepAlive`)
 - **Linux**: `~/.config/systemd/user/agy-acp.service` (`Restart=always`, `WantedBy=default.target`)
+- **Windows**: a per-user Scheduled Task named `agy-acp` (logon trigger, `ExecutionTimeLimit=PT0S`, `RestartOnFailure`, no administrator rights, no `.vbs`)
 
 It then links the global command. Run `agy-acp doctor` afterwards to check dependencies, credentials, service state, firewall and proxy in one screen.
 
@@ -141,11 +142,11 @@ It then links the global command. Run `agy-acp doctor` afterwards to check depen
 | `agy-acp uninstall` | Stop and remove the background service |
 | `agy-acp start` / `stop` / `restart` | Start / stop / restart the service |
 | `agy-acp status` | Service status, listening port, health check (`linger` state on Linux) |
-| `agy-acp logs [-f]` | View / follow service logs (`journalctl` on Linux) |
+| `agy-acp logs [-f]` | View / follow service logs (`journalctl` on Linux, `~\.agy-acp\logs\agy-acp.log` on Windows) |
 | `agy-acp doctor` | Check dependencies, credentials, service, network and proxy |
 | `agy-acp build` | Rebuild shared + server + web |
 | `agy-acp auth:status` | Show Antigravity credential status (OS secret store / CLI credential file) |
-| `agy-acp auth:sync` | Write Antigravity CLI credentials back from the OS secret store |
+| `agy-acp auth:sync` | Write Antigravity CLI credentials back from the OS secret store (macOS / Linux) |
 
 ### Linux notes
 
@@ -162,6 +163,33 @@ Manual deployment (without the CLI):
 
 - **macOS (`launchd`)**: copy [deploy/com.agy-acp.server.plist](deploy/com.agy-acp.server.plist) to `~/Library/LaunchAgents/`, replacing `YOUR_USER` with your home directory and `YOUR_REPO_ROOT` with this repo's absolute path, then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.agy-acp.server.plist`
 - **Linux (`systemd --user`)**: copy [deploy/agy-acp.service](deploy/agy-acp.service) to `~/.config/systemd/user/`, replacing `YOUR_REPO_ROOT` with this repo's absolute path, then `systemctl --user enable --now agy-acp.service`
+- **Windows (optional service)**: [deploy/windows/agy-acp.winsw.xml](deploy/windows/agy-acp.winsw.xml) is a WinSW descriptor and [deploy/windows/install-service.ps1](deploy/windows/install-service.ps1) fills in the placeholders and installs it. This path needs administrator rights and a dedicated service account — the script refuses `LocalSystem`.
+
+### Windows notes
+
+- **Install**: `agy-acp install` registers a **per-user Scheduled Task** named `agy-acp` — no administrator rights, no service account, no `.vbs`. The task starts at logon, has no 72-hour execution limit, keeps running on battery and restarts after a crash. `agy-acp status` shows which supervisor is in use; `agy-acp uninstall` removes it again.
+- **Where the log is**: Task Scheduler starts the console without a terminal, so the server writes its own log and pid file — `~\.agy-acp\logs\agy-acp.log` (10 MB per file, three files rotated) and `~\.agy-acp\server.pid`. `agy-acp logs [-f]` reads and follows that file; `npm start` in the foreground writes no file.
+- **No console window at logon**: the task action is `conhost.exe powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command "…"`. Wrapping PowerShell in `conhost` matters on Windows 11 24H2 and newer, where the default-terminal handoff ignores `-WindowStyle Hidden` and flashes a window.
+- **Other install modes**:
+  - `--mode startup` writes `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\agy-acp` and starts the console through a small hidden launcher. Use it when a GPO blocks `schtasks` — `agy-acp install` falls back to it automatically when the task registration is denied.
+  - `--mode service` prints the command for the optional WinSW service described above.
+- **Node installed by a version manager** (nvm-windows, fnm, Volta) is fine: the task records the absolute path of a stable `node.exe` (`NVM_SYMLINK`, `%ProgramFiles%\nodejs`, the Volta shim or the fnm default alias). Re-run `agy-acp install` after switching Node versions.
+- **Long paths**: paths beyond 260 characters need long-path support. `agy-acp doctor` reports the `LongPathsEnabled` registry value and the command to enable it (administrator PowerShell):
+  ```powershell
+  reg add HKLM\SYSTEM\CurrentControlSet\Control\FileSystem /v LongPathsEnabled /t REG_DWORD /d 1 /f
+  ```
+- **Firewall**: Windows blocks inbound connections that have no rule. Allow the port on the **private** profile only:
+  ```powershell
+  netsh advfirewall firewall add rule name="agy-acp" dir=in action=allow protocol=TCP localport=8787 profile=private
+  ```
+  `agy-acp doctor` prints this exact command when no rule exists.
+- **Credentials**: the Antigravity CLI keeps its OAuth token in the **Windows Credential Manager** (entry `gemini:antigravity`). The server reads that entry through `CredReadW` — a small PowerShell shim, the secret never reaches a command line or a log — and mirrors it into `~\.gemini\antigravity-cli\antigravity-oauth-token`, which is what the headless `agy acp` worker reads. If a policy locks PowerShell down to Constrained Language mode, that read is skipped and the token file is used on its own; run `agy acp --login` once in your own terminal after such a policy change.
+- **Quota panel**: the live quota probe needs a pseudo-terminal. On Windows it currently uses the passive `statusLine` payload and the local snapshot instead, so the panel shows the last known windows rather than a live reading. Everything else in the panel is unaffected.
+- **WSL2**: with `networkingMode=mirrored` in `%UserProfile%\.wslconfig` (Windows 11 22H2 and newer), WSL2 shares the Windows network and reaches the console at `http://localhost:8787`. Without it, forward the port from the Windows host into WSL2:
+  ```powershell
+  netsh interface portproxy add v4tov4 listenport=8787 listenaddress=0.0.0.0 connectport=8787 connectaddress=<windows-ip>
+  ```
+  and allow that port in the firewall on the private profile.
 
 ## Configuration
 
@@ -230,6 +258,8 @@ These only apply in a **desktop browser** (primary pointer is a mouse / trackpad
 
 The key map is centralised in `packages/web/src/lib/hotkeys.ts`, so changing a binding is a one-line edit; the "Shortcuts" page of the settings panel renders directly from that table.
 
+On Windows, `Ctrl` combinations are also browser bindings: Chrome and Edge claim `Ctrl+B` (bookmarks bar), `Ctrl+,` (browser settings) and `Ctrl+Shift+M` / `Ctrl+Shift+D` / `Ctrl+Shift+H` / `Ctrl+Shift+E` (profile switcher, bookmark all tabs, home, search tabs). In a normal tab the browser handles those before the page sees them; in an **installed PWA window** — no tab strip, no browser chrome — they are delivered to the page. Install the app as a PWA on Windows if a shortcut does not fire.
+
 ### The three branches of the settings panel
 
 The settings panel is no longer a waterfall; it is split into three branches by purpose:
@@ -273,6 +303,8 @@ agy-acp restart
 > Step 1 must use "**Always Allow**": "Allow" only applies to that single use, and the CLI deletes the old file the next time it refreshes the token.
 >
 > The server ships a `CredentialKeeper` (`packages/server/src/auth/credential.ts`): every 5 minutes it checks the CLI credential file and, if it is missing or expired, writes it back from the keychain — so this never happens again after step 1.
+
+On Windows the same idea applies to the **Windows Credential Manager**: the CLI stores the token as `gemini:antigravity`, the server reads that entry through `CredReadW` and mirrors it into the CLI token file with the same `CredentialKeeper`. There is no "Always Allow" prompt to click — if the server reports that the credential is unreadable (a Constrained Language policy blocks the PowerShell shim), run `agy acp --login` once in your own terminal and restart the service.
 
 ## Architecture
 
