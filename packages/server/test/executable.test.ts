@@ -16,6 +16,9 @@ afterEach(() => {
   clearExecutableCache();
 });
 
+/** The extension a bare command name needs to be runnable on this platform. */
+const STUB_EXT = process.platform === 'win32' ? '.exe' : '';
+
 /** Writes an executable stub and returns its path. */
 function stub(dir: string, name: string): string {
   fs.mkdirSync(dir, { recursive: true });
@@ -23,6 +26,11 @@ function stub(dir: string, name: string): string {
   fs.writeFileSync(file, '#!/bin/sh\nexit 0\n');
   fs.chmodSync(file, 0o755);
   return file;
+}
+
+/** A stub for the bare name `weather-cli`, with the extension this platform needs. */
+function stubCommand(dir: string): string {
+  return stub(dir, `weather-cli${STUB_EXT}`);
 }
 
 describe('expandHome', () => {
@@ -40,7 +48,7 @@ describe('expandHome', () => {
 describe('findExecutable', () => {
   it('finds a binary on PATH', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-exec-'));
-    const file = stub(dir, 'weather-cli');
+    const file = stubCommand(dir);
     const env = { ...process.env, PATH: dir };
 
     expect(findExecutable('weather-cli', { env })).toBe(file);
@@ -90,7 +98,7 @@ describe('findExecutable', () => {
 
   it('caches the resolution', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-cache-'));
-    const file = stub(dir, 'weather-cli');
+    const file = stubCommand(dir);
     const env = { ...process.env, PATH: dir };
 
     expect(findExecutable('weather-cli', { env })).toBe(file);
@@ -113,7 +121,7 @@ describe('resolveExecutable', () => {
   });
 
   it('resolves git', () => {
-    expect(resolveGitBinPath()).toMatch(/git$/);
+    expect(resolveGitBinPath()).toMatch(/git(\.exe)?$/i);
   });
 });
 
