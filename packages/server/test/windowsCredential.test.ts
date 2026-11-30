@@ -50,25 +50,44 @@ describe.skipIf(process.platform !== 'win32')('Windows Credential Manager', () =
   });
 });
 describe.skipIf(process.platform !== 'win32')('credential diagnostics', () => {
-  it('reports what the PowerShell shim says', async () => {
+  it('reports which step of the shim fails', async () => {
     const { execFile } = await import('node:child_process');
     const { promisify } = await import('node:util');
+    const { PS_SCRIPT } = await import('../src/platform/windowsCredential.js');
     const execFileAsync = promisify(execFile);
     const target = 'agy-acp-test:diag';
     await execFileAsync('cmdkey', [`/generic:${target}`, '/user:antigravity', '/pass:diag-secret']);
-    try {
-      const { PS_SCRIPT } = await import('../src/platform/windowsCredential.js');
-      const encoded = Buffer.from(PS_SCRIPT, 'utf16le').toString('base64');
-      const res = await execFileAsync(
-        'powershell',
-        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
-        { windowsHide: true, env: { ...process.env, AGY_ACP_CRED_TARGET: target } },
-      ).catch((err) => ({ stdout: `STDOUT:${err.stdout}`, stderr: `STDERR:${err.stderr}` }));
-      console.log('DIAG stdout=', JSON.stringify(res.stdout));
-      console.log('DIAG stderr=', JSON.stringify(res.stderr));
-    } finally {
-      await execFileAsync('cmdkey', [`/delete:${target}`]).catch(() => {});
-    }
+
+    const list = await execFileAsync('cmdkey', ['/list:' + target], { windowsHide: true }).catch(
+      (err) => ({ stdout: `ERR:${err.stdout}` }),
+    );
+    console.log('DIAG cmdkey-list=', JSON.stringify(list.stdout).slice(0, 400));
+
+    // Report each step on stdout: a non-interactive host serialises errors in
+    // a way that loses the message on stderr.
+    const body = PS_SCRIPT.split("$ErrorActionPreference = 'Stop'")[1] ?? '';
+    const wrapped = `
+$out = @()
+try { Add-Type -TypeDefinition @'
+using System;
+public static class ProbeOk { public static string Ping() { return "pong"; } }
+'@ ; $out += "ADD_TYPE_OK" } catch { $out += ("ADD_TYPE_FAIL:" + $_.Exception.Message) }
+try { $v = [AgyCredReader]::Read($env:AGY_ACP_CRED_TARGET); $out += "READ:" + $(if ($null -eq $v) { "NULL" } else { $v }) } catch { $out += ("READ_FAIL:" + $_.Exception.Message) }
+[Console]::Out.Write(($out -join "|"))
+exit 0
+`;
+    const script = "Add-Type -AssemblyName System.Runtime.InteropServices\n" + body.replace(/exit 1/, '') + wrapped;
+    const encoded = Buffer.from(script, 'utf16le').toString('base64');
+    const res = await execFileAsync(
+      'powershell',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
+      { windowsHide: true, env: { ...process.env, AGY_ACP_CRED_TARGET: target }, encoding: 'utf8' },
+    ).catch((err) => ({ stdout: `OUT:${err.stdout}`, stderr: `ERR:${err.stderr}` }));
+
+    console.log('DIAG result=', JSON.stringify(res.stdout).slice(0, 800));
+    console.log('DIAG stderr=', JSON.stringify(res.stderr).slice(0, 400));
+
+    await execFileAsync('cmdkey', [`/delete:${target}`]).catch(() => {});
     expect(true).toBe(true);
   });
 });
