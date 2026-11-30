@@ -170,7 +170,12 @@ describe.skipIf(process.platform !== 'win32')('the ConPTY probe on Windows', () 
     // The settings file the probe writes points the CLI at the capture script.
     const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
     expect(settings.statusLine.type).toBe('command');
-    expect(settings.statusLine.command).toContain('capture-statusline.cmd');
+    // The command is one token: the batch file, addressed by its 8.3 name,
+    // which shortens the file name as well as the directories.
+    const command = settings.statusLine.command.replace(/^"|"$/g, '');
+    expect(command).toMatch(/\.cmd$/i);
+    expect(command).not.toMatch(/\s/);
+    expect(fs.existsSync(command)).toBe(true);
 
     // The job object took the child process with it.
     const childPid = Number(fs.readFileSync(pidFile, 'utf8'));
