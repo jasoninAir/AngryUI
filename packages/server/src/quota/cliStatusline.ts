@@ -392,6 +392,7 @@ async function refreshWindowsStatuslinePayload(
       nodePath: process.execPath,
       cwd: probeDir,
       timeoutMs,
+      scriptPath: path.join(probeDir, 'agy-conpty-probe.ps1'),
       env,
     });
     if (!result.captured) return null;

@@ -157,6 +157,7 @@ describe.skipIf(process.platform !== 'win32')('the ConPTY probe on Windows', () 
       nodePath: process.execPath,
       cwd: dir,
       timeoutMs: 20_000,
+      scriptPath: path.join(dir, 'agy-conpty-probe.ps1'),
       env: process.env,
     });
 

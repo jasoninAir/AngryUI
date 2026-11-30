@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 
 /**
@@ -390,6 +391,13 @@ export interface ConptyProbeParams {
   /** Working directory for the CLI process. */
   cwd: string;
   timeoutMs: number;
+  /**
+   * Where the PowerShell script is written for this run.
+   *
+   * The script is a file rather than an `-EncodedCommand` argument: it carries
+   * a C# shim, and base64 of that does not fit on a Windows command line.
+   */
+  scriptPath: string;
   /** Environment for the PowerShell host and the CLI it starts. */
   env?: NodeJS.ProcessEnv;
 }
@@ -410,7 +418,6 @@ export interface ConptyProbeResult {
  * the quota panel falls back to the next source.
  */
 export async function runConptyProbe(params: ConptyProbeParams): Promise<ConptyProbeResult> {
-  const encoded = Buffer.from(PS_CONPTY_SCRIPT, 'utf16le').toString('base64');
   const env = {
     ...(params.env ?? process.env),
     AGY_ACP_PROBE_CMDLINE: params.commandLine,
@@ -421,10 +428,21 @@ export async function runConptyProbe(params: ConptyProbeParams): Promise<ConptyP
     AGY_ACP_PROBE_TIMEOUT_MS: String(params.timeoutMs),
   };
 
+  // PowerShell 5.1 reads a script file as UTF-8 only when it carries a byte
+  // order mark; without one it falls back to the ANSI code page.
+  await fs.writeFile(params.scriptPath, `\ufeff${PS_CONPTY_SCRIPT}`, 'utf8');
+
   return new Promise((resolve) => {
     const child = spawn(
       'powershell',
-      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-File',
+        params.scriptPath,
+      ],
       {
         stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true,
@@ -442,10 +460,12 @@ export async function runConptyProbe(params: ConptyProbeParams): Promise<ConptyP
     });
 
     child.once('error', (err) => {
+      void fs.rm(params.scriptPath, { force: true });
       resolve({ captured: false, exitCode: null, error: err.message });
     });
 
     child.once('close', (code) => {
+      void fs.rm(params.scriptPath, { force: true });
       const captured = code === 0;
       // The script reports its own exit code on stdout; the stderr of a
       // PowerShell host is mostly progress noise.
