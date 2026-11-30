@@ -17,7 +17,7 @@ const execFileAsync = promisify(execFile);
  * and the caller falls back to the CLI's own token file.
  */
 
-const PS_SCRIPT = String.raw`
+export const PS_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
 $target = $env:AGY_ACP_CRED_TARGET
 Add-Type -TypeDefinition @'
@@ -70,6 +70,7 @@ $value = [AgyCredReader]::Read($target)
 if ($null -eq $value) { exit 1 }
 [Console]::Out.Write($value)
 `;
+
 
 /**
  * Decodes the blob a credential entry holds.

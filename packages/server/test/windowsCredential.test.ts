@@ -49,3 +49,26 @@ describe.skipIf(process.platform !== 'win32')('Windows Credential Manager', () =
     expect(await readWindowsCredential('agy-acp-test:definitely-missing')).toBeNull();
   });
 });
+describe.skipIf(process.platform !== 'win32')('credential diagnostics', () => {
+  it('reports what the PowerShell shim says', async () => {
+    const { execFile } = await import('node:child_process');
+    const { promisify } = await import('node:util');
+    const execFileAsync = promisify(execFile);
+    const target = 'agy-acp-test:diag';
+    await execFileAsync('cmdkey', [`/generic:${target}`, '/user:antigravity', '/pass:diag-secret']);
+    try {
+      const { PS_SCRIPT } = await import('../src/platform/windowsCredential.js');
+      const encoded = Buffer.from(PS_SCRIPT, 'utf16le').toString('base64');
+      const res = await execFileAsync(
+        'powershell',
+        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
+        { windowsHide: true, env: { ...process.env, AGY_ACP_CRED_TARGET: target } },
+      ).catch((err) => ({ stdout: `STDOUT:${err.stdout}`, stderr: `STDERR:${err.stderr}` }));
+      console.log('DIAG stdout=', JSON.stringify(res.stdout));
+      console.log('DIAG stderr=', JSON.stringify(res.stderr));
+    } finally {
+      await execFileAsync('cmdkey', [`/delete:${target}`]).catch(() => {});
+    }
+    expect(true).toBe(true);
+  });
+});
