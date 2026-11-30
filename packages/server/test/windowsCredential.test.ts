@@ -50,78 +50,56 @@ describe.skipIf(process.platform !== 'win32')('Windows Credential Manager', () =
   });
 });
 describe.skipIf(process.platform !== 'win32')('credential diagnostics', () => {
-  it('reports which step of the shim fails', async () => {
+  it('isolates the invocation from the script', async () => {
     const { execFile } = await import('node:child_process');
     const { promisify } = await import('node:util');
     const fs = await import('node:fs/promises');
     const os = await import('node:os');
     const path = await import('node:path');
     const execFileAsync = promisify(execFile);
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'agy-diag-'));
 
-    const target = 'agy-acp-test:diag';
-    await execFileAsync('cmdkey', [`/generic:${target}`, '/user:antigravity', '/pass:diag-secret']);
+    async function attempt(name: string, script: string): Promise<string> {
+      const file = path.join(dir, `${name}.txt`);
+      const encoded = Buffer.from(script, 'utf16le').toString('base64');
+      try {
+        const res = await execFileAsync(
+          'powershell',
+          ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
+          { windowsHide: true, timeout: 20_000, encoding: 'utf8' },
+        );
+        const written = await fs.readFile(file, 'utf8').catch(() => '<no file>');
+        return `${name}: ok stdout=${JSON.stringify(res.stdout.trim())} file=${JSON.stringify(written.trim())}`;
+      } catch (err) {
+        const e = err as { code?: unknown; stdout?: string; stderr?: string; message?: string };
+        return `${name}: FAIL code=${String(e.code)} msg=${e.message} out=${JSON.stringify((e.stdout ?? '').slice(0, 120))} err=${JSON.stringify((e.stderr ?? '').slice(0, 120))}`;
+      }
+    }
 
-    const diagFile = path.join(os.tmpdir(), 'agy-cred-diag.txt');
-    // Report to a file: a non-interactive host serialises the error stream and
-    // the message is lost.
-    const script = `
-$out = @()
-try {
-  Add-Type -TypeDefinition @'
-using System;
-public static class ProbeOk { public static string Ping() { return "pong"; } }
-'@
-  $out += "ADD_TYPE_OK"
-} catch { $out += ("ADD_TYPE_FAIL:" + $_.Exception.Message) }
-try {
-  Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public static class AgyProbe {
-  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-  struct CREDENTIAL {
-    public int Flags; public int Type;
-    [MarshalAs(UnmanagedType.LPWStr)] public string TargetName;
-    [MarshalAs(UnmanagedType.LPWStr)] public string Comment;
-    public long LastWritten; public int CredentialBlobSize; public int CredentialCount;
-    [MarshalAs(UnmanagedType.LPWStr)] public string AttributeList;
-    public int AttributeSize; public int ValueSize; public IntPtr CredentialBlob;
-    public int Persist; public int AttributeCount;
-    [MarshalAs(UnmanagedType.LPWStr)] public string Target;
-    [MarshalAs(UnmanagedType.LPWStr)] public string UserName;
-  }
-  [DllImport("advapi32.dll", EntryPoint="CredReadW", CharSet=CharSet.Unicode, SetLastError=true)]
-  static extern bool CredRead(string t, int ty, int r, out IntPtr p);
-  [DllImport("advapi32.dll", EntryPoint="CredFree")] static extern void CredFree(IntPtr p);
-  public static string Read(string t) {
-    IntPtr p;
-    if (!CredRead(t, 1, 0, out p)) return "NOCRED";
-    try {
-      var c = (CREDENTIAL)Marshal.PtrToStructure(p, typeof(CREDENTIAL));
-      if (c.CredentialBlob == IntPtr.Zero || c.CredentialBlobSize == 0) return "EMPTY";
-      var b = new byte[c.CredentialBlobSize];
-      Marshal.Copy(c.CredentialBlob, b, 0, b.Length);
-      return Convert.ToBase64String(b);
-    } finally { CredFree(p); }
-  }
-}
-'@
-  $out += "BIG_ADD_TYPE_OK"
-  $out += ("READ:" + [AgyProbe]::Read($env:AGY_ACP_CRED_TARGET))
-} catch { $out += ("BIG_FAIL:" + $_.Exception.Message) }
-Set-Content -Path $env:AGY_ACP_DIAG_FILE -Value ($out -join "|") -Encoding UTF8
-`;
-    const encoded = Buffer.from(script, 'utf16le').toString('base64');
-    await execFileAsync(
-      'powershell',
-      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
-      { windowsHide: true, env: { ...process.env, AGY_ACP_CRED_TARGET: target, AGY_ACP_DIAG_FILE: diagFile } },
-    ).catch(() => {});
+    const results: string[] = [];
 
-    const diag = await fs.readFile(diagFile, 'utf8').catch((err) => `UNREADABLE:${err.message}`);
-    console.log('DIAG >>>', diag, '<<<');
+    results.push(
+      await attempt(
+        'trivial',
+        `Set-Content -Path '${path.join(dir, 'trivial.txt').replace(/\\/g, '/')}' -Value 'hello' -Encoding UTF8`,
+      ),
+    );
 
-    await execFileAsync('cmdkey', [`/delete:${target}`]).catch(() => {});
+    results.push(
+      await attempt(
+        'v2',
+        `powershell -Version` ,
+      ),
+    );
+
+    results.push(
+      await attempt(
+        'addtype',
+        `try { Add-Type -TypeDefinition 'public static class P { public static string X() { return "y"; } }'; 'ADD_OK' | Set-Content -Path '${path.join(dir, 'addtype.txt').replace(/\\/g, '/')}' -Encoding UTF8 } catch { ('FAIL:' + $_.Exception.Message) | Set-Content -Path '${path.join(dir, 'addtype.txt').replace(/\\/g, '/')}' -Encoding UTF8 }`,
+      ),
+    );
+
+    console.log('DIAG\n' + results.join('\n'));
     expect(true).toBe(true);
   });
 });
