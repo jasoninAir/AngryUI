@@ -50,35 +50,47 @@ describe.skipIf(process.platform !== 'win32')('Windows Credential Manager', () =
   });
 });
 describe.skipIf(process.platform !== 'win32')('credential diagnostics', () => {
-  it('tells a parse error from a runtime error', async () => {
+  it('reports the Win32 error CredRead gives', async () => {
     const { execFile } = await import('node:child_process');
     const { promisify } = await import('node:util');
     const fs = await import('node:fs/promises');
     const os = await import('node:os');
     const path = await import('node:path');
-    const { PS_SCRIPT } = await import('../src/platform/windowsCredential.js');
     const execFileAsync = promisify(execFile);
 
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'agy-diag-'));
-    const marker = path.join(dir, 'marker.txt').replace(/\\/g, '/');
+    const outFile = path.join(dir, 'out.txt').replace(/\\/g, '/');
     const target = 'agy-acp-test:diag';
     await execFileAsync('cmdkey', [`/generic:${target}`, '/user:antigravity', '/pass:diag-secret']);
 
-    // Write a marker first: if it is missing, the script never parsed.
-    const body = PS_SCRIPT.replace("$ErrorActionPreference = 'Stop'", '');
-    const script = `Set-Content -Path '${marker}' -Value 'PARSED' -Encoding UTF8\n`
-      + `try {\n${body}\n} catch { Add-Content -Path '${marker}' -Value ('RUNTIME:' + $_.Exception.Message) -Encoding UTF8 }`;
-
+    const script = `
+$lines = @()
+try {
+  Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class AgyProbe {
+  [DllImport("advapi32.dll", EntryPoint = "CredReadW", CharSet = CharSet.Unicode, SetLastError = true)]
+  public static extern bool CredRead(string target, int type, int reserved, out IntPtr credential);
+  public static int LastError() { return Marshal.GetLastWin32Error(); }
+}
+'@
+  $lines += "COMPILE_OK"
+  $ptr = [IntPtr]::Zero
+  $ok = [AgyProbe]::CredRead($env:AGY_ACP_CRED_TARGET, 1, 0, [ref]$ptr)
+  $lines += ("READ ok=" + $ok + " ptr=" + $ptr + " lasterror=" + [AgyProbe]::LastError())
+} catch { $lines += ("FAIL:" + $_.Exception.Message) }
+Set-Content -Path '${outFile}' -Value ($lines -join "|") -Encoding UTF8
+`;
     const encoded = Buffer.from(script, 'utf16le').toString('base64');
-    const err = await execFileAsync(
+    await execFileAsync(
       'powershell',
       ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
       { windowsHide: true, timeout: 20_000, encoding: 'utf8', env: { ...process.env, AGY_ACP_CRED_TARGET: target } },
-    ).catch((e) => e as { stderr?: string; stdout?: string });
+    ).catch(() => {});
 
-    const written = await fs.readFile(marker, 'utf8').catch(() => '<no marker - parse error>');
-    console.log('DIAG marker=', JSON.stringify(written.trim()).slice(0, 600));
-    console.log('DIAG stderr=', JSON.stringify(String((err as { stderr?: string }).stderr ?? '')).slice(0, 600));
+    const written = await fs.readFile(outFile, 'utf8').catch((e) => `UNREADABLE:${e.message}`);
+    console.log('DIAG out=', JSON.stringify(written.trim()).slice(0, 700));
 
     await execFileAsync('cmdkey', [`/delete:${target}`]).catch(() => {});
     expect(true).toBe(true);
