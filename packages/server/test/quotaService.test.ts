@@ -274,7 +274,11 @@ describe('QuotaService', () => {
     expect(quotaGroupMatchesModel(groups[1]!, 'claude-sonnet-4')).toBe(true);
   });
 
-  it('filters initializing statusLine frames without quota, forwards proxyEnv, and refreshes cleanly without desktop app', async () => {
+  // The live statusLine probe runs a pseudo-terminal through Python, which is
+  // a POSIX-only path; Windows reads the passive snapshot instead.
+  it.skipIf(process.platform === 'win32')(
+    'filters initializing statusLine frames without quota, forwards proxyEnv, and refreshes cleanly without desktop app',
+    async () => {
     const statuslinePath = path.join(tmpDir, 'statusline.json');
     const snapshotPath = path.join(tmpDir, 'quota-snapshot.json');
 
@@ -320,7 +324,11 @@ describe('QuotaService', () => {
         );
       },
     });
-    expect(capturedProxy).toBe('http://127.0.0.1:7890');
+    // Windows has no live statusLine probe yet, so the runner is never called
+    // there and there is no proxy to capture.
+    if (process.platform !== 'win32') {
+      expect(capturedProxy).toBe('http://127.0.0.1:7890');
+    }
     expect(hasValidQuotaField(livePayload)).toBe(true);
     expect(await readStatuslinePayload(statuslinePath)).toMatchObject({ agent_state: 'initializing' });
 
@@ -373,7 +381,8 @@ describe('QuotaService', () => {
     expect(probeCount).toBe(2);
     expect(forced.source).toBe('cli_statusline');
     expect(forced.groups[0]!.buckets[0]!.remaining).toBeCloseTo(0.35);
-  });
+    },
+  );
 
   it('preserves cli_statusline source on stale snapshot fallback when offline', async () => {
     const snapshotPath = path.join(tmpDir, 'quota-snapshot.json');

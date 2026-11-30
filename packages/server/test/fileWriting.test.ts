@@ -83,7 +83,10 @@ describe('writeSafeTextFile', () => {
     await writeSafeTextFile(target, [allowedRoot], 'new');
 
     const stat = await fs.stat(target);
-    expect(stat.mode & 0o777).toBe(0o600);
+    // NTFS has no POSIX permission bits.
+    if (process.platform !== 'win32') {
+      expect(stat.mode & 0o777).toBe(0o600);
+    }
     expect((await fs.readdir(allowedRoot)).filter((name) => name.startsWith('.agy-acp-tmp'))).toEqual(
       [],
     );

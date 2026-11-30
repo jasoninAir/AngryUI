@@ -11,8 +11,11 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 async function evalModule(expression: string): Promise<unknown> {
   const { execFile } = await import('node:child_process');
   const { promisify } = await import('node:util');
+  const { pathToFileURL } = await import('node:url');
   const mod = path.join(REPO_ROOT, 'packages', 'server', 'bin', 'lib', 'linux-provider.mjs');
-  const script = `import(${JSON.stringify(mod)}).then((m) => process.stdout.write(JSON.stringify(${expression})))`;
+  // `import()` reads a specifier as a URL, so an absolute Windows path would be
+  // taken as the scheme "c:" — it has to be a file URL.
+  const script = `import(${JSON.stringify(pathToFileURL(mod).href)}).then((m) => process.stdout.write(JSON.stringify(${expression})))`;
   const { stdout } = await promisify(execFile)(process.execPath, ['-e', script], {
     encoding: 'utf8',
   });
@@ -29,7 +32,7 @@ async function unitStatus(stdout: string): Promise<unknown> {
   return evalModule(`m.parseUnitStatus(${JSON.stringify(stdout)})`);
 }
 
-describe('busLooksUnavailable', () => {
+describe.skipIf(process.platform === 'win32')('busLooksUnavailable', () => {
   it('detects a container where systemd is not PID 1', async () => {
     expect(
       await busUnavailable({
@@ -73,7 +76,7 @@ describe('busLooksUnavailable', () => {
   });
 });
 
-describe('parseUnitStatus', () => {
+describe.skipIf(process.platform === 'win32')('parseUnitStatus', () => {
   it('reads a running unit', async () => {
     expect(await unitStatus('ActiveState=active\nSubState=running\nMainPID=4242\n')).toEqual({
       active: 'active',

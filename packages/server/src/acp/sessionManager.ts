@@ -1216,6 +1216,13 @@ export class SessionManager {
           // (`queue` / `interrupt` remain available in the error state). The
           // queue is cleared when the session is recovered or the worker exits.
           activeWorker.inFlight = null;
+          // The worker exiting reports why it died ("exited with code 42");
+          // the transport only knows that the connection closed. Whichever
+          // arrives first, the specific reason has to survive, so a generic
+          // close error never replaces a reason that is already recorded.
+          if (this.hub.getSnapshot(sessionId)?.error) {
+            return;
+          }
           this.hub.publish(sessionId, {
             type: 'session_error',
             message: err instanceof Error ? err.message : String(err),

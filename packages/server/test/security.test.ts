@@ -256,11 +256,16 @@ describe('assertPathWithinRoots', () => {
       );
     });
 
-    it('treats the filesystem root as an allowed root for any path', async () => {
-      // On macOS `/etc` is a symlink to `/private/etc`, so compare against the realpath.
-      const realEtc = await fs.realpath('/etc');
-      await expect(assertPathWithinRoots('/etc', [path.sep])).resolves.toBe(realEtc);
-    });
+    it.skipIf(process.platform === 'win32')(
+      'treats the filesystem root as an allowed root for any path',
+      async () => {
+        // On macOS `/etc` is a symlink to `/private/etc`, so compare against
+        // the realpath. Windows has no single filesystem root, so the check
+        // does not apply there.
+        const realEtc = await fs.realpath('/etc');
+        await expect(assertPathWithinRoots('/etc', [path.sep])).resolves.toBe(realEtc);
+      },
+    );
   });
 
   describe('input validation', () => {

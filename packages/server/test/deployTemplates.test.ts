@@ -45,14 +45,18 @@ describe('deploy templates', () => {
   });
 });
 
-describe('rendered systemd unit', () => {
+describe.skipIf(process.platform === 'win32')('rendered systemd unit', () => {
   /** Renders the unit the way `agy-acp install` does on Linux. */
   async function render(repoRoot: string): Promise<string> {
     const { execFile } = await import('node:child_process');
     const { promisify } = await import('node:util');
-    const script = `import(${JSON.stringify(
+    const { pathToFileURL } = await import('node:url');
+    // `import()` reads a specifier as a URL, so an absolute Windows path would
+    // be taken as the scheme "c:" — it has to be a file URL.
+    const mod = pathToFileURL(
       path.join(REPO_ROOT, 'packages', 'server', 'bin', 'lib', 'linux-provider.mjs'),
-    )}).then((m) => process.stdout.write(m.renderUnit(${JSON.stringify(repoRoot)})))`;
+    ).href;
+    const script = `import(${JSON.stringify(mod)}).then((m) => process.stdout.write(m.renderUnit(${JSON.stringify(repoRoot)})))`;
     const { stdout } = await promisify(execFile)(process.execPath, ['-e', script], {
       encoding: 'utf8',
     });

@@ -79,7 +79,7 @@ describe('findExecutable', () => {
     expect(findExecutable('definitely-not-here', { env: { PATH: '' } })).toBeNull();
   });
 
-  it('ignores a candidate that is not executable', () => {
+  it.skipIf(process.platform === 'win32')('ignores a candidate that is not executable', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-noexec-'));
     const file = path.join(dir, 'weather-cli');
     fs.writeFileSync(file, 'not executable');

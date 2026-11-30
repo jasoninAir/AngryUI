@@ -12,8 +12,10 @@ jobs:
       fail-fast: false
       matrix:
         # The service ships macOS-first code paths (launchd, keychain, PTY
-        # probe) with Linux fallbacks, so both platforms are exercised.
-        os: [ubuntu-latest, macos-latest]
+        # probe) with Linux and Windows fallbacks, so every platform is
+        # exercised. The Windows runner is a real NTFS machine, which is the
+        # only place the path-security rules can be proven.
+        os: [ubuntu-latest, macos-latest, windows-latest]
         node: ['20.x', '22.x']
     runs-on: ${{ matrix.os }}
     steps:
