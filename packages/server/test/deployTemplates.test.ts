@@ -45,6 +45,43 @@ describe('deploy templates', () => {
   });
 });
 
+describe('Windows service templates', () => {
+  const WINSW = path.join(REPO_ROOT, 'deploy', 'windows', 'agy-acp.winsw.xml');
+  const INSTALLER = path.join(REPO_ROOT, 'deploy', 'windows', 'install-service.ps1');
+
+  it('the WinSW descriptor carries no machine-specific paths', () => {
+    const template = fs.readFileSync(WINSW, 'utf8');
+    expect(template).not.toMatch(/\/Users\/[a-z]/i);
+    expect(template).not.toMatch(/myprojects/);
+    expect(template).toContain('YOUR_REPO_ROOT');
+    expect(template).toContain('YOUR_NODE_BIN');
+    expect(template).toContain('YOUR_LOG_DIR');
+  });
+
+  it('the WinSW descriptor does not default to LocalSystem', () => {
+    const template = fs.readFileSync(WINSW, 'utf8');
+    expect(template).not.toMatch(/NT AUTHORITY\\(LocalSystem|SYSTEM)/i);
+    expect(template).toContain('<serviceaccount>');
+    expect(template).toContain('YOUR_SERVICE_ACCOUNT');
+  });
+
+  it('the installer refuses to run the console as LocalSystem', () => {
+    const script = fs.readFileSync(INSTALLER, 'utf8');
+    // The check must exist; a bare template without it could elevate the
+    // console to the most privileged account on the machine.
+    expect(script).toMatch(/LocalSystem|SYSTEM/);
+    expect(script).toMatch(/throw|exit 1/);
+    expect(script).not.toMatch(/\/Users\/[a-z]/i);
+  });
+
+  it('the installer fills every placeholder', () => {
+    const script = fs.readFileSync(INSTALLER, 'utf8');
+    for (const placeholder of ['YOUR_REPO_ROOT', 'YOUR_NODE_BIN', 'YOUR_LOG_DIR', 'YOUR_SERVICE_ACCOUNT']) {
+      expect(script).toContain(placeholder);
+    }
+  });
+});
+
 describe.skipIf(process.platform === 'win32')('rendered systemd unit', () => {
   /** Renders the unit the way `agy-acp install` does on Linux. */
   async function render(repoRoot: string): Promise<string> {

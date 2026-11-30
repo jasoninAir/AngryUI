@@ -122,6 +122,7 @@ export async function readCliTokenState() {
 export function secretStoreLabel() {
   if (process.platform === 'darwin') return 'macOS 钥匙串';
   if (process.platform === 'linux') return 'Secret Service (secret-tool)';
+  if (process.platform === 'win32') return 'Windows 凭据管理器';
   return '系统密钥环';
 }
 

@@ -8,6 +8,7 @@ import {
 } from './config/configStore.js';
 import { detectPortConflict, formatPortConflict } from './config/portGuard.js';
 import { rankAccessibleAddresses } from './platform/networkAddresses.js';
+import { startServiceLog } from './platform/serviceLog.js';
 import { DiffArtifactService } from './diff/diffArtifactService.js';
 import { createHttpWsGateway } from './gateway/httpWsGateway.js';
 import { SessionEventHub } from './hub/sessionEventHub.js';
@@ -29,6 +30,9 @@ function collectAccessibleUrls(host: string, port: number): string[] {
 
 async function main(): Promise<void> {
   const cliArgs = parseCliArgs(process.argv.slice(2));
+  // Task Scheduler starts the console without a terminal or a journal, so the
+  // supervised service keeps its own log and pid file from inside the process.
+  if (cliArgs.logDir) startServiceLog({ logDir: cliArgs.logDir });
   const configStore = new ConfigStore(cliArgs.configPath);
   const fileConfig = await configStore.load();
   const runtimeConfig = resolveRuntimeConfig(cliArgs, process.env, fileConfig);

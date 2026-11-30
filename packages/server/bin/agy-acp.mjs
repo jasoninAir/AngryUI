@@ -20,6 +20,7 @@ import * as fs from 'node:fs/promises';
 import { c, cmdBuild, padDisplay, REPO_ROOT } from './lib/shared.mjs';
 import { DarwinLaunchdProvider } from './lib/darwin-provider.mjs';
 import { LinuxSystemdProvider } from './lib/linux-provider.mjs';
+import { WindowsServiceProvider } from './lib/windows-provider.mjs';
 import { cmdDoctor } from './lib/doctor.mjs';
 import {
   CLI_TOKEN_FILE,
@@ -31,9 +32,10 @@ import {
 } from './lib/credentials.mjs';
 
 /** Picks the service supervisor for this platform. */
-function selectProvider() {
+function selectProvider(args) {
   if (process.platform === 'darwin') return new DarwinLaunchdProvider();
   if (process.platform === 'linux') return new LinuxSystemdProvider();
+  if (process.platform === 'win32') return new WindowsServiceProvider(args);
   return null;
 }
 
@@ -123,7 +125,7 @@ async function main() {
     process.exit(1);
   }
 
-  const provider = selectProvider();
+  const provider = selectProvider(args);
   if (!provider) {
     console.error(c.red(`✗ 当前平台 (${process.platform}) 暂不支持服务管理。`));
     console.error(c.dim('  npm start 仍可在前台运行服务。'));

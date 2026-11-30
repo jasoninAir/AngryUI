@@ -1,0 +1,31 @@
+<!--
+  WinSW descriptor for the optional administrator-installed service.
+
+  Copy this file next to `agy-acp.exe` (a renamed WinSW binary) and fill in
+  the placeholders, or let deploy/windows/install-service.ps1 do it:
+
+    .\install-service.ps1 -RepoRoot C:\src\agy_acp -ServiceAccount ".\agy"
+
+  A dedicated account is required on purpose: running the console as
+  LocalSystem would give every tool it spawns machine-wide privileges.
+  Set YOUR_SERVICE_PASSWORD to the account password and delete the element
+  for a built-in account such as NT AUTHORITY\LocalService.
+-->
+<service>
+  <id>agy-acp</id>
+  <name>agy-acp (Antigravity ACP web console)</name>
+  <description>AngryUI — Antigravity ACP web console</description>
+  <executable>YOUR_NODE_BIN</executable>
+  <arguments>YOUR_REPO_ROOT\packages\server\dist\index.js --log-dir YOUR_LOG_DIR</arguments>
+  <workingdirectory>YOUR_REPO_ROOT</workingdirectory>
+  <startmode>Automatic</startmode>
+  <onfailure action="restart" delay="10 sec"/>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>3</keepFiles>
+  </log>
+  <serviceaccount>
+    <username>YOUR_SERVICE_ACCOUNT</username>
+    <password>YOUR_SERVICE_PASSWORD</password>
+  </serviceaccount>
+</service>

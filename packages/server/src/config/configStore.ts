@@ -281,6 +281,8 @@ export interface CliArgs {
   host?: string;
   port?: number;
   configPath?: string;
+  /** Redirect stdout/stderr to a rotating file (used by the Windows service). */
+  logDir?: string;
 }
 
 function parsePort(raw: string, source: string): number {
@@ -311,6 +313,10 @@ export function parseCliArgs(argv: string[]): CliArgs {
       result.configPath = argv[++i];
     } else if (arg.startsWith('--config=')) {
       result.configPath = arg.slice('--config='.length);
+    } else if (arg === '--log-dir' && i + 1 < argv.length) {
+      result.logDir = argv[++i];
+    } else if (arg.startsWith('--log-dir=')) {
+      result.logDir = arg.slice('--log-dir='.length);
     }
   }
   return result;
