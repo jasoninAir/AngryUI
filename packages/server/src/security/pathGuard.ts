@@ -1,5 +1,7 @@
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs/promises';
+import { realpath } from 'node:fs';
+import { promisify } from 'node:util';
 import * as path from 'node:path';
 import {
   BinaryFileError,
@@ -9,8 +11,13 @@ import {
   SecurityError,
   ValidationError,
 } from '../errors.js';
+import { renameWithRetry } from '../platform/atomicFile.js';
+import { isPathWithinRoot, pathSafetyProblems } from '../platform/pathCompat.js';
 
 const SESSION_ID_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
+
+/** `fs.realpath.native` is the platform's own resolver; the promise API has no native variant. */
+const realpathNative = promisify(realpath.native);
 
 /** Validates a session ID against safe identifier characters (blocks path traversal). */
 export function validateSessionId(sessionId: string): string {
@@ -20,12 +27,21 @@ export function validateSessionId(sessionId: string): string {
   return sessionId;
 }
 
-function isWithinRoot(candidate: string, root: string): boolean {
-  if (candidate === root) {
-    return true;
-  }
-  const prefix = root === path.sep ? root : `${root}${path.sep}`;
-  return candidate.startsWith(prefix);
+/**
+ * Resolves a path the way the platform sees it.
+ *
+ * `realpath.native` is the Windows implementation, which expands 8.3 short
+ * names (`PROGRA~1`) and follows junctions to their real target. The plain
+ * `realpath` resolves them the same way on POSIX.
+ */
+async function realpathOf(target: string): Promise<string> {
+  return realpathNative(target);
+}
+
+/** NTFS reports a junction's target with this prefix, which is not a path. */
+function stripDevicePrefix(target: string): string {
+  // The prefix is a single backslash, two question marks and a backslash.
+  return target.startsWith('\\??\\') ? target.slice(4) : target;
 }
 
 async function resolveExistingRoots(allowedRoots: string[]): Promise<string[]> {
@@ -36,7 +52,7 @@ async function resolveExistingRoots(allowedRoots: string[]): Promise<string[]> {
   for (const root of allowedRoots) {
     if (!root || root.includes('\0')) continue;
     try {
-      const real = await fs.realpath(root);
+      const real = stripDevicePrefix(await realpathOf(root));
       resolved.push(real);
     } catch {
       // Ignore non-existent configured roots
@@ -57,8 +73,8 @@ async function resolveAncestorWithinRoots(
 
   while (true) {
     try {
-      const realAncestor = await fs.realpath(cursor);
-      const allowed = resolvedRoots.some((root) => isWithinRoot(realAncestor, root));
+      const realAncestor = stripDevicePrefix(await realpathOf(cursor));
+      const allowed = resolvedRoots.some((root) => isPathWithinRoot(realAncestor, root));
       if (!allowed) {
         throw new SecurityError('Target path escapes allowed root directories');
       }
@@ -114,12 +130,21 @@ export async function assertPathWithinRoots(
     throw new SecurityError('Path contains NUL byte');
   }
 
+  // A path that reaches outside the allowlist through a Windows-only trick
+  // (an alternate data stream, a reserved device, a trailing dot) has to be
+  // rejected before it is resolved, because resolving it would quietly turn
+  // it into a different, allowed path.
+  const problems = pathSafetyProblems(targetPath);
+  if (problems.length > 0) {
+    throw new SecurityError(`Path is not allowed on this platform: ${problems.join(', ')}`);
+  }
+
   const resolvedRoots = await resolveExistingRoots(allowedRoots);
   const candidateAbs = path.resolve(targetPath);
 
   try {
-    const resolvedTarget = await fs.realpath(candidateAbs);
-    const allowed = resolvedRoots.some((root) => isWithinRoot(resolvedTarget, root));
+    const resolvedTarget = stripDevicePrefix(await realpathOf(candidateAbs));
+    const allowed = resolvedRoots.some((root) => isPathWithinRoot(resolvedTarget, root));
     if (!allowed) {
       throw new SecurityError('Target path is outside allowed roots');
     }
@@ -273,7 +298,7 @@ export async function writeSafeTextFile(
     } finally {
       await handle.close();
     }
-    await fs.rename(tmpPath, resolvedPath);
+    await renameWithRetry(tmpPath, resolvedPath);
   } catch (err) {
     await fs.unlink(tmpPath).catch(() => {});
     throw err;
