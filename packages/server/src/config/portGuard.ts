@@ -57,7 +57,7 @@ async function findListeningPid(port: number): Promise<{ pid: number | null; hol
   const args = ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-Fpc'];
   for (const lsof of ['/usr/sbin/lsof', '/usr/bin/lsof', 'lsof']) {
     try {
-      const { stdout } = await execFileAsync(lsof, args, { timeout: 5000, encoding: 'utf8' });
+      const { stdout } = await execFileAsync(lsof, args, { timeout: 5000, encoding: 'utf8', windowsHide: true });
       const pid = Number(stdout.match(/^p(\d+)/m)?.[1] ?? 0);
       const command = stdout.match(/^c(\S+)/m)?.[1] ?? null;
       return { pid: pid || null, holder: command ? `${command} (pid ${pid})` : null };
@@ -98,7 +98,7 @@ async function findLaunchdLabel(pid: number | null): Promise<string | null> {
     const { stdout } = await execFileAsync(
       'launchctl',
       ['print', `gui/${uid}/${LAUNCHD_LABEL}`],
-      { timeout: 5000 },
+      { timeout: 5000, windowsHide: true },
     );
     const agentPid = Number(stdout.match(/^\s*pid = (\d+)/m)?.[1] ?? 0);
     return agentPid && agentPid === pid ? LAUNCHD_LABEL : null;
@@ -117,7 +117,7 @@ async function findSystemdUnit(pid: number | null): Promise<string | null> {
     const { stdout } = await execFileAsync(
       'systemctl',
       ['--user', 'show', '-p', 'MainPID', SYSTEMD_UNIT],
-      { timeout: 5000, encoding: 'utf8' },
+      { timeout: 5000, encoding: 'utf8', windowsHide: true },
     );
     const agentPid = Number(stdout.match(/MainPID=(\d+)/)?.[1] ?? 0);
     return agentPid && agentPid === pid ? SYSTEMD_UNIT : null;
