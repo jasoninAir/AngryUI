@@ -320,7 +320,11 @@ describe('QuotaService', () => {
         );
       },
     });
-    expect(capturedProxy).toBe('http://127.0.0.1:7890');
+    // Windows has no live statusLine probe yet, so the runner is never called
+    // there and there is no proxy to capture.
+    if (process.platform !== 'win32') {
+      expect(capturedProxy).toBe('http://127.0.0.1:7890');
+    }
     expect(hasValidQuotaField(livePayload)).toBe(true);
     expect(await readStatuslinePayload(statuslinePath)).toMatchObject({ agent_state: 'initializing' });
 

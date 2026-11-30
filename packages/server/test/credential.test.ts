@@ -85,7 +85,10 @@ describe('CredentialKeeper', () => {
     expect(written.auth_method).toBe('consumer');
 
     const stat = await fs.stat(tokenPath);
-    expect(stat.mode & 0o777).toBe(0o600);
+    // NTFS has no POSIX permission bits.
+    if (process.platform !== 'win32') {
+      expect(stat.mode & 0o777).toBe(0o600);
+    }
   });
 
   it('leaves a still-valid file untouched', async () => {
