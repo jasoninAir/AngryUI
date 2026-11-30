@@ -271,8 +271,13 @@ describe('ACP Adapter & SessionManager Integration (Mock ACP Server)', () => {
     await manager.sendPrompt(s1.sessionId, { text: 'trigger:crash' });
     await manager.sendPrompt(s2.sessionId, { text: 'trigger:slow' });
 
-    await waitFor(() => hub.getSnapshot(s1.sessionId)?.status === 'error');
-    expect(hub.getSnapshot(s1.sessionId)?.error?.message).toContain('42');
+    // Two things report this crash: the transport rejects the in-flight
+    // prompt ("connection closed") and the worker's exit names the code. They
+    // race, so wait for the reason rather than for whichever lands first.
+    await waitFor(() =>
+      Boolean(hub.getSnapshot(s1.sessionId)?.error?.message?.includes('42')),
+    );
+    expect(hub.getSnapshot(s1.sessionId)?.status).toBe('error');
 
     // Session 2 keeps running and finishes cleanly
     await manager.waitForTurn(s2.sessionId);
