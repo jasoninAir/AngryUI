@@ -9,7 +9,6 @@ import { findPythonBinPath, resolveAgyBinPath } from '../platform/executable.js'
 import {
   buildCaptureScript,
   runConptyProbe,
-  shortPath,
   supportsConpty,
 } from '../platform/windowsConpty.js';
 import { spawnSpecFor } from '../platform/windowsShim.js';
@@ -181,10 +180,9 @@ export async function installStatuslineCommand(options: {
     await fs.writeFile(script, scriptSource, { encoding: 'utf8', mode: 0o700 });
     const batchPath = DUMP_BATCH_PATH();
     await fs.writeFile(batchPath, batch, { encoding: 'ascii', mode: 0o700 });
-    // The command has to reach the CLI as one token, so it is the 8.3 name of
-    // the batch file: a short path has no spaces.
-    const short = shortPath(batchPath);
-    command = /\s/.test(short) ? `"${batchPath}"` : short;
+    // Quoted because the home directory may contain a space. The live probe
+    // does not depend on this hook: it writes its own short-path command.
+    command = `"${batchPath}"`;
   } else {
     await fs.writeFile(script, buildFilteredDumpScript(payloadPath), {
       encoding: 'utf8',
