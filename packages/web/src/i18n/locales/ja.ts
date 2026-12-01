@@ -276,7 +276,7 @@ export const ja = {
   'settings.globalPromptOpen': 'グローバルプロンプトを表示 / 編集',
   'settings.globalPromptCreate': 'グローバルプロンプトを作成',
   'settings.globalPromptBack': '設定に戻る',
-  'settings.globalPromptMissing': '~/.gemini/GEMINI.md はまだ作成されていません。',
+  'settings.globalPromptMissing': '~/.gemini/config/GEMINI.md はまだ作成されていません。',
   'settings.minutes': '{count} 分',
   'settings.unknown': '不明',
   'settings.skipAll': 'すべてのセッションで承認をスキップ',

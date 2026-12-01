@@ -277,7 +277,7 @@ export const fr = {
   'settings.globalPromptOpen': 'Voir / modifier le prompt global',
   'settings.globalPromptCreate': 'Créer le prompt global',
   'settings.globalPromptBack': 'Retour aux paramètres',
-  'settings.globalPromptMissing': '~/.gemini/GEMINI.md n’existe pas encore.',
+  'settings.globalPromptMissing': '~/.gemini/config/GEMINI.md n’existe pas encore.',
   'settings.minutes': '{count} min',
   'settings.unknown': 'Inconnu',
   'settings.skipAll': 'Ignorer l’approbation pour toutes les sessions',

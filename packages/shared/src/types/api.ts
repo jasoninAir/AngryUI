@@ -334,7 +334,7 @@ export interface McpServersResponse {
   error?: string;
 }
 
-/** Global agent prompt file (`~/.gemini/GEMINI.md`) metadata and contents. */
+/** Global agent prompt file (`~/.gemini/config/GEMINI.md`) metadata and contents. */
 export interface GlobalPromptResponse {
   path: string;
   exists: boolean;

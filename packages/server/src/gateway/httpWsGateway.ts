@@ -382,7 +382,7 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
   });
 
   const globalPromptPath =
-    deps.globalPromptPath ?? path.join(os.homedir(), '.gemini', 'GEMINI.md');
+    deps.globalPromptPath ?? path.join(os.homedir(), '.gemini', 'config', 'GEMINI.md');
   const globalPromptRoot = path.dirname(globalPromptPath);
 
   app.get('/api/prompts/global', async (c) => {

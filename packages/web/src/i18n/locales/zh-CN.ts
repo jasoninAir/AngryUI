@@ -272,7 +272,7 @@ export const zhCN = {
   'settings.globalPromptOpen': '查看 / 编辑全局提示词',
   'settings.globalPromptCreate': '创建全局提示词',
   'settings.globalPromptBack': '返回设置',
-  'settings.globalPromptMissing': '当前尚未创建 ~/.gemini/GEMINI.md。',
+  'settings.globalPromptMissing': '当前尚未创建 ~/.gemini/config/GEMINI.md。',
   'settings.minutes': '{count} 分钟',
   'settings.unknown': '未知',
   'settings.skipAll': '所有会话免审批',

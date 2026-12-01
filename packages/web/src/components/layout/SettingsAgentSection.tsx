@@ -402,7 +402,7 @@ export function SettingsAgentSection() {
           {promptOpen && globalPrompt && (
             <div className="flex h-full flex-col p-4">
               <FileViewer
-                relativePath={globalPrompt.path || '~/.gemini/GEMINI.md'}
+                relativePath={globalPrompt.path || '~/.gemini/config/GEMINI.md'}
                 size={globalPrompt.size}
                 hash={globalPrompt.hash || undefined}
                 editable={true}

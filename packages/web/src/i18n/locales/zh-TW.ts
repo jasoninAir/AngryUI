@@ -271,7 +271,7 @@ export const zhTW = {
   'settings.globalPromptOpen': '檢視 / 編輯全域提示詞',
   'settings.globalPromptCreate': '建立全域提示詞',
   'settings.globalPromptBack': '返回設定',
-  'settings.globalPromptMissing': '目前尚未建立 ~/.gemini/GEMINI.md。',
+  'settings.globalPromptMissing': '目前尚未建立 ~/.gemini/config/GEMINI.md。',
   'settings.minutes': '{count} 分鐘',
   'settings.unknown': '未知',
   'settings.skipAll': '所有工作階段免核准',
