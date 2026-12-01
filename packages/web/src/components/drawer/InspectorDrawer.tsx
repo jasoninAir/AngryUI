@@ -611,7 +611,7 @@ export function InspectorDrawer() {
 
   const TABS = [
     { id: 'outline', label: t('inspector.outline'), Icon: ListTree },
-    { id: 'skills', label: t('skills.title'), Icon: Sparkles },
+    { id: 'skills', label: t('skills.tab'), Icon: Sparkles },
     { id: 'artifacts', label: t('inspector.artifacts'), Icon: Package },
     { id: 'files', label: t('inspector.files'), Icon: FolderTree },
     { id: 'changes', label: t('inspector.changes'), Icon: FileDiff },

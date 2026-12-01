@@ -6,6 +6,7 @@ import type {
   FileWriteResponse,
   HealthResponse,
   ListDirsResponse,
+  McpServersResponse,
   QuotaSnapshot,
   SearchFilesResponse,
   SessionActionResponse,
@@ -120,6 +121,10 @@ export const api = {
   listSkills(workspaceId?: string): Promise<SkillsListResponse> {
     const query = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : '';
     return requestJson<SkillsListResponse>(`/api/skills${query}`);
+  },
+
+  listMcpServers(): Promise<McpServersResponse> {
+    return requestJson<McpServersResponse>('/api/mcp');
   },
 
   toggleSkill(path: string, enabled: boolean, workspaceId?: string): Promise<SkillToggleResponse> {

@@ -25,6 +25,7 @@ import type { DiffArtifactService } from '../diff/diffArtifactService.js';
 import { AppError, NotFoundError, SecurityError, ValidationError } from '../errors.js';
 import type { SessionEventHub, WsClientSink } from '../hub/sessionEventHub.js';
 import type { QuotaService } from '../quota/quotaService.js';
+import { McpRegistry } from '../mcp/mcpRegistry.js';
 import { SkillRegistry } from '../skills/skillRegistry.js';
 import { assertPathWithinRoots, validateSessionId } from '../security/pathGuard.js';
 import type { WorkspaceRegistry } from '../workspace/workspaceRegistry.js';
@@ -39,6 +40,8 @@ export interface HttpWsGatewayDeps {
   quotaService?: QuotaService;
   /** Optional: a registry is created from workspaceRegistry when absent. */
   skillRegistry?: SkillRegistry;
+  /** Optional: the MCP servers of the CLI config; read-only. */
+  mcpRegistry?: McpRegistry;
   staticDir?: string;
 }
 
@@ -294,6 +297,7 @@ const PWA_CSP =
 export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
   const app = new Hono();
   const skillRegistry = deps.skillRegistry ?? new SkillRegistry(deps.workspaceRegistry);
+  const mcpRegistry = deps.mcpRegistry ?? new McpRegistry();
   const staticDir =
     deps.staticDir ?? path.resolve(CURRENT_DIR, '..', '..', '..', 'web', 'dist');
 
@@ -363,6 +367,12 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
 
   // Skills: ACP only reports which commands an agent exposes, so the console
   // manages the skill directories on disk (park a skill by renaming it).
+  // The MCP servers the agent loads by itself. The console only shows them:
+  // supplying them again on session/new would start a second copy.
+  app.get('/api/mcp', async (c) => {
+    return c.json(await mcpRegistry.list());
+  });
+
   app.get('/api/skills', async (c) => {
     const workspaceId = c.req.query('workspaceId') || undefined;
     const skills = await skillRegistry.list(workspaceId);

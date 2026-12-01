@@ -317,3 +317,19 @@ export interface FileWriteResponse {
 }
 
 export type { AgyConfig, ServerConfig };
+
+/** One MCP server the Antigravity CLI is configured with. */
+export interface McpServerInfo {
+  name: string;
+  type: 'stdio' | 'http' | 'sse';
+  /** The command line of a stdio server, the URL of an http or sse one. */
+  target: string;
+}
+
+export interface McpServersResponse {
+  servers: McpServerInfo[];
+  /** The file the list was read from. */
+  configPath: string;
+  /** Why the list could not be read, when it could not. */
+  error?: string;
+}
