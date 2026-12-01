@@ -245,6 +245,20 @@ export interface SafeTextWriteOptions {
   maxBytes?: number;
   /** sha256 of the content the client last read; the write is rejected when the file changed since. */
   baseHash?: string;
+  /** Keeps the line ending the file already uses instead of the one the editor sent. */
+  preserveLineEnding?: boolean;
+}
+
+/**
+ * Rewrites the content to the line ending the file already uses.
+ *
+ * A browser textarea normalises CRLF to LF, so saving a Windows file would
+ * rewrite every single line and bury the real change in a whole-file diff.
+ */
+export function matchLineEnding(existing: Buffer, content: string): string {
+  if (!existing.includes('\r\n')) return content;
+  if (content.includes('\r\n')) return content;
+  return content.replace(/\n/g, '\r\n');
 }
 
 export interface SafeTextWriteResult {
@@ -274,16 +288,22 @@ export async function writeSafeTextFile(
     throw new ValidationError('Target path is not a regular file');
   }
 
-  const buf = Buffer.from(content, 'utf8');
-  if (buf.length > maxBytes) {
-    throw new FileTooLargeError(`File exceeds ${maxBytes} bytes limit (${buf.length} bytes)`);
-  }
+  const existing = options?.baseHash || options?.preserveLineEnding
+    ? await fs.readFile(resolvedPath)
+    : null;
 
-  if (options?.baseHash) {
-    const current = await fs.readFile(resolvedPath);
-    if (hashContent(current) !== options.baseHash) {
+  if (options?.baseHash && existing) {
+    if (hashContent(existing) !== options.baseHash) {
       throw new ConflictError('File was modified outside of this session; reload before saving');
     }
+  }
+
+  const text = options?.preserveLineEnding && existing
+    ? matchLineEnding(existing, content)
+    : content;
+  const buf = Buffer.from(text, 'utf8');
+  if (buf.length > maxBytes) {
+    throw new FileTooLargeError(`File exceeds ${maxBytes} bytes limit (${buf.length} bytes)`);
   }
 
   const tmpPath = path.join(

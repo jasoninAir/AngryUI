@@ -366,7 +366,11 @@ export class DiffArtifactService {
         };
       }
       const text = buf.toString('utf8');
-      const rawLines = text === '' ? [] : text.split('\n');
+      // Git strips the CR of a CRLF line, so the synthetic diff has to as
+      // well; otherwise every line of a Windows file looks changed.
+      const rawLines = (text === '' ? [] : text.split('\n')).map((l) =>
+        l.endsWith('\r') ? l.slice(0, -1) : l,
+      );
       if (text.endsWith('\n') && rawLines.length > 0) {
         rawLines.pop();
       }
@@ -660,6 +664,7 @@ export class DiffArtifactService {
     const result = await writeSafeTextFile(resolvedPath, [sessionRootReal], content, {
       maxBytes: MAX_ARTIFACT_BYTES,
       baseHash,
+      preserveLineEnding: true,
     });
 
     return {

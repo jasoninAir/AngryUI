@@ -215,3 +215,53 @@ describe('DiffArtifactService.writeArtifact', () => {
     ).rejects.toBeInstanceOf(SecurityError);
   });
 });
+
+describe('line endings', () => {
+  let tmpRoot: string;
+  let allowedRoot: string;
+
+  beforeEach(async () => {
+    tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'agy-acp-eol-test-'));
+    allowedRoot = path.join(tmpRoot, 'allowed');
+    await fs.mkdir(allowedRoot, { recursive: true });
+  });
+
+  afterEach(async () => {
+    await fs.rm(tmpRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  });
+
+  it('keeps the CRLF ending of a Windows file when the editor sends LF', async () => {
+    const target = path.join(allowedRoot, 'windows.ts');
+    await fs.writeFile(target, 'const a = 1;\r\nconst b = 2;\r\n');
+
+    await writeSafeTextFile(target, [allowedRoot], 'const a = 1;\nconst b = 3;\n', {
+      preserveLineEnding: true,
+    });
+
+    expect(await fs.readFile(target, 'utf8')).toBe('const a = 1;\r\nconst b = 3;\r\n');
+  });
+
+  it('keeps the LF ending of a Unix file', async () => {
+    const target = path.join(allowedRoot, 'unix.ts');
+    await fs.writeFile(target, 'const a = 1;\n');
+
+    await writeSafeTextFile(target, [allowedRoot], 'const a = 2;\n', {
+      preserveLineEnding: true,
+    });
+
+    expect(await fs.readFile(target, 'utf8')).toBe('const a = 2;\n');
+  });
+
+  it('rejects a stale hash even when the line ending is preserved', async () => {
+    const target = path.join(allowedRoot, 'stale.ts');
+    await fs.writeFile(target, 'a\r\n');
+
+    await expect(
+      writeSafeTextFile(target, [allowedRoot], 'b\n', {
+        baseHash: hashContent('something else'),
+        preserveLineEnding: true,
+      }),
+    ).rejects.toBeInstanceOf(ConflictError);
+    expect(await fs.readFile(target, 'utf8')).toBe('a\r\n');
+  });
+});

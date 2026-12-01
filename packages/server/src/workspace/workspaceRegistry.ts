@@ -887,6 +887,7 @@ export class WorkspaceRegistry {
     const result = await writeSafeTextFile(resolvedAbs, [selected.realPath], content, {
       maxBytes: MAX_PREVIEW_BYTES,
       baseHash,
+      preserveLineEnding: true,
     });
 
     return {

@@ -287,3 +287,25 @@ describe('DiffArtifactService', () => {
     expect(diff.diff).toContain('+export const a = 2;');
   });
 });
+
+describe('untracked files with CRLF endings', () => {
+  it('synthesizes a diff without the carriage returns', async () => {
+    const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'agy-acp-crlf-diff-'));
+    try {
+      const repoDir = path.join(tmpRoot, 'repo');
+      await fs.mkdir(repoDir);
+      await git(repoDir, ['init']);
+      await fs.writeFile(path.join(repoDir, 'windows.txt'), 'first\r\nsecond\r\n');
+
+      const service = new DiffArtifactService();
+      const diff = await service.getFileDiff(repoDir, 'windows.txt');
+
+      expect(diff.status).toBe('untracked');
+      expect(diff.diff).toContain('+first');
+      expect(diff.diff).toContain('+second');
+      expect(diff.diff).not.toContain('\r');
+    } finally {
+      await fs.rm(tmpRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  });
+});
