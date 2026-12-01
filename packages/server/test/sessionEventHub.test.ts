@@ -274,7 +274,7 @@ describe('SessionEventHub', () => {
   });
 
   it('counts one step per user prompt and per tool call', () => {
-    const hub = new SessionEventHub({ ringBufferCapacity: 20 });
+    const hub = new SessionEventHub({ ringBufferCapacity: 20, countSteps: true });
     hub.ensureSession({ sessionId: 's-steps', workspaceId: 'w1', cwd: '/repo' });
 
     hub.publish('s-steps', {
@@ -303,7 +303,7 @@ describe('SessionEventHub', () => {
   });
 
   it('keeps the persisted step count when the replay covers fewer steps', () => {
-    const hub = new SessionEventHub();
+    const hub = new SessionEventHub({ countSteps: true });
     hub.ensureSession({ sessionId: 's-replay', workspaceId: 'w1', cwd: '/repo' });
 
     hub.beginHydration('s-replay');
@@ -327,6 +327,24 @@ describe('SessionEventHub', () => {
     hub.publish('s-replay', { type: 'tool_call', toolCallId: 'tc1', title: 'Read', status: 'pending' });
     hub.endHydration('s-replay', { stepBaseline: 2 });
     expect(hub.getStepCount('s-replay')).toBe(2);
+  });
+
+  it('counts nothing while the step counting is switched off', () => {
+    const hub = new SessionEventHub();
+    hub.ensureSession({ sessionId: 's-off', workspaceId: 'w1', cwd: '/repo' });
+
+    hub.publish('s-off', {
+      type: 'user_message',
+      messageId: 'u1',
+      text: 'Inspect the project',
+      timestamp: '2026-12-01T10:00:00Z',
+    });
+    hub.publish('s-off', { type: 'tool_call', toolCallId: 'tc1', title: 'Read', status: 'pending' });
+
+    expect(hub.isStepCountingEnabled()).toBe(false);
+    expect(hub.getStepCount('s-off')).toBeUndefined();
+    const overview = hub.getOverview().find((item) => item.sessionId === 's-off');
+    expect(overview?.stepCount).toBeUndefined();
   });
 
   it('tracks hasCompletedWork and lastCompletedAt on turn completion and hydration', () => {

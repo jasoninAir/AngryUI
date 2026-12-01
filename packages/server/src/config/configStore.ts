@@ -52,6 +52,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   },
   sessionConfigs: {},
   sessionTitleOverrides: {},
+  features: { stepCountWarning: false },
 };
 
 function cloneDefaultConfig(): AppConfig {
@@ -72,6 +73,7 @@ function cloneDefaultConfig(): AppConfig {
     sessionDefaults: { ...DEFAULT_APP_CONFIG.sessionDefaults },
     sessionConfigs: {},
     sessionTitleOverrides: {},
+    features: { ...DEFAULT_APP_CONFIG.features },
   };
 }
 
@@ -138,6 +140,10 @@ function mergeWithDefaults(raw: Partial<AppConfig> | null | undefined): AppConfi
         typeof raw.agy?.dangerouslySkipPermissions === 'boolean'
           ? raw.agy.dangerouslySkipPermissions
           : defaults.agy.dangerouslySkipPermissions,
+      autoCompactOverride:
+        typeof raw.agy?.autoCompactOverride === 'string'
+          ? raw.agy.autoCompactOverride.trim()
+          : defaults.agy.autoCompactOverride,
     },
     quota: mergeQuotaConfig(raw.quota, defaults.quota!),
     workspaces: Array.isArray(raw.workspaces) ? raw.workspaces.map((w) => ({ ...w })) : [],
@@ -219,6 +225,12 @@ function mergeWithDefaults(raw: Partial<AppConfig> | null | undefined): AppConfi
           )
         : {},
     allowedRoots: Array.isArray(raw.allowedRoots) ? [...raw.allowedRoots] : undefined,
+    features: {
+      stepCountWarning:
+        typeof raw.features?.stepCountWarning === 'boolean'
+          ? raw.features.stepCountWarning
+          : defaults.features?.stepCountWarning ?? false,
+    },
   };
 }
 

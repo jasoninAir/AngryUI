@@ -22,6 +22,12 @@ export interface SessionHubHooks {
 export interface SessionEventHubOptions {
   ringBufferCapacity?: number;
   hooks?: SessionHubHooks;
+  /**
+   * Counts the steps of a session. Off by default: the console shows the
+   * context water level instead, and a count nobody reads must not cost a
+   * counter, a set of tool call ids or a write to the config file.
+   */
+  countSteps?: boolean;
 }
 
 /** O(1) push circular buffer retaining the newest `capacity` items. */
@@ -78,8 +84,8 @@ interface HubSessionState {
   subscribers: Set<WsClientSink>;
   hasCompletedWork: boolean;
   lastCompletedAt: string | null;
-  /** Cumulative steps (user prompts + tool calls) counted as events arrive. */
-  stepCount: number;
+  /** Cumulative steps (user prompts + tool calls); undefined while counting is off. */
+  stepCount: number | undefined;
   /** Tool call ids already counted, so a republished tool call is not counted twice. */
   countedToolCallIds: Set<string>;
 }
@@ -98,7 +104,7 @@ function toOverviewItem(state: HubSessionState): SessionOverviewItem {
     lastCompletedAt: state.lastCompletedAt,
     errorMessage: snapshot.error?.message,
     isAuthError: snapshot.error?.isAuthError,
-    stepCount: state.stepCount,
+    ...(state.stepCount !== undefined ? { stepCount: state.stepCount } : {}),
   };
 }
 
@@ -124,12 +130,14 @@ function overviewChanged(prev: SessionOverviewItem, next: SessionOverviewItem): 
 export class SessionEventHub {
   private readonly ringBufferCapacity: number;
   private readonly hooks: SessionHubHooks;
+  private readonly countSteps: boolean;
   private readonly sessions = new Map<string, HubSessionState>();
   private readonly overviewSubscribers = new Set<WsClientSink>();
 
   constructor(options?: SessionEventHubOptions) {
     this.ringBufferCapacity = options?.ringBufferCapacity ?? 2000;
     this.hooks = options?.hooks ?? {};
+    this.countSteps = options?.countSteps ?? false;
   }
 
   ensureSession(init: InitSnapshotParams): SessionSnapshot {
@@ -161,7 +169,7 @@ export class SessionEventHub {
       subscribers: new Set<WsClientSink>(),
       hasCompletedWork: false,
       lastCompletedAt: null,
-      stepCount: 0,
+      stepCount: this.countSteps ? 0 : undefined,
       countedToolCallIds: new Set<string>(),
     });
     this.broadcastOverview();
@@ -213,7 +221,7 @@ export class SessionEventHub {
     state.buffer.clear();
     // The replay recounts the steps from scratch; the persisted baseline is
     // merged back in when the hydration ends.
-    state.stepCount = 0;
+    state.stepCount = this.countSteps ? 0 : undefined;
     state.countedToolCallIds.clear();
     state.snapshot = {
       ...state.snapshot,
@@ -233,7 +241,9 @@ export class SessionEventHub {
     state.hydrating = false;
     // A replay that covers the whole transcript is authoritative; a truncated
     // one must not shrink the count the config file already remembers.
-    state.stepCount = Math.max(state.stepCount, options?.stepBaseline ?? 0);
+    if (state.stepCount !== undefined) {
+      state.stepCount = Math.max(state.stepCount, options?.stepBaseline ?? 0);
+    }
     // Normalize any assistant message left open during historical replay
     const messages = state.snapshot.messages.map((m, idx) =>
       idx === state.snapshot.messages.length - 1 && m.role === 'assistant' && !m.stopReason
@@ -356,6 +366,7 @@ export class SessionEventHub {
    * whether the tool call is new.
    */
   private countStep(state: HubSessionState, event: DomainEvent): void {
+    if (!this.countSteps || state.stepCount === undefined) return;
     if (event.type === 'user_message') {
       const last = state.snapshot.messages[state.snapshot.messages.length - 1];
       if (last && last.role === 'user' && last.id === event.messageId) return;
@@ -369,9 +380,14 @@ export class SessionEventHub {
     }
   }
 
-  /** Cumulative steps counted for one session; 0 when the session is unknown. */
-  getStepCount(sessionId: string): number {
-    return this.sessions.get(sessionId)?.stepCount ?? 0;
+  /** Cumulative steps counted for one session; undefined while counting is off. */
+  getStepCount(sessionId: string): number | undefined {
+    return this.sessions.get(sessionId)?.stepCount;
+  }
+
+  /** Whether the step counting is switched on at all. */
+  isStepCountingEnabled(): boolean {
+    return this.countSteps;
   }
 
   subscribeSession(

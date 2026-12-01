@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   IME_COMPOSITION_KEY_CODE,
   composerControls,
+  contextLevel,
   detectTrigger,
   filterCommands,
   isImeComposingEvent,
@@ -408,5 +409,24 @@ describe('resolveEnterSendMode', () => {
     expect(resolveEnterSendMode('running', false)).toBeNull();
     expect(resolveEnterSendMode('awaiting_permission', false)).toBeNull();
     expect(resolveEnterSendMode('error', false)).toBeNull();
+  });
+});
+
+describe('contextLevel', () => {
+  it('stays quiet while the context is small', () => {
+    expect(contextLevel(undefined)).toBe('ok');
+    expect(contextLevel(0)).toBe('ok');
+    expect(contextLevel(42_000)).toBe('ok');
+    expect(contextLevel(119_999)).toBe('ok');
+  });
+
+  it('warns from 120k tokens on', () => {
+    expect(contextLevel(120_000)).toBe('warn');
+    expect(contextLevel(179_999)).toBe('warn');
+  });
+
+  it('turns critical from 180k tokens on', () => {
+    expect(contextLevel(180_000)).toBe('critical');
+    expect(contextLevel(900_000)).toBe('critical');
   });
 });

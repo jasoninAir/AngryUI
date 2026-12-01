@@ -3,6 +3,7 @@ import {
   DEFAULT_IDLE_TIMEOUT_MINUTES,
   MAX_IDLE_TIMEOUT_MINUTES,
   MIN_IDLE_TIMEOUT_MINUTES,
+  parseAutoCompactOverride,
 } from '@agy-acp/shared';
 import { RefreshCw, ShieldOff } from 'lucide-react';
 import { useT } from '../../i18n';
@@ -11,6 +12,10 @@ import { M3Switch } from '../common/M3Switch';
 import { ScrollablePre } from '../markdown/ScrollablePre';
 
 /** The agent branch: permissions, defaults and the ACP connection details. */
+
+/** Shortcuts for the auto-compact threshold; the empty one is the CLI default. */
+const AUTO_COMPACT_PRESETS = ['', '200K', '300K', '500K', '30%'];
+
 export function SettingsAgentSection() {
   const t = useT();
   const health = useAppStore((s) => s.health);
@@ -19,6 +24,7 @@ export function SettingsAgentSection() {
   const setDangerouslySkipPermissions = useAppStore((s) => s.setDangerouslySkipPermissions);
   const setSessionDefaults = useAppStore((s) => s.setSessionDefaults);
   const setIdleTimeoutMinutes = useAppStore((s) => s.setIdleTimeoutMinutes);
+  const setAutoCompactOverride = useAppStore((s) => s.setAutoCompactOverride);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savingDefaults, setSavingDefaults] = useState(false);
@@ -32,11 +38,19 @@ export function SettingsAgentSection() {
   const [savingIdle, setSavingIdle] = useState(false);
   const [idleError, setIdleError] = useState<string | null>(null);
   const [idleSavedHint, setIdleSavedHint] = useState<string | null>(null);
+  const [compactDraft, setCompactDraft] = useState(() => health?.autoCompactOverride ?? '');
+  const [savingCompact, setSavingCompact] = useState(false);
+  const [compactError, setCompactError] = useState<string | null>(null);
+  const [compactSavedHint, setCompactSavedHint] = useState<string | null>(null);
 
   // The server owns the value; the field follows it whenever it changes.
   useEffect(() => {
     setIdleDraft(health?.configSummary.idleTimeoutMinutes ?? DEFAULT_IDLE_TIMEOUT_MINUTES);
   }, [health?.configSummary.idleTimeoutMinutes]);
+
+  useEffect(() => {
+    setCompactDraft(health?.autoCompactOverride ?? '');
+  }, [health?.autoCompactOverride]);
 
   const defaultOptionLabel = (id: string, fallback: string): string => {
     if (id === 'model') return t('settings.defaultModel');
@@ -97,6 +111,27 @@ export function SettingsAgentSection() {
       setIdleError(err instanceof Error ? err.message : t('settings.saveFailed'));
     } finally {
       setSavingIdle(false);
+    }
+  };
+
+  const saveAutoCompact = async (value?: string) => {
+    const raw = value ?? compactDraft;
+    const parsed = parseAutoCompactOverride(raw);
+    if (!parsed.ok) {
+      setCompactError(parsed.error);
+      return;
+    }
+    setSavingCompact(true);
+    setCompactError(null);
+    try {
+      await setAutoCompactOverride(raw.trim());
+      setCompactDraft(raw.trim());
+      setCompactSavedHint(t('settings.autoCompactSaved'));
+      setTimeout(() => setCompactSavedHint(null), 2500);
+    } catch (err) {
+      setCompactError(err instanceof Error ? err.message : t('settings.saveFailed'));
+    } finally {
+      setSavingCompact(false);
     }
   };
 
@@ -234,6 +269,55 @@ export function SettingsAgentSection() {
           )}
         </div>
         {idleError && <div className="mt-1.5 text-body-small text-error">{idleError}</div>}
+      </section>
+
+      <section className="py-4">
+        <div className="mb-1 text-title-small font-medium text-on-surface">
+          {t('settings.autoCompactTitle')}
+        </div>
+        <div className="mb-3 text-body-small leading-relaxed text-on-surface-variant">
+          {t('settings.autoCompactHint')}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            inputMode="text"
+            value={compactDraft}
+            placeholder={t('settings.autoCompactPlaceholder')}
+            onChange={(e) => setCompactDraft(e.target.value)}
+            aria-label={t('settings.autoCompactTitle')}
+            className="min-h-[44px] w-40 rounded-xl border border-outline-variant bg-surface-container-lowest px-3 py-2 font-mono text-body-medium text-on-surface placeholder:text-on-surface-variant focus:border-outline focus:shadow-level-1 focus:outline-none"
+          />
+          <button
+            type="button"
+            disabled={savingCompact}
+            onClick={() => void saveAutoCompact()}
+            className="m3-touch m3-state-primary min-h-[40px] rounded-full bg-primary px-5 text-label-large font-medium text-on-primary disabled:bg-on-surface/12 disabled:text-on-surface/38"
+          >
+            {t('common.save')}
+          </button>
+          {compactSavedHint && (
+            <span className="text-label-medium font-medium text-success">{compactSavedHint}</span>
+          )}
+        </div>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {AUTO_COMPACT_PRESETS.map((preset) => (
+            <button
+              key={preset || 'default'}
+              type="button"
+              disabled={savingCompact}
+              onClick={() => void saveAutoCompact(preset)}
+              className={`m3-touch-y m3-state-surface inline-flex min-h-[28px] items-center rounded-full px-2.5 text-label-medium font-medium ${
+                compactDraft.trim() === preset
+                  ? 'bg-secondary-container text-on-secondary-container'
+                  : 'bg-surface-container text-on-surface-variant'
+              }`}
+            >
+              {preset === '' ? t('settings.autoCompactDefault') : preset}
+            </button>
+          ))}
+        </div>
+        {compactError && <div className="mt-1.5 text-body-small text-error">{compactError}</div>}
       </section>
 
       <section className="py-4">

@@ -5,6 +5,7 @@
  */
 
 import type { SessionStatus } from '@agy-acp/shared';
+import { CONTEXT_CRITICAL_TOKENS, CONTEXT_WARN_TOKENS } from '@agy-acp/shared';
 
 /** 触发补全的字符类型。 */
 export type ComposerTrigger = '/' | '@';
@@ -239,4 +240,21 @@ export function resolveEnterSendMode(
 ): 'now' | 'queue' | null {
   if (!hasDraft) return null;
   return composerControls(status).showSend ? 'now' : 'queue';
+}
+
+/** 会话上下文的水位等级。 */
+export type ContextLevel = 'ok' | 'warn' | 'critical';
+
+/**
+ * 会话上下文的水位等级，按已用 Token 绝对值判定。
+ *
+ * 这里不用「已用 / 窗口」的百分比：不同模型的窗口大小差异很大（1M 与 200K
+ * 差五倍），同一个百分比在不同模型上意味着完全不同的代价。绝对 Token 数
+ * 才能说明「这个会话已经聊得很贵了」。
+ */
+export function contextLevel(used: number | undefined): ContextLevel {
+  if (used === undefined) return 'ok';
+  if (used >= CONTEXT_CRITICAL_TOKENS) return 'critical';
+  if (used >= CONTEXT_WARN_TOKENS) return 'warn';
+  return 'ok';
 }

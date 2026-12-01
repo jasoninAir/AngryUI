@@ -39,7 +39,9 @@ async function main(): Promise<void> {
 
   const workspaceRegistry = new WorkspaceRegistry(configStore);
   const diffArtifactService = new DiffArtifactService();
-  const hub = new SessionEventHub();
+  const hub = new SessionEventHub({
+    countSteps: runtimeConfig.features?.stepCountWarning === true,
+  });
   const sessionManager = new SessionManager(configStore, workspaceRegistry, hub, {
     runtimeConfig,
   });

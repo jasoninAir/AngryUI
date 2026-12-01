@@ -102,7 +102,7 @@ describe('HttpWsGateway end-to-end (Mock ACP Server)', () => {
 
     const workspaceRegistry = new WorkspaceRegistry(configStore, { defaultAllowedRoots: [tmpRoot] });
     const diffArtifactService = new DiffArtifactService({ brainBaseDir: brainDir });
-    const hub = new SessionEventHub();
+    const hub = new SessionEventHub({ countSteps: true });
     sessionManager = new SessionManager(configStore, workspaceRegistry, hub, {
       runtimeConfig,
       spawnArgs: [MOCK_SERVER_PATH],
@@ -281,6 +281,21 @@ describe('HttpWsGateway end-to-end (Mock ACP Server)', () => {
       body: JSON.stringify({ idleTimeoutMinutes: '90' }),
     });
     expect(notANumber.status).toBe(400);
+
+    const compactRes = await fetch(`${baseUrl}/api/settings`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ autoCompactOverride: '250K' }),
+    });
+    expect(compactRes.status).toBe(200);
+    expect(await compactRes.json()).toMatchObject({ ok: true, autoCompactOverride: '250K' });
+
+    const badCompactRes = await fetch(`${baseUrl}/api/settings`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ autoCompactOverride: 'whenever' }),
+    });
+    expect(badCompactRes.status).toBe(400);
 
     // The stored value is used right away, not only after a restart.
     const healthRes = await fetch(`${baseUrl}/api/health`);

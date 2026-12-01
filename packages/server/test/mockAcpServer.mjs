@@ -227,7 +227,7 @@ async function handlePrompt(id, params) {
         sessionUpdate: 'agent_message_chunk',
         content: {
           type: 'text',
-          text: `HTTPS_PROXY=${process.env.HTTPS_PROXY || ''}`,
+          text: `HTTPS_PROXY=${process.env.HTTPS_PROXY || ''} AGY_CLI_AUTO_COMPACT_OVERRIDE=${process.env.AGY_CLI_AUTO_COMPACT_OVERRIDE || ''}`,
         },
       });
       sendResult(id, { stopReason: 'end_turn' });

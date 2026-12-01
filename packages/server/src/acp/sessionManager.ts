@@ -17,7 +17,11 @@ import type {
   SessionSnapshot,
   WorkspaceSessionGroup,
 } from '@agy-acp/shared';
-import { DEFAULT_IDLE_TIMEOUT_MINUTES } from '@agy-acp/shared';
+import {
+  AUTO_COMPACT_ENV_VAR,
+  DEFAULT_IDLE_TIMEOUT_MINUTES,
+  parseAutoCompactOverride,
+} from '@agy-acp/shared';
 import type { ConfigStore } from '../config/configStore.js';
 import {
   ConflictError,
@@ -213,6 +217,7 @@ export class SessionManager {
         ),
       },
       dangerouslySkipPermissions: fileCfg.agy.dangerouslySkipPermissions ?? true,
+      autoCompactOverride: fileCfg.agy.autoCompactOverride ?? '',
     };
   }
 
@@ -229,6 +234,19 @@ export class SessionManager {
       (sessionId ? this.skipPermissionsSessions.has(sessionId) : false);
     if (!exempt) return base;
     return [...base, '--dangerously-skip-permissions'];
+  }
+
+  /**
+   * The environment for the worker process.
+   *
+   * The auto-compact threshold tells the CLI how much context it may use
+   * before it compresses the conversation on its own. It is read when the
+   * worker starts, so a change applies to the next session.
+   */
+  private buildAutoCompactEnv(agyCfg: AgyConfig): Record<string, string | undefined> {
+    const parsed = parseAutoCompactOverride(agyCfg.autoCompactOverride ?? '');
+    if (!parsed.ok || parsed.value === null) return {};
+    return { [AUTO_COMPACT_ENV_VAR]: parsed.value };
   }
 
   private async getIdleTimeoutMs(): Promise<number> {
@@ -251,6 +269,7 @@ export class SessionManager {
    */
   private persistStepCount(sessionId: string): void {
     const stepCount = this.hub.getStepCount(sessionId);
+    if (stepCount === undefined) return;
     void this.configStore
       .update((cfg) => {
         const counts = cfg.sessionStepCounts ?? {};
@@ -260,6 +279,20 @@ export class SessionManager {
       .catch(() => {
         // A failed bookkeeping write must never break the session.
       });
+  }
+
+  /**
+   * The step count of a session, or undefined when the counting is off.
+   *
+   * A session that is not loaded in this process only knows its count from
+   * the config file, so the persisted value is the floor.
+   */
+  private resolveStepCount(
+    sessionId: string,
+    persisted: Record<string, number>,
+  ): number | undefined {
+    if (!this.hub.isStepCountingEnabled()) return undefined;
+    return Math.max(this.hub.getStepCount(sessionId) ?? 0, persisted[sessionId] ?? 0);
   }
 
   private runSessionOp<T>(sessionId: string, fn: () => Promise<T>): Promise<T> {
@@ -381,6 +414,8 @@ export class SessionManager {
       };
     }
 
+    const agyCfg = await this.getEffectiveAgyConfig();
+
     return {
       ok: this.healthState.agentInfo !== null && this.healthState.authHealthy,
       serverVersion: SERVER_VERSION,
@@ -391,9 +426,9 @@ export class SessionManager {
       agentCapabilities: this.healthState.agentCapabilities,
       authHealthy: this.healthState.authHealthy,
       authErrorMessage: this.healthState.authErrorMessage,
-      dangerouslySkipPermissions:
-        (await this.getEffectiveAgyConfig()).dangerouslySkipPermissions ?? true,
+      dangerouslySkipPermissions: agyCfg.dangerouslySkipPermissions ?? true,
       sessionDefaults: (await this.configStore.load()).sessionDefaults ?? {},
+      autoCompactOverride: agyCfg.autoCompactOverride ?? '',
       configOptionCatalog: this.configOptionCatalog,
       activeSessionCount: this.workers.size,
       configSummary: {
@@ -483,7 +518,7 @@ export class SessionManager {
         skipPermissions: skipPermissionsSet.has(entry.sessionId),
         hasCompletedWork: workMeta.hasCompletedWork,
         lastCompletedAt: workMeta.lastCompletedAt,
-        stepCount: Math.max(this.hub.getStepCount(entry.sessionId), stepCounts[entry.sessionId] ?? 0),
+        stepCount: this.resolveStepCount(entry.sessionId, stepCounts),
       });
     }
 
@@ -511,7 +546,7 @@ export class SessionManager {
         skipPermissions: skipPermissionsSet.has(worker.sessionId),
         hasCompletedWork: workMeta.hasCompletedWork,
         lastCompletedAt: workMeta.lastCompletedAt,
-        stepCount: Math.max(this.hub.getStepCount(worker.sessionId), stepCounts[worker.sessionId] ?? 0),
+        stepCount: this.resolveStepCount(worker.sessionId, stepCounts),
       });
     }
 
@@ -554,6 +589,7 @@ export class SessionManager {
       args: this.buildSpawnArgs(agyCfg, sessionId),
       cwd,
       proxyEnv: agyCfg.proxyEnv,
+      extraEnv: this.buildAutoCompactEnv(agyCfg),
       onEvent: (sid, event) => {
         if (this.hub.hasSession(sid)) {
           this.hub.publish(sid, event);
@@ -1690,7 +1726,9 @@ export class SessionManager {
         spawnedAt: worker ? new Date(worker.startedAt).toISOString() : null,
         lastActivityAt,
         idleTimeoutMinutes,
-        stepCount: this.hub.getStepCount(sessionId),
+        stepCount: this.hub.isStepCountingEnabled()
+          ? (this.hub.getStepCount(sessionId) ?? 0)
+          : undefined,
         reapsInSeconds:
           running && worker && lastActivityAt
             ? Math.max(

@@ -25,6 +25,7 @@ import { SkipPermissionsToggle } from './SkipPermissionsToggle';
 import {
   type DetectedTrigger,
   composerControls,
+  contextLevel,
   detectTrigger,
   filterCommands,
   isImeComposingEvent,
@@ -274,6 +275,7 @@ export function Composer() {
   const activeSessionId = useAppStore((s) => s.activeSessionId);
   const snapshots = useAppStore((s) => s.snapshots);
   const sendPrompt = useAppStore((s) => s.sendPrompt);
+  const createNewSession = useAppStore((s) => s.createNewSession);
   const cancelActiveTurn = useAppStore((s) => s.cancelActiveTurn);
   const removeQueuedPrompt = useAppStore((s) => s.removeQueuedPrompt);
   const clearQueuedPrompts = useAppStore((s) => s.clearQueuedPrompts);
@@ -284,6 +286,7 @@ export function Composer() {
   const snapshot = activeSessionId ? snapshots[activeSessionId] : undefined;
   const currentModelId =
     snapshot?.configOptions.find((opt) => opt.id === 'model')?.currentValue ?? undefined;
+  const contextActionsDisabled = snapshot?.status === 'running';
 
   const [editing, setEditing] = useState<{
     option: ConfigOption;
@@ -523,6 +526,11 @@ export function Composer() {
 
   const activeListLength =
     trigger?.trigger === '/' ? commandResults.length : fileResults.length;
+
+  /** Asks the agent to compress the conversation of the running session. */
+  const sendCompact = () => {
+    void sendPrompt('/compact', [], [], 'now');
+  };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (
@@ -766,10 +774,11 @@ export function Composer() {
                     <div className="hidden h-1.5 w-10 overflow-hidden rounded-full bg-surface-container-highest @min-[40rem]:block">
                       <div
                         className={`h-full transition-all ${
-                          snapshot.usage.size > 0 &&
-                          snapshot.usage.used / snapshot.usage.size > 0.85
+                          contextLevel(snapshot.usage.used) === 'critical'
                             ? 'bg-error'
-                            : 'bg-primary'
+                            : contextLevel(snapshot.usage.used) === 'warn'
+                              ? 'bg-warning'
+                              : 'bg-primary'
                         }`}
                         style={{
                           width: `${
@@ -793,6 +802,40 @@ export function Composer() {
               </div>
             </div>
           </div>
+
+          {/* Context water level: the bar above colours with it, and from the
+              warn threshold on the console says what can be done about it. */}
+          {contextLevel(snapshot.usage?.used) !== 'ok' && (
+            <div className="mx-1.5 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-warning-container px-3 py-1.5 text-label-small text-on-warning-container">
+              <span className="min-w-0 flex-1">
+                {contextLevel(snapshot.usage?.used) === 'critical'
+                  ? t('composer.contextCritical')
+                  : t('composer.contextWarn')}
+              </span>
+              {contextLevel(snapshot.usage?.used) === 'critical' && (
+                <>
+                  <button
+                    type="button"
+                    disabled={contextActionsDisabled}
+                    onClick={() => void sendCompact()}
+                    className="m3-touch-y m3-state-surface inline-flex min-h-[28px] items-center rounded-full bg-surface-container-high px-2.5 text-label-medium font-medium text-on-surface-container disabled:opacity-50"
+                  >
+                    {t('composer.contextCompactAction')}
+                  </button>
+                  {snapshot.workspaceId && (
+                    <button
+                      type="button"
+                      disabled={contextActionsDisabled}
+                      onClick={() => void createNewSession(snapshot.workspaceId!)}
+                      className="m3-touch-y m3-state-surface inline-flex min-h-[28px] items-center rounded-full bg-surface-container-high px-2.5 text-label-medium font-medium text-on-surface-container disabled:opacity-50"
+                    >
+                      {t('composer.contextNewSessionAction')}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
 
           {/* Input capsule nested inside the shell */}
           <div className="mx-1.5 rounded-[22px] bg-surface-container-lowest px-2.5 pt-2 pb-1.5 transition-shadow focus-within:shadow-level-1">

@@ -203,6 +203,7 @@ interface AppState {
   setDangerouslySkipPermissions: (enabled: boolean) => Promise<void>;
   setSessionDefaults: (defaults: Record<string, string>) => Promise<void>;
   setIdleTimeoutMinutes: (minutes: number) => Promise<void>;
+  setAutoCompactOverride: (value: string) => Promise<void>;
   closeActiveWorker: (sessionId: string) => Promise<void>;
   recoverErroredSession: (sessionId: string) => Promise<void>;
   bindSessionWorkspace: (sessionId: string, workspaceId: string) => Promise<void>;
@@ -517,6 +518,11 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   async setIdleTimeoutMinutes(minutes: number) {
     await api.updateSettings({ idleTimeoutMinutes: minutes });
+    await get().refreshHealth();
+  },
+
+  async setAutoCompactOverride(value: string) {
+    await api.updateSettings({ autoCompactOverride: value });
     await get().refreshHealth();
   },
 

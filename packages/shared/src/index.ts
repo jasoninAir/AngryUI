@@ -5,5 +5,6 @@ export * from './types/snapshot.js';
 export * from './types/protocol.js';
 export * from './types/api.js';
 export * from './types/skill.js';
+export * from './autoCompact.js';
 export * from './quota.js';
 export * from './snapshotReducer.js';

@@ -131,6 +131,29 @@ describe('ACP Adapter & SessionManager Integration (Mock ACP Server)', () => {
     expect(afterEnv.messages.at(-1)?.modelId).toBe(modelId);
   });
 
+  it('hands the auto-compact threshold to the worker as an environment variable', async () => {
+    const cfg = await configStore.load();
+    cfg.agy.autoCompactOverride = '250K';
+    await configStore.save(cfg);
+
+    const snap = await manager.createSession({ workspaceId });
+    await manager.sendPrompt(snap.sessionId, { text: 'trigger:env' });
+    await manager.waitForTurn(snap.sessionId);
+
+    const reply = agentTexts(hub.getSnapshot(snap.sessionId)).join('\n');
+    expect(reply).toContain('AGY_CLI_AUTO_COMPACT_OVERRIDE=250000');
+  });
+
+  it('leaves the auto-compact threshold to the CLI when it is not configured', async () => {
+    const snap = await manager.createSession({ workspaceId });
+    await manager.sendPrompt(snap.sessionId, { text: 'trigger:env' });
+    await manager.waitForTurn(snap.sessionId);
+
+    const reply = agentTexts(hub.getSnapshot(snap.sessionId)).join('\n');
+    expect(reply).toContain('AGY_CLI_AUTO_COMPACT_OVERRIDE=');
+    expect(reply).not.toContain('AGY_CLI_AUTO_COMPACT_OVERRIDE=2');
+  });
+
   it('handles embeddedContext files, images, config switching, and security limits', async () => {
     const fileOk = path.join(workspaceDir, 'hello.ts');
     const fileBig = path.join(workspaceDir, 'huge.txt');

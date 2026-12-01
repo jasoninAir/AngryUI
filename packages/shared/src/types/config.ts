@@ -29,6 +29,23 @@ export interface AgyConfig {
    * asking for approval on every command or file edit. New sessions only.
    */
   dangerouslySkipPermissions?: boolean;
+  /**
+   * Context size at which the agent compresses the conversation on its own.
+   * A token count (`250000`), a shorthand (`250K`, `0.5M`) or a window
+   * percentage (`30%`). Empty leaves the decision to the CLI.
+   */
+  autoCompactOverride?: string;
+}
+
+/** Opt-in features that are not part of the default experience. */
+export interface FeatureFlags {
+  /**
+   * Counts the steps of a session and warns when it grows long.
+   *
+   * Off by default: the console shows the context water level instead, which
+   * says something about the cost of the session rather than about a count.
+   */
+  stepCountWarning?: boolean;
 }
 
 export interface QuotaConfig {
@@ -80,4 +97,5 @@ export interface AppConfig {
   skipPermissionsSessionIds?: string[];
   sessionTitleOverrides?: Record<string, string>;
   allowedRoots?: string[];
+  features?: FeatureFlags;
 }

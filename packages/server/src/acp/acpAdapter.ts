@@ -56,6 +56,8 @@ export interface AcpAdapterOptions {
   args?: string[];
   cwd?: string;
   proxyEnv?: ProxyEnvConfig;
+  /** Extra environment variables handed to the worker process. */
+  extraEnv?: Record<string, string | undefined>;
   onEvent?: (sessionId: string, event: DomainEvent) => void;
   onSessionInfo?: (sessionId: string, info: { title?: string | null; updatedAt?: string | null }) => void;
   onExit?: (info: { code: number | null; signal: NodeJS.Signals | null; stderr: string[] }) => void;
@@ -201,8 +203,11 @@ export function normalizeConfigOptions(
   return { configOptions: normalized, usingLegacyModes };
 }
 
-function buildChildEnv(proxyEnv?: ProxyEnvConfig): NodeJS.ProcessEnv {
-  return buildChildEnvironment(process.env, proxyEnv ?? {});
+function buildChildEnv(
+  proxyEnv?: ProxyEnvConfig,
+  extraEnv?: Record<string, string | undefined>,
+): NodeJS.ProcessEnv {
+  return buildChildEnvironment(process.env, { ...(proxyEnv ?? {}), ...(extraEnv ?? {}) });
 }
 
 interface PendingPermissionWaiter {
@@ -262,7 +267,7 @@ export class AcpAdapter {
       cwd: this.options.cwd,
       shell: false,
       stdio: ['pipe', 'pipe', 'pipe'],
-      env: buildChildEnv(this.options.proxyEnv),
+      env: buildChildEnv(this.options.proxyEnv, this.options.extraEnv),
       // Own process group, so the tools and MCP servers the CLI starts can be
       // terminated together with it instead of being left behind.
       detached: process.platform !== 'win32',

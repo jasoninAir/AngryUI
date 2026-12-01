@@ -262,11 +262,13 @@ export const api = {
     dangerouslySkipPermissions?: boolean;
     sessionDefaults?: Record<string, string>;
     idleTimeoutMinutes?: number;
+    autoCompactOverride?: string;
   }): Promise<{
     ok: boolean;
     dangerouslySkipPermissions: boolean;
     sessionDefaults: Record<string, string>;
     idleTimeoutMinutes: number;
+    autoCompactOverride: string;
   }> {
     return requestJson('/api/settings', {
       method: 'PATCH',

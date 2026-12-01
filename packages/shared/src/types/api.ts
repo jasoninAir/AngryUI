@@ -25,6 +25,8 @@ export interface HealthResponse {
   dangerouslySkipPermissions: boolean;
   /** Config-option ids applied right after session/new (empty = follow the agent default). */
   sessionDefaults: Record<string, string>;
+  /** Context size at which the agent compresses the conversation on its own. */
+  autoCompactOverride: string;
   /** Last known catalog of selectable config options (model / thought level / mode). */
   configOptionCatalog: ConfigOption[];
   activeSessionCount: number;

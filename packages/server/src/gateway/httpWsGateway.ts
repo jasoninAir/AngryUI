@@ -11,7 +11,11 @@ import type {
   ServerWsMessage,
 } from '@agy-acp/shared';
 import { PROMPT_MODES } from '@agy-acp/shared';
-import { MAX_IDLE_TIMEOUT_MINUTES, MIN_IDLE_TIMEOUT_MINUTES } from '@agy-acp/shared';
+import {
+  MAX_IDLE_TIMEOUT_MINUTES,
+  MIN_IDLE_TIMEOUT_MINUTES,
+  parseAutoCompactOverride,
+} from '@agy-acp/shared';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { type WebSocket, WebSocketServer } from 'ws';
@@ -542,11 +546,13 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
       dangerouslySkipPermissions?: unknown;
       sessionDefaults?: unknown;
       idleTimeoutMinutes?: unknown;
+      autoCompactOverride?: unknown;
     }>(c.req);
     if (
       body.dangerouslySkipPermissions === undefined &&
       body.sessionDefaults === undefined &&
-      body.idleTimeoutMinutes === undefined
+      body.idleTimeoutMinutes === undefined &&
+      body.autoCompactOverride === undefined
     ) {
       throw new ValidationError('nothing to update');
     }
@@ -570,6 +576,17 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
       }
       idleTimeoutMinutes = body.idleTimeoutMinutes;
     }
+    let autoCompactOverride: string | undefined;
+    if (body.autoCompactOverride !== undefined) {
+      if (typeof body.autoCompactOverride !== 'string') {
+        throw new ValidationError('autoCompactOverride must be a string');
+      }
+      const parsed = parseAutoCompactOverride(body.autoCompactOverride);
+      if (!parsed.ok) {
+        throw new ValidationError(parsed.error);
+      }
+      autoCompactOverride = body.autoCompactOverride.trim();
+    }
     let sessionDefaults: Record<string, string> | undefined;
     if (body.sessionDefaults !== undefined) {
       if (!isObject(body.sessionDefaults)) {
@@ -592,12 +609,16 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
       ...(idleTimeoutMinutes === undefined
         ? {}
         : { server: { ...cfg.server, idleTimeoutMinutes } }),
+      ...(autoCompactOverride === undefined
+        ? {}
+        : { agy: { ...cfg.agy, autoCompactOverride } }),
     }));
     return c.json({
       ok: true,
       dangerouslySkipPermissions: config.agy.dangerouslySkipPermissions ?? true,
       sessionDefaults: config.sessionDefaults ?? {},
       idleTimeoutMinutes: config.server.idleTimeoutMinutes,
+      autoCompactOverride: config.agy.autoCompactOverride ?? '',
     });
   });
 
