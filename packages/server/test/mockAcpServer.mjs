@@ -1,10 +1,12 @@
 import * as crypto from 'node:crypto';
+import * as fs from 'node:fs';
 import * as readline from 'node:readline';
 
 let outboundReqId = 1;
 const pendingClientCalls = new Map();
 const activeTurns = new Map();
 const inFlightPrompts = new Set();
+const sessionCwd = new Map();
 
 const DEFAULT_CONFIG_OPTIONS = [
   {
@@ -234,6 +236,27 @@ async function handlePrompt(id, params) {
       return;
     }
 
+    if (textBlocks.includes('trigger:link')) {
+      // The real path, so the link points at the same place the server does.
+      const raw = sessionCwd.get(sessionId) ?? process.cwd();
+      let cwd = raw;
+      try {
+        cwd = fs.realpathSync(raw);
+      } catch {
+        // Keep the path as it is when it cannot be resolved.
+      }
+      const file = `${cwd}/docs/readme.md`;
+      sendUpdate(sessionId, {
+        sessionUpdate: 'agent_message_chunk',
+        content: {
+          type: 'text',
+          text: `Here is the file: [readme](file://${file}#L2) and [the web](https://example.com/x.ts)`,
+        },
+      });
+      sendResult(id, { stopReason: 'end_turn' });
+      return;
+    }
+
     if (textBlocks.includes('trigger:compact')) {
       sendUpdate(sessionId, {
         sessionUpdate: 'compaction_update',
@@ -385,6 +408,7 @@ rl.on('line', (line) => {
 
     case 'session/new': {
       const sessionId = `mock-sess-${crypto.randomUUID()}`;
+      if (typeof params.cwd === 'string') sessionCwd.set(sessionId, params.cwd);
       sendResult(id, { sessionId, configOptions });
       setImmediate(() => pushCommands(sessionId));
       break;
@@ -392,6 +416,7 @@ rl.on('line', (line) => {
 
     case 'session/load': {
       const sid = params.sessionId;
+      if (typeof params.cwd === 'string') sessionCwd.set(sid, params.cwd);
       sendUpdate(sid, {
         sessionUpdate: 'user_message_chunk',
         messageId: 'hist-u1',

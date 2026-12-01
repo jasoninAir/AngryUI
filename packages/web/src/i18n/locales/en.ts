@@ -376,6 +376,8 @@ export const en = {
   'inspector.extraDir': 'Extra: {label}',
   'inspector.loadingTree': 'Loading project directory tree...',
   'inspector.emptyDir': 'This directory is empty.',
+  'inspector.linkOutsideProject': 'That file is outside the project, so the tree stays at the project root.',
+  'inspector.linkMissing': 'That file is no longer in the project.',
   'inspector.emptySubDir': 'Empty directory',
   'inspector.backToDir': 'Back to directory',
   'inspector.binaryArtifact': 'Binary artifact ({mime}, {size} bytes)',

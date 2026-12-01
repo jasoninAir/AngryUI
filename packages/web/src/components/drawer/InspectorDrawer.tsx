@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type {
   ArtifactContentResponse,
   ArtifactEntry,
@@ -43,7 +43,9 @@ import { MarkdownRenderer } from '../markdown/MarkdownRenderer';
 import { ScrollablePre } from '../markdown/ScrollablePre';
 import { OutlinePanel } from '../outline/OutlinePanel';
 import { SkillsPanel } from '../skills/SkillsPanel';
+import { resolveAgainstRoots } from '../../lib/localFileLinks';
 import { FileViewer } from './FileViewer';
+import { LineAnchoredCode } from './LineAnchoredCode';
 import { UnifiedDiffViewer } from './UnifiedDiffViewer';
 import { WorkerPanel } from './WorkerPanel';
 
@@ -135,6 +137,7 @@ function ProjectDirTree({
   expandedDirs,
   loadingDirs,
   relativePath,
+  selectedPath,
   onToggleDir,
   onSelectFile,
 }: {
@@ -142,6 +145,8 @@ function ProjectDirTree({
   expandedDirs: Record<string, boolean>;
   loadingDirs: Record<string, boolean>;
   relativePath: string;
+  /** The entry the tree highlights, e.g. the one a chat message linked to. */
+  selectedPath: string | null;
   onToggleDir: (relPath: string) => void;
   onSelectFile: (entry: WorkspaceTreeEntry) => void;
 }) {
@@ -158,7 +163,11 @@ function ProjectDirTree({
               <button
                 type="button"
                 onClick={() => onToggleDir(entry.relativePath)}
-                className="m3-touch-y m3-state-surface flex min-h-[40px] w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-body-medium font-medium text-on-surface"
+                className={`m3-touch-y m3-state-surface flex min-h-[40px] w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-body-medium font-medium ${
+                  selectedPath === entry.relativePath
+                    ? 'bg-secondary-container text-on-secondary-container'
+                    : 'text-on-surface'
+                }`}
               >
                 {isLoading ? (
                   <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" />
@@ -183,6 +192,7 @@ function ProjectDirTree({
                       expandedDirs={expandedDirs}
                       loadingDirs={loadingDirs}
                       relativePath={entry.relativePath}
+                      selectedPath={selectedPath}
                       onToggleDir={onToggleDir}
                       onSelectFile={onSelectFile}
                     />
@@ -199,7 +209,11 @@ function ProjectDirTree({
             key={entry.relativePath}
             type="button"
             onClick={() => onSelectFile(entry)}
-            className="m3-touch-y m3-state-surface flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-body-medium text-on-surface"
+            className={`m3-touch-y m3-state-surface flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-body-medium ${
+              selectedPath === entry.relativePath
+                ? 'bg-secondary-container text-on-secondary-container'
+                : 'text-on-surface'
+            }`}
           >
             <div className="flex min-w-0 items-center gap-2">
               {isMd ? (
@@ -258,6 +272,8 @@ export function InspectorDrawer() {
     direction: -1,
   });
   const activeSessionId = useAppStore((s) => s.activeSessionId);
+  const pendingTreeTarget = useAppStore((s) => s.pendingTreeTarget);
+  const clearPendingTreeTarget = useAppStore((s) => s.clearPendingTreeTarget);
   const diffSummary = useAppStore((s) => s.diffSummary);
   const refreshDiffSummary = useAppStore((s) => s.refreshDiffSummary);
   const acknowledgedDiffBySession = useAppStore((s) => s.acknowledgedDiffBySession);
@@ -277,6 +293,8 @@ export function InspectorDrawer() {
 
   const [treeRootIndex, setTreeRootIndex] = useState(0);
   const [treeRoots, setTreeRoots] = useState<WorkspaceTreeRootInfo[]>([]);
+  /** The root whose listing is on screen; -1 while nothing is loaded. */
+  const [loadedTreeRoot, setLoadedTreeRoot] = useState(-1);
   const [treeEntriesByDir, setTreeEntriesByDir] = useState<Record<string, WorkspaceTreeEntry[]>>(
     {},
   );
@@ -286,6 +304,14 @@ export function InspectorDrawer() {
   const [treeError, setTreeError] = useState<string | null>(null);
   const [selectedProjectFile, setSelectedProjectFile] =
     useState<WorkspaceFilePreviewResponse | null>(null);
+  /** The file the tree highlights, e.g. the one a chat message linked to. */
+  const [selectedTreePath, setSelectedTreePath] = useState<string | null>(null);
+  /** The line a linked file is opened at. */
+  const [focusLine, setFocusLine] = useState<number | undefined>(undefined);
+  /** A short note about a link that could not be followed. */
+  const [treeHint, setTreeHint] = useState<string | null>(null);
+  /** Guards the navigation so one link is not followed twice. */
+  const navigatingRef = useRef(false);
 
   useEffect(() => {
     setSelectedFile(null);
@@ -297,11 +323,15 @@ export function InspectorDrawer() {
     setArtifactsExists(false);
     setTreeRootIndex(0);
     setTreeRoots([]);
+    setLoadedTreeRoot(-1);
     setTreeEntriesByDir({});
     setExpandedTreeDirs({});
     setLoadingTreeDirs({});
     setTreeError(null);
     setSelectedProjectFile(null);
+    setSelectedTreePath(null);
+    setFocusLine(undefined);
+    setTreeHint(null);
   }, [activeSessionId]);
 
   const loadRootTree = (sid: string, rootIdx: number) => {
@@ -312,6 +342,7 @@ export function InspectorDrawer() {
       .then((res) => {
         setTreeRoots(res.roots);
         setTreeEntriesByDir({ '': res.entries });
+        setLoadedTreeRoot(rootIdx);
       })
       .catch((err) => {
         setTreeError(err instanceof Error ? err.message : t('inspector.errTree'));
@@ -352,6 +383,48 @@ export function InspectorDrawer() {
       acknowledgeDiffSummary(activeSessionId);
     }
   }, [drawerVisible, activeSessionId, inspectorTab, diffSummary, acknowledgeDiffSummary]);
+
+  // A file the chat linked to: open the tree on it, or say why that is not
+  // possible instead of jumping somewhere else.
+  useEffect(() => {
+    if (!pendingTreeTarget || navigatingRef.current || !activeSessionId) return;
+    const target = pendingTreeTarget;
+    // The roots and the listing have to be known before a path can be
+    // matched; without them every link would look like it is outside.
+    if (treeRoots.length === 0 || loadedTreeRoot !== treeRootIndex) return;
+    const roots = treeRoots.map((root) => ({ index: root.index, path: root.path }));
+    const isAbsolute = target.path.startsWith('/') || /^[a-z]:[\\/]/i.test(target.path);
+    const resolved = isAbsolute
+      ? resolveAgainstRoots(target.path, roots)
+      : { rootIndex: 0, relativePath: target.path };
+
+    if (!resolved) {
+      setTreeHint(t('inspector.linkOutsideProject'));
+      clearPendingTreeTarget();
+      return;
+    }
+    if (resolved.rootIndex !== treeRootIndex) {
+      setTreeRootIndex(resolved.rootIndex);
+      return;
+    }
+
+    navigatingRef.current = true;
+    clearPendingTreeTarget();
+    void expandToPath(activeSessionId, resolved.rootIndex, resolved.relativePath, target)
+      .catch(() => setTreeHint(t('inspector.linkMissing')))
+      .finally(() => {
+        navigatingRef.current = false;
+      });
+  }, [
+    pendingTreeTarget,
+    treeRoots,
+    treeRootIndex,
+    loadedTreeRoot,
+    treeEntriesByDir,
+    activeSessionId,
+    t,
+    clearPendingTreeTarget,
+  ]);
 
   if (!drawerVisible || !activeSessionId) return null;
 
@@ -433,6 +506,73 @@ export function InspectorDrawer() {
       );
       setSelectedProjectFile(preview);
     } catch (err) {
+      setTreeError(err instanceof Error ? err.message : t('inspector.errFile'));
+    } finally {
+      setTreeLoading(false);
+    }
+  };
+
+  /**
+   * Walks the directory tree down to a file the chat linked to.
+   *
+   * Every ancestor is opened on the way, so the file shows up in the tree
+   * instead of the drawer jumping to a preview of something the user never
+   * navigated to.
+   */
+  const expandToPath = async (
+    sid: string,
+    rootIdx: number,
+    relativePath: string,
+    anchor: { startLine?: number },
+  ) => {
+    const segments = relativePath.split('/').filter(Boolean);
+    if (segments.length === 0) return;
+    const fileName = segments.pop()!;
+    let currentDir = '';
+    let parentEntries = treeEntriesByDir[''] ?? [];
+
+    for (const segment of segments) {
+      const dirPath = currentDir ? `${currentDir}/${segment}` : segment;
+      setExpandedTreeDirs((prev) => ({ ...prev, [dirPath]: true }));
+      try {
+        const res = await api.fetchSessionTree(sid, rootIdx, dirPath);
+        setTreeEntriesByDir((prev) => ({ ...prev, [dirPath]: res.entries }));
+        parentEntries = res.entries;
+      } catch (err) {
+        setTreeError(err instanceof Error ? err.message : t('inspector.errSubDir'));
+        return;
+      }
+      currentDir = dirPath;
+    }
+
+    const entry = parentEntries.find(
+      (e) => e.name === fileName || e.relativePath === relativePath,
+    );
+    if (!entry) {
+      setTreeHint(t('inspector.linkMissing'));
+      return;
+    }
+
+    setSelectedTreePath(entry.relativePath);
+    if (entry.kind === 'dir') {
+      setExpandedTreeDirs((prev) => ({ ...prev, [entry.relativePath]: true }));
+      try {
+        const res = await api.fetchSessionTree(sid, rootIdx, entry.relativePath);
+        setTreeEntriesByDir((prev) => ({ ...prev, [entry.relativePath]: res.entries }));
+      } catch {
+        // The directory stays selected even when its listing fails.
+      }
+      return;
+    }
+
+    setTreeLoading(true);
+    try {
+      const preview = await api.fetchSessionFile(sid, rootIdx, entry.relativePath);
+      setSelectedProjectFile(preview);
+      setFocusLine(anchor.startLine);
+    } catch (err) {
+      // A binary or oversized file cannot be previewed; the tree keeps the
+      // selection so the user still sees where the link pointed.
       setTreeError(err instanceof Error ? err.message : t('inspector.errFile'));
     } finally {
       setTreeLoading(false);
@@ -736,7 +876,15 @@ export function InspectorDrawer() {
               content={selectedProjectFile.content}
               backLabel={t('inspector.backToTree')}
               renderPreview={(text) =>
-                /\.(md|mdx|markdown)$/i.test(selectedProjectFile.relativePath) ? (
+                focusLine !== undefined ? (
+                  // A link that names a line wants the line, not a rendering
+                  // of the file: the lines are shown as they are.
+                  <LineAnchoredCode
+                    content={text}
+                    focusLine={focusLine}
+                    className="max-h-[70vh] rounded-2xl bg-code-bg py-3.5 text-code-ink"
+                  />
+                ) : /\.(md|mdx|markdown)$/i.test(selectedProjectFile.relativePath) ? (
                   <div className="rounded-2xl bg-surface-container p-4">
                     <MarkdownRenderer content={text} className="markdown-compact" />
                   </div>
@@ -751,6 +899,7 @@ export function InspectorDrawer() {
               }
               onBack={() => {
                 setSelectedProjectFile(null);
+                setFocusLine(undefined);
                 setTreeError(null);
               }}
               onReload={async () => {
@@ -816,6 +965,12 @@ export function InspectorDrawer() {
                 </div>
               )}
 
+              {treeHint && (
+                <div className="rounded-2xl bg-warning-container p-3.5 text-body-small text-on-warning-container">
+                  {treeHint}
+                </div>
+              )}
+
               {treeLoading && !treeEntriesByDir[''] ? (
                 <div className="flex items-center justify-center py-12 text-body-small text-on-surface-variant">
                   <Loader2 className="mr-2 h-4 w-4 animate-spin text-primary" />
@@ -831,6 +986,7 @@ export function InspectorDrawer() {
                   expandedDirs={expandedTreeDirs}
                   loadingDirs={loadingTreeDirs}
                   relativePath=""
+                  selectedPath={selectedTreePath}
                   onToggleDir={(rel) => void toggleProjectDir(rel)}
                   onSelectFile={(entry) => void openProjectFile(entry)}
                 />

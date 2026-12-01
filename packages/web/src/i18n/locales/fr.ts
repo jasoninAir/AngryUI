@@ -378,6 +378,8 @@ export const fr = {
   'inspector.extraDir': 'Supplémentaire : {label}',
   'inspector.loadingTree': 'Chargement de l’arborescence du projet...',
   'inspector.emptyDir': 'Ce dossier est vide.',
+  'inspector.linkOutsideProject': 'Ce fichier est hors du projet ; l’arborescence reste à la racine du projet.',
+  'inspector.linkMissing': 'Ce fichier n’est plus dans le projet.',
   'inspector.emptySubDir': 'Dossier vide',
   'inspector.backToDir': 'Retour au dossier',
   'inspector.binaryArtifact': 'Artefact binaire ({mime}, {size} octets)',

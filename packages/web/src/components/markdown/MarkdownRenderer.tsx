@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import Markdown from 'react-markdown';
+import Markdown, { defaultUrlTransform } from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
@@ -8,7 +8,24 @@ import { Check, Copy } from 'lucide-react';
 import { useT } from '../../i18n';
 import { ScrollablePre } from './ScrollablePre';
 import { useAppStore } from '../../stores/appStore';
+import { parseLocalFileTarget } from '../../lib/localFileLinks';
 import { resolveTheme } from '../../theme';
+
+/** The origin of the console itself, used to tell its own links from the web's. */
+function currentOrigin(): string {
+  return typeof window === 'undefined' ? '' : window.location.origin;
+}
+
+/**
+ * Keeps the `file:` links the agent writes.
+ *
+ * react-markdown drops every link whose protocol it does not know, which
+ * would leave the console unable to tell a local file from a broken link.
+ */
+function keepFileLinks(url: string): string {
+  if (url.toLowerCase().startsWith('file:')) return url;
+  return defaultUrlTransform(url);
+}
 
 let mermaidTheme: 'dark' | 'light' | null = null;
 let mermaidRenderSeq = 0;
@@ -180,11 +197,13 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
   className = '',
 }: MarkdownRendererProps) {
   const t = useT();
+  const navigateToLocalFile = useAppStore((s) => s.navigateToLocalFile);
   return (
     <div className={`markdown-body min-w-0 break-words leading-relaxed text-on-surface ${className}`}>
       <Markdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[rehypeHighlight, rehypeKatex]}
+        urlTransform={keepFileLinks}
         components={{
           pre({ children }) {
             return <>{children}</>;
@@ -244,6 +263,25 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
             );
           },
           a({ href, children }) {
+            // A link to a file on this machine drives the directory tree
+            // instead of opening a tab the browser cannot show.
+            const localTarget = href
+              ? parseLocalFileTarget(href, currentOrigin())
+              : null;
+            if (localTarget) {
+              return (
+                <a
+                  href={href}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    navigateToLocalFile(localTarget);
+                  }}
+                  className="text-primary underline decoration-primary/45 underline-offset-2 hover:opacity-80"
+                >
+                  {children}
+                </a>
+              );
+            }
             return (
               <a
                 href={href}

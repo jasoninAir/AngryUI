@@ -372,6 +372,8 @@ export const zhTW = {
   'inspector.extraDir': '附加: {label}',
   'inspector.loadingTree': '載入專案目錄樹中...',
   'inspector.emptyDir': '目前目錄為空。',
+  'inspector.linkOutsideProject': '該檔案在工作區之外，目錄樹仍停留在工作區根目錄。',
+  'inspector.linkMissing': '工作區中已找不到該檔案。',
   'inspector.emptySubDir': '空目錄',
   'inspector.backToDir': '返回目錄',
   'inspector.binaryArtifact': '二進位產物 ({mime}, {size} bytes)',

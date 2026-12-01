@@ -378,6 +378,8 @@ export const es = {
   'inspector.extraDir': 'Adicional: {label}',
   'inspector.loadingTree': 'Cargando árbol de directorios del proyecto...',
   'inspector.emptyDir': 'Este directorio está vacío.',
+  'inspector.linkOutsideProject': 'Ese archivo está fuera del proyecto, así que el árbol se queda en la raíz del proyecto.',
+  'inspector.linkMissing': 'Ese archivo ya no está en el proyecto.',
   'inspector.emptySubDir': 'Directorio vacío',
   'inspector.backToDir': 'Volver al directorio',
   'inspector.binaryArtifact': 'Artefacto binario ({mime}, {size} bytes)',

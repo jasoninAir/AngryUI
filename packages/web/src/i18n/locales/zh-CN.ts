@@ -373,6 +373,8 @@ export const zhCN = {
   'inspector.extraDir': '附加: {label}',
   'inspector.loadingTree': '加载项目目录树中...',
   'inspector.emptyDir': '当前目录为空。',
+  'inspector.linkOutsideProject': '该文件在项目之外，目录树仍停留在项目根目录。',
+  'inspector.linkMissing': '项目中已找不到该文件。',
   'inspector.emptySubDir': '空目录',
   'inspector.backToDir': '返回目录',
   'inspector.binaryArtifact': '二进制产物 ({mime}, {size} bytes)',

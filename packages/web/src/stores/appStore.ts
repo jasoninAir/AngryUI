@@ -23,6 +23,7 @@ import {
   writeStoredSeenDiffs,
 } from '../lib/diffSeen';
 import { playCompletionCue, playPermissionCue } from '../lib/soundPlayer';
+import type { LocalFileTarget } from '../lib/localFileLinks';
 import {
   readStoredSoundSettings,
   writeStoredSoundSettings,
@@ -144,6 +145,8 @@ interface AppState {
   unreadCompletedIds: Record<string, boolean>;
   inspectorOpen: boolean;
   inspectorTab: InspectorTab;
+  /** A file the chat asked for; the directory tree picks it up from here. */
+  pendingTreeTarget: LocalFileTarget | null;
   settingsOpen: boolean;
   /** Which branch of the settings modal is open. */
   settingsTab: SettingsTab;
@@ -167,6 +170,9 @@ interface AppState {
   setInspectorPinned: (pinned: boolean) => void;
   setShowArchived: (show: boolean) => void;
   setInspectorOpen: (open: boolean, tab?: InspectorTab) => void;
+  /** Opens the directory tree on the file a chat message linked to. */
+  navigateToLocalFile: (target: LocalFileTarget) => void;
+  clearPendingTreeTarget: () => void;
   setSettingsOpen: (open: boolean) => void;
   setSettingsTab: (tab: SettingsTab) => void;
   requestConfigPicker: (optionId: string) => void;
@@ -246,6 +252,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   unreadCompletedIds: {},
   inspectorOpen: false,
   inspectorTab: 'changes',
+  pendingTreeTarget: null,
   settingsOpen: false,
   settingsTab: 'general',
   configPickerRequest: null,
@@ -310,6 +317,13 @@ export const useAppStore = create<AppState>((set, get) => ({
       inspectorOpen,
       inspectorTab: tab ?? state.inspectorTab,
     })),
+  navigateToLocalFile: (target) =>
+    set({
+      pendingTreeTarget: target,
+      inspectorOpen: true,
+      inspectorTab: 'files',
+    }),
+  clearPendingTreeTarget: () => set({ pendingTreeTarget: null }),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
   setSettingsTab: (settingsTab) => set({ settingsTab }),
   requestConfigPicker: (optionId) =>

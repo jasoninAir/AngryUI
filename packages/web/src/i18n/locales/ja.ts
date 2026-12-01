@@ -377,6 +377,8 @@ export const ja = {
   'inspector.extraDir': '追加: {label}',
   'inspector.loadingTree': 'プロジェクトのディレクトリツリーを読み込み中...',
   'inspector.emptyDir': 'このディレクトリは空です。',
+  'inspector.linkOutsideProject': 'そのファイルはプロジェクト外にあるため、ツリーはプロジェクトのルートのままです。',
+  'inspector.linkMissing': 'そのファイルはプロジェクト内に見つかりません。',
   'inspector.emptySubDir': '空のディレクトリ',
   'inspector.backToDir': 'ディレクトリに戻る',
   'inspector.binaryArtifact': 'バイナリ成果物 ({mime}, {size} bytes)',
