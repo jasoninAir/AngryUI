@@ -795,6 +795,8 @@ describe('HttpWsGateway end-to-end (Mock ACP Server)', () => {
   });
 
   it('reads, creates, and updates the global prompt and project prompt files', async () => {
+    // Real-world case: ~/.gemini already exists, while GEMINI.md has not been created yet.
+    await fs.mkdir(path.join(tmpRoot, 'gemini'), { recursive: true });
     const initial = await fetch(`${baseUrl}/api/prompts/global`);
     expect(initial.status).toBe(200);
     expect(await initial.json()).toMatchObject({ exists: false, content: '', hash: '' });

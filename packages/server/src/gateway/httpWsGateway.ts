@@ -397,7 +397,7 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
         hash: hashContent(read.content),
       });
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+      if (err instanceof NotFoundError || (err as NodeJS.ErrnoException).code === 'ENOENT') {
         return c.json({
           path: globalPromptPath,
           exists: false,
