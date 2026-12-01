@@ -257,6 +257,41 @@ async function handlePrompt(id, params) {
       return;
     }
 
+    if (textBlocks.includes('trigger:high_usage')) {
+      sendUpdate(sessionId, {
+        sessionUpdate: 'agent_message_chunk',
+        content: { type: 'text', text: 'Done with heavy work.' },
+      });
+      sendUpdate(sessionId, {
+        sessionUpdate: 'usage_update',
+        used: 310000,
+        size: 1000000,
+      });
+      sendResult(id, { stopReason: 'end_turn' });
+      return;
+    }
+
+    if (textBlocks.trim() === '/compact') {
+      sendUpdate(sessionId, {
+        sessionUpdate: 'compaction_update',
+        compactionId: 'cmp-auto-1',
+        status: 'in_progress',
+      });
+      sendUpdate(sessionId, {
+        sessionUpdate: 'compaction_update',
+        compactionId: 'cmp-auto-1',
+        status: 'completed',
+        summary: [{ type: 'text', text: 'Auto compacted at turn end.' }],
+      });
+      sendUpdate(sessionId, {
+        sessionUpdate: 'usage_update',
+        used: 48000,
+        size: 1000000,
+      });
+      sendResult(id, { stopReason: 'end_turn' });
+      return;
+    }
+
     if (textBlocks.includes('trigger:compact')) {
       sendUpdate(sessionId, {
         sessionUpdate: 'compaction_update',

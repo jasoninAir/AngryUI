@@ -177,6 +177,34 @@ describe('ACP Adapter & SessionManager Integration (Mock ACP Server)', () => {
     expect(reply).not.toContain('AGY_CLI_AUTO_COMPACT_OVERRIDE=2');
   });
 
+  it('silently triggers /compact after end_turn when usage reaches the configured threshold', async () => {
+    const cfg = await configStore.load();
+    cfg.agy.autoCompactOverride = '300K';
+    await configStore.save(cfg);
+
+    const snap = await manager.createSession({ workspaceId });
+    await manager.sendPrompt(snap.sessionId, { text: 'trigger:high_usage' });
+
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline) {
+      const current = hub.getSnapshot(snap.sessionId);
+      const hasCompacted = current?.messages
+        .flatMap((m) => m.blocks ?? [])
+        .some((b) => b.type === 'compaction' && b.compactionId === 'cmp-auto-1' && b.status === 'completed');
+      if (hasCompacted && current?.status === 'idle') break;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+
+    const finalSnap = hub.getSnapshot(snap.sessionId);
+    expect(finalSnap?.status).toBe('idle');
+    expect(finalSnap?.usage?.used).toBe(48000);
+    const blocks = (finalSnap?.messages ?? []).flatMap((m) => m.blocks ?? []);
+    expect(blocks.find((b) => b.type === 'compaction' && b.compactionId === 'cmp-auto-1')).toMatchObject({
+      status: 'completed',
+      text: 'Auto compacted at turn end.',
+    });
+  });
+
   it('handles embeddedContext files, images, config switching, and security limits', async () => {
     const fileOk = path.join(workspaceDir, 'hello.ts');
     const fileBig = path.join(workspaceDir, 'huge.txt');

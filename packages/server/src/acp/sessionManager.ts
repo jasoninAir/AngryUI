@@ -21,6 +21,7 @@ import {
   AUTO_COMPACT_ENV_VAR,
   DEFAULT_IDLE_TIMEOUT_MINUTES,
   parseAutoCompactOverride,
+  resolveAutoCompactThresholdTokens,
 } from '@agy-acp/shared';
 import type { ConfigStore } from '../config/configStore.js';
 import {
@@ -107,6 +108,7 @@ export interface SessionManagerOptions {
 interface InFlightPrompt {
   messageId: string;
   startedAt: number;
+  isCompact?: boolean;
 }
 
 interface QueuedPrompt {
@@ -1239,7 +1241,11 @@ export class SessionManager {
   /** Sends one prompt to the agent. The single place where the agent is contacted. */
   private dispatchPrompt(worker: ManagedWorker, sessionId: string, item: QueuedPrompt): void {
     worker.lastActivityAt = this.now();
-    worker.inFlight = { messageId: item.messageId, startedAt: this.now() };
+    worker.inFlight = {
+      messageId: item.messageId,
+      startedAt: this.now(),
+      isCompact: item.text.trim().startsWith('/compact'),
+    };
 
     this.hub.publish(sessionId, {
       type: 'user_message',
@@ -1353,13 +1359,80 @@ export class SessionManager {
       }
       return;
     }
+    const finishedPrompt = worker.inFlight;
     worker.inFlight = null;
     this.hub.publish(sessionId, { type: 'turn_completed', stopReason });
     this.persistStepCount(sessionId);
     if (worker.nextOverride || worker.queue.length > 0) {
       this.dispatchNext(worker, sessionId);
+    } else if (stopReason === 'end_turn' && !finishedPrompt?.isCompact) {
+      void this.maybeAutoCompactAtTurnEnd(worker, sessionId);
     } else {
       this.hub.publish(sessionId, { type: 'status_changed', status: 'idle' });
+    }
+  }
+
+  /**
+   * Silently triggers `/compact` after a completed turn when the session's
+   * context usage reaches the configured auto-compact threshold. Waiting until
+   * `end_turn` avoids interrupting multi-step tool chains mid-flight.
+   */
+  private async maybeAutoCompactAtTurnEnd(
+    worker: ManagedWorker,
+    sessionId: string,
+  ): Promise<void> {
+    const finishIdle = () => {
+      if (this.workers.get(sessionId) === worker && !worker.closing && !worker.inFlight) {
+        this.hub.publish(sessionId, { type: 'status_changed', status: 'idle' });
+      }
+    };
+
+    try {
+      const snapshotBefore = this.hub.getSnapshot(sessionId);
+      const usageBefore = snapshotBefore?.usage;
+      if (!usageBefore || usageBefore.used <= 0) {
+        finishIdle();
+        return;
+      }
+
+      const fileCfg = await this.configStore.load();
+      if (
+        this.shuttingDown ||
+        worker.closing ||
+        this.workers.get(sessionId) !== worker ||
+        worker.inFlight
+      ) {
+        return;
+      }
+      if (worker.nextOverride || worker.queue.length > 0) {
+        this.dispatchNext(worker, sessionId);
+        return;
+      }
+
+      const overrideRaw =
+        fileCfg.agy.autoCompactOverride ?? this.runtimeConfig.agy.autoCompactOverride ?? '';
+      const latestUsage = this.hub.getSnapshot(sessionId)?.usage ?? usageBefore;
+      const threshold = resolveAutoCompactThresholdTokens(overrideRaw, latestUsage.size);
+      if (threshold === null || latestUsage.used < threshold) {
+        finishIdle();
+        return;
+      }
+
+      this.dispatchPrompt(worker, sessionId, {
+        messageId: `auto-compact-${crypto.randomUUID()}`,
+        text: '/compact',
+        files: [],
+        images: [],
+        displayFiles: [],
+        displayImages: [],
+        enqueuedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      console.warn(
+        '[SessionManager] Turn-end auto-compact check failed:',
+        err instanceof Error ? err.message : err,
+      );
+      finishIdle();
     }
   }
 

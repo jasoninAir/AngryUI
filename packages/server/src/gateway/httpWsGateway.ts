@@ -621,16 +621,21 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
     const skipPermissions = body.dangerouslySkipPermissions as boolean | undefined;
     const config = await deps.configStore.update((cfg) => ({
       ...cfg,
-      ...(skipPermissions === undefined
+      ...(skipPermissions === undefined && autoCompactOverride === undefined
         ? {}
-        : { agy: { ...cfg.agy, dangerouslySkipPermissions: skipPermissions } }),
+        : {
+            agy: {
+              ...cfg.agy,
+              ...(skipPermissions === undefined
+                ? {}
+                : { dangerouslySkipPermissions: skipPermissions }),
+              ...(autoCompactOverride === undefined ? {} : { autoCompactOverride }),
+            },
+          }),
       ...(sessionDefaults === undefined ? {} : { sessionDefaults }),
       ...(idleTimeoutMinutes === undefined
         ? {}
         : { server: { ...cfg.server, idleTimeoutMinutes } }),
-      ...(autoCompactOverride === undefined
-        ? {}
-        : { agy: { ...cfg.agy, autoCompactOverride } }),
     }));
     return c.json({
       ok: true,

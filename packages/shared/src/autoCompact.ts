@@ -62,3 +62,25 @@ export function parseAutoCompactOverride(raw: string): AutoCompactOverride {
     error: 'Use a token count (250000), a shorthand (250K, 0.5M) or a window percentage (30%)',
   };
 }
+
+/**
+ * Resolves the user's auto-compact setting into a concrete token threshold for a
+ * given context window size. Returns `null` when left to the CLI default or when
+ * a percentage is configured without a known positive window size.
+ */
+export function resolveAutoCompactThresholdTokens(
+  raw: string,
+  windowSize?: number | null,
+): number | null {
+  const parsed = parseAutoCompactOverride(raw);
+  if (!parsed.ok || parsed.value === null) return null;
+  if (parsed.value.endsWith('%')) {
+    if (typeof windowSize !== 'number' || !Number.isFinite(windowSize) || windowSize <= 0) {
+      return null;
+    }
+    const percent = Number(parsed.value.slice(0, -1));
+    return Math.round((percent / 100) * windowSize);
+  }
+  const tokens = Number(parsed.value);
+  return Number.isFinite(tokens) && tokens > 0 ? tokens : null;
+}
