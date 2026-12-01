@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { SessionListItem, Workspace } from '@agy-acp/shared';
+import { LONG_SESSION_STEP_THRESHOLD } from '@agy-acp/shared';
 import {
   Activity,
   AlertCircle,
@@ -970,6 +971,11 @@ export function SidebarDrawer() {
                                     {s.skipPermissions && (
                                       <span className="inline-flex items-center gap-1 rounded-full bg-warning-container px-2 py-0.5 text-label-small font-medium text-on-warning-container">
                                         {t('sidebar.skipPermissions')}
+                                      </span>
+                                    )}
+                                    {(s.stepCount ?? 0) >= LONG_SESSION_STEP_THRESHOLD && (
+                                      <span className="inline-flex items-center gap-1 rounded-full bg-warning-container px-2 py-0.5 text-label-small font-medium text-on-warning-container">
+                                        {t('sidebar.longSession', { count: s.stepCount ?? 0 })}
                                       </span>
                                     )}
                                     {extraDirs.length > 0 && (

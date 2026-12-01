@@ -78,6 +78,10 @@ interface HubSessionState {
   subscribers: Set<WsClientSink>;
   hasCompletedWork: boolean;
   lastCompletedAt: string | null;
+  /** Cumulative steps (user prompts + tool calls) counted as events arrive. */
+  stepCount: number;
+  /** Tool call ids already counted, so a republished tool call is not counted twice. */
+  countedToolCallIds: Set<string>;
 }
 
 function toOverviewItem(state: HubSessionState): SessionOverviewItem {
@@ -94,6 +98,7 @@ function toOverviewItem(state: HubSessionState): SessionOverviewItem {
     lastCompletedAt: state.lastCompletedAt,
     errorMessage: snapshot.error?.message,
     isAuthError: snapshot.error?.isAuthError,
+    stepCount: state.stepCount,
   };
 }
 
@@ -107,7 +112,8 @@ function overviewChanged(prev: SessionOverviewItem, next: SessionOverviewItem): 
     prev.hasCompletedWork !== next.hasCompletedWork ||
     prev.lastCompletedAt !== next.lastCompletedAt ||
     prev.errorMessage !== next.errorMessage ||
-    prev.isAuthError !== next.isAuthError
+    prev.isAuthError !== next.isAuthError ||
+    prev.stepCount !== next.stepCount
   );
 }
 
@@ -155,6 +161,8 @@ export class SessionEventHub {
       subscribers: new Set<WsClientSink>(),
       hasCompletedWork: false,
       lastCompletedAt: null,
+      stepCount: 0,
+      countedToolCallIds: new Set<string>(),
     });
     this.broadcastOverview();
     return snapshot;
@@ -203,6 +211,10 @@ export class SessionEventHub {
     state.hasCompletedWork = false;
     state.lastCompletedAt = null;
     state.buffer.clear();
+    // The replay recounts the steps from scratch; the persisted baseline is
+    // merged back in when the hydration ends.
+    state.stepCount = 0;
+    state.countedToolCallIds.clear();
     state.snapshot = {
       ...state.snapshot,
       epoch: crypto.randomUUID(),
@@ -215,10 +227,13 @@ export class SessionEventHub {
     };
   }
 
-  endHydration(sessionId: string): void {
+  endHydration(sessionId: string, options?: { stepBaseline?: number }): void {
     const state = this.sessions.get(sessionId);
     if (!state) return;
     state.hydrating = false;
+    // A replay that covers the whole transcript is authoritative; a truncated
+    // one must not shrink the count the config file already remembers.
+    state.stepCount = Math.max(state.stepCount, options?.stepBaseline ?? 0);
     // Normalize any assistant message left open during historical replay
     const messages = state.snapshot.messages.map((m, idx) =>
       idx === state.snapshot.messages.length - 1 && m.role === 'assistant' && !m.stopReason
@@ -277,6 +292,7 @@ export class SessionEventHub {
 
     let nextSnapshot = applyDomainEventToSnapshot(state.snapshot, event, ts);
     nextSnapshot = { ...nextSnapshot, latestSeq: seq };
+    this.countStep(state, event);
 
     if (state.hydrating) {
       // Historical replay must never leave the session looking actively running
@@ -329,6 +345,33 @@ export class SessionEventHub {
     }
 
     return sequenced;
+  }
+
+  /**
+   * Counts one step per user prompt and per tool call.
+   *
+   * A user message arrives in chunks that the reducer merges into one
+   * message, so the same message id is the same step. A tool call is
+   * republished as an update with the same tool call id, so the id decides
+   * whether the tool call is new.
+   */
+  private countStep(state: HubSessionState, event: DomainEvent): void {
+    if (event.type === 'user_message') {
+      const last = state.snapshot.messages[state.snapshot.messages.length - 1];
+      if (last && last.role === 'user' && last.id === event.messageId) return;
+      state.stepCount += 1;
+      return;
+    }
+    if (event.type === 'tool_call') {
+      if (state.countedToolCallIds.has(event.toolCallId)) return;
+      state.countedToolCallIds.add(event.toolCallId);
+      state.stepCount += 1;
+    }
+  }
+
+  /** Cumulative steps counted for one session; 0 when the session is unknown. */
+  getStepCount(sessionId: string): number {
+    return this.sessions.get(sessionId)?.stepCount ?? 0;
   }
 
   subscribeSession(

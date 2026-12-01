@@ -1,3 +1,12 @@
+/** Idle reclaim threshold used when the config file does not set one. */
+export const DEFAULT_IDLE_TIMEOUT_MINUTES = 60;
+/** Bounds the settings API accepts for the idle reclaim threshold. */
+export const MIN_IDLE_TIMEOUT_MINUTES = 5;
+export const MAX_IDLE_TIMEOUT_MINUTES = 1440;
+
+/** Step count from which a session is flagged as context-heavy. */
+export const LONG_SESSION_STEP_THRESHOLD = 100;
+
 export interface ProxyEnvConfig {
   HTTP_PROXY?: string;
   HTTPS_PROXY?: string;
@@ -62,6 +71,11 @@ export interface AppConfig {
    */
   sessionConfigs?: Record<string, Record<string, string>>;
   starredSessionIds?: string[];
+  /**
+   * Cumulative step count per session, persisted so a session that is not
+   * loaded can still show its size without reading the transcript files.
+   */
+  sessionStepCounts?: Record<string, number>;
   /** Sessions whose worker runs with --dangerously-skip-permissions. */
   skipPermissionsSessionIds?: string[];
   sessionTitleOverrides?: Record<string, string>;

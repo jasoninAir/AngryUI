@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { SessionDiagnostics } from '@agy-acp/shared';
+import { LONG_SESSION_STEP_THRESHOLD } from '@agy-acp/shared';
 import { AlertTriangle, Cpu, Loader2, RefreshCw, Stethoscope } from 'lucide-react';
 import { useT } from '../../i18n';
 import { api } from '../../services/api';
@@ -143,12 +144,28 @@ export function WorkerPanel() {
         </div>
       )}
 
+      {worker.stepCount !== undefined && worker.stepCount >= LONG_SESSION_STEP_THRESHOLD && (
+        <div className="rounded-2xl bg-warning-container p-3.5 text-on-warning-container">
+          <div className="mb-1 flex items-center gap-1.5 text-title-small font-medium">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            {t('worker.longSession')}
+          </div>
+          <div className="text-body-small leading-relaxed opacity-90">
+            {t('worker.longSessionHint', { count: worker.stepCount })}
+          </div>
+        </div>
+      )}
+
       <Block title={t('worker.workerBlock')}>
         <Row
           label={t('worker.state')}
           value={worker.running ? t('worker.running') : t('worker.stopped')}
         />
         <Row label={t('worker.pid')} value={worker.pid !== null ? String(worker.pid) : '—'} />
+        <Row
+          label={t('worker.steps')}
+          value={worker.stepCount !== undefined ? String(worker.stepCount) : '—'}
+        />
         <Row label={t('worker.spawnedAt')} value={worker.spawnedAt ?? '—'} />
         <Row label={t('worker.lastActivity')} value={worker.lastActivityAt ?? '—'} />
         <Row label={t('worker.reapsIn')} value={formatDuration(worker.reapsInSeconds, t)} />

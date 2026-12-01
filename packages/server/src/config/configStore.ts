@@ -3,6 +3,11 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 import type { AppConfig, ProxyEnvConfig, QuotaConfig } from '@agy-acp/shared';
+import {
+  DEFAULT_IDLE_TIMEOUT_MINUTES,
+  MAX_IDLE_TIMEOUT_MINUTES,
+  MIN_IDLE_TIMEOUT_MINUTES,
+} from '@agy-acp/shared';
 import { ValidationError } from '../errors.js';
 import { resolveAgyBinPath } from '../platform/executable.js';
 import {
@@ -16,7 +21,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   server: {
     host: '0.0.0.0',
     port: 8787,
-    idleTimeoutMinutes: 30,
+    idleTimeoutMinutes: DEFAULT_IDLE_TIMEOUT_MINUTES,
   },
   agy: {
     binPath: 'agy',
@@ -120,7 +125,10 @@ function mergeWithDefaults(raw: Partial<AppConfig> | null | undefined): AppConfi
           : defaults.server.port,
       idleTimeoutMinutes:
         typeof raw.server?.idleTimeoutMinutes === 'number' && raw.server.idleTimeoutMinutes > 0
-          ? raw.server.idleTimeoutMinutes
+          ? Math.min(
+              MAX_IDLE_TIMEOUT_MINUTES,
+              Math.max(MIN_IDLE_TIMEOUT_MINUTES, Math.round(raw.server.idleTimeoutMinutes)),
+            )
           : defaults.server.idleTimeoutMinutes,
     },
     agy: {
@@ -160,6 +168,15 @@ function mergeWithDefaults(raw: Partial<AppConfig> | null | undefined): AppConfi
           ),
         )
       : [],
+    sessionStepCounts:
+      raw.sessionStepCounts && typeof raw.sessionStepCounts === 'object'
+        ? Object.fromEntries(
+            Object.entries(raw.sessionStepCounts).filter(
+              (entry): entry is [string, number] =>
+                typeof entry[1] === 'number' && Number.isFinite(entry[1]) && entry[1] >= 0,
+            ),
+          )
+        : {},
     skipPermissionsSessionIds: Array.isArray(raw.skipPermissionsSessionIds)
       ? Array.from(
           new Set(

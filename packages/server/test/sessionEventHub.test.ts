@@ -273,6 +273,62 @@ describe('SessionEventHub', () => {
     expect(snap.status).toBe('running');
   });
 
+  it('counts one step per user prompt and per tool call', () => {
+    const hub = new SessionEventHub({ ringBufferCapacity: 20 });
+    hub.ensureSession({ sessionId: 's-steps', workspaceId: 'w1', cwd: '/repo' });
+
+    hub.publish('s-steps', {
+      type: 'user_message',
+      messageId: 'u1',
+      text: 'Inspect the project',
+      timestamp: '2026-12-01T10:00:00Z',
+    });
+    // The same prompt arriving in chunks is still one step.
+    hub.publish('s-steps', {
+      type: 'user_message',
+      messageId: 'u1',
+      text: ' and the tests',
+      timestamp: '2026-12-01T10:00:01Z',
+    });
+    expect(hub.getStepCount('s-steps')).toBe(1);
+
+    hub.publish('s-steps', { type: 'tool_call', toolCallId: 'tc1', title: 'Read', status: 'pending' });
+    // A tool call update repeats the id, so it is not a second step.
+    hub.publish('s-steps', { type: 'tool_call', toolCallId: 'tc1', status: 'completed' });
+    hub.publish('s-steps', { type: 'tool_call', toolCallId: 'tc2', title: 'Write', status: 'pending' });
+    expect(hub.getStepCount('s-steps')).toBe(3);
+
+    const overview = hub.getOverview().find((item) => item.sessionId === 's-steps');
+    expect(overview?.stepCount).toBe(3);
+  });
+
+  it('keeps the persisted step count when the replay covers fewer steps', () => {
+    const hub = new SessionEventHub();
+    hub.ensureSession({ sessionId: 's-replay', workspaceId: 'w1', cwd: '/repo' });
+
+    hub.beginHydration('s-replay');
+    hub.publish('s-replay', {
+      type: 'user_message',
+      messageId: 'u1',
+      text: 'Only prompt',
+      timestamp: '2026-12-01T10:00:00Z',
+    });
+    hub.endHydration('s-replay', { stepBaseline: 42 });
+    expect(hub.getStepCount('s-replay')).toBe(42);
+
+    // A replay that covers more than the baseline wins.
+    hub.beginHydration('s-replay');
+    hub.publish('s-replay', {
+      type: 'user_message',
+      messageId: 'u2',
+      text: 'Prompt',
+      timestamp: '2026-12-01T11:00:00Z',
+    });
+    hub.publish('s-replay', { type: 'tool_call', toolCallId: 'tc1', title: 'Read', status: 'pending' });
+    hub.endHydration('s-replay', { stepBaseline: 2 });
+    expect(hub.getStepCount('s-replay')).toBe(2);
+  });
+
   it('tracks hasCompletedWork and lastCompletedAt on turn completion and hydration', () => {
     const hub = new SessionEventHub({ ringBufferCapacity: 20 });
     hub.ensureSession({ sessionId: 's-work', workspaceId: 'w1', cwd: '/repo' });

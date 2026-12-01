@@ -74,6 +74,8 @@ export interface SessionOverviewItem {
   lastCompletedAt?: string | null;
   errorMessage?: string;
   isAuthError?: boolean;
+  /** Cumulative steps (user prompts + tool calls) in this session. */
+  stepCount?: number;
 }
 
 export interface SessionListItem {
@@ -92,6 +94,8 @@ export interface SessionListItem {
   skipPermissions?: boolean;
   hasCompletedWork?: boolean;
   lastCompletedAt?: string | null;
+  /** Cumulative steps (user prompts + tool calls) in this session. */
+  stepCount?: number;
 }
 
 export interface WorkspaceSessionGroup {

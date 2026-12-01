@@ -261,10 +261,12 @@ export const api = {
   updateSettings(options: {
     dangerouslySkipPermissions?: boolean;
     sessionDefaults?: Record<string, string>;
+    idleTimeoutMinutes?: number;
   }): Promise<{
     ok: boolean;
     dangerouslySkipPermissions: boolean;
     sessionDefaults: Record<string, string>;
+    idleTimeoutMinutes: number;
   }> {
     return requestJson('/api/settings', {
       method: 'PATCH',

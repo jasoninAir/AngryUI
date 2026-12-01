@@ -17,6 +17,7 @@ import type {
   SessionSnapshot,
   WorkspaceSessionGroup,
 } from '@agy-acp/shared';
+import { DEFAULT_IDLE_TIMEOUT_MINUTES } from '@agy-acp/shared';
 import type { ConfigStore } from '../config/configStore.js';
 import {
   ConflictError,
@@ -231,10 +232,34 @@ export class SessionManager {
   }
 
   private async getIdleTimeoutMs(): Promise<number> {
+    // The config file is read on every check so a change in the settings
+    // takes effect without restarting the service.
     const fileCfg = await this.configStore.load();
     const minutes =
-      this.runtimeConfig.server.idleTimeoutMinutes || fileCfg.server.idleTimeoutMinutes || 30;
+      fileCfg.server.idleTimeoutMinutes ||
+      this.runtimeConfig.server.idleTimeoutMinutes ||
+      DEFAULT_IDLE_TIMEOUT_MINUTES;
     return minutes * 60 * 1000;
+  }
+
+  /**
+   * Stores the cumulative step count of a session in the config file.
+   *
+   * A session that is not loaded still has to show how long it is, and
+   * reading the transcript files for that is far too expensive. The count is
+   * kept in the hub while the session is live and written back here.
+   */
+  private persistStepCount(sessionId: string): void {
+    const stepCount = this.hub.getStepCount(sessionId);
+    void this.configStore
+      .update((cfg) => {
+        const counts = cfg.sessionStepCounts ?? {};
+        if ((counts[sessionId] ?? 0) >= stepCount) return cfg;
+        return { ...cfg, sessionStepCounts: { ...counts, [sessionId]: stepCount } };
+      })
+      .catch(() => {
+        // A failed bookkeeping write must never break the session.
+      });
   }
 
   private runSessionOp<T>(sessionId: string, fn: () => Promise<T>): Promise<T> {
@@ -374,7 +399,7 @@ export class SessionManager {
       configSummary: {
         host: this.runtimeConfig.server.host,
         port: this.runtimeConfig.server.port,
-        idleTimeoutMinutes: this.runtimeConfig.server.idleTimeoutMinutes,
+        idleTimeoutMinutes: Math.round((await this.getIdleTimeoutMs()) / 60_000),
       },
     };
   }
@@ -418,6 +443,7 @@ export class SessionManager {
     const archivedSet = new Set(config.archivedSessionIds ?? []);
     const starredSet = new Set(config.starredSessionIds ?? []);
     const skipPermissionsSet = new Set(config.skipPermissionsSessionIds ?? []);
+    const stepCounts = config.sessionStepCounts ?? {};
     const titleOverrides = config.sessionTitleOverrides ?? {};
 
     this.titleOverridesCache.clear();
@@ -457,6 +483,7 @@ export class SessionManager {
         skipPermissions: skipPermissionsSet.has(entry.sessionId),
         hasCompletedWork: workMeta.hasCompletedWork,
         lastCompletedAt: workMeta.lastCompletedAt,
+        stepCount: Math.max(this.hub.getStepCount(entry.sessionId), stepCounts[entry.sessionId] ?? 0),
       });
     }
 
@@ -484,6 +511,7 @@ export class SessionManager {
         skipPermissions: skipPermissionsSet.has(worker.sessionId),
         hasCompletedWork: workMeta.hasCompletedWork,
         lastCompletedAt: workMeta.lastCompletedAt,
+        stepCount: Math.max(this.hub.getStepCount(worker.sessionId), stepCounts[worker.sessionId] ?? 0),
       });
     }
 
@@ -932,7 +960,10 @@ export class SessionManager {
           }
         }
       } finally {
-        this.hub.endHydration(sessionId);
+        this.hub.endHydration(sessionId, {
+          stepBaseline: configSnapshot.sessionStepCounts?.[sessionId] ?? 0,
+        });
+        this.persistStepCount(sessionId);
       }
 
       if (setup.configOptions.length > 0) {
@@ -1283,6 +1314,7 @@ export class SessionManager {
     }
     worker.inFlight = null;
     this.hub.publish(sessionId, { type: 'turn_completed', stopReason });
+    this.persistStepCount(sessionId);
     if (worker.nextOverride || worker.queue.length > 0) {
       this.dispatchNext(worker, sessionId);
     } else {
@@ -1658,6 +1690,7 @@ export class SessionManager {
         spawnedAt: worker ? new Date(worker.startedAt).toISOString() : null,
         lastActivityAt,
         idleTimeoutMinutes,
+        stepCount: this.hub.getStepCount(sessionId),
         reapsInSeconds:
           running && worker && lastActivityAt
             ? Math.max(

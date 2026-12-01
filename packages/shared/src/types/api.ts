@@ -74,6 +74,8 @@ export interface SessionDiagnostics {
     lastActivityAt: string | null;
     /** Server-wide idle threshold after which the worker is reclaimed. */
     idleTimeoutMinutes: number;
+    /** Cumulative steps (user prompts + tool calls) in this session. */
+    stepCount?: number;
     /** Seconds until this worker is reclaimed for idling; null when not running. */
     reapsInSeconds: number | null;
     /** The tail of the worker's stderr. */

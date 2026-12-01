@@ -259,6 +259,74 @@ describe('HttpWsGateway end-to-end (Mock ACP Server)', () => {
     expect(item?.skipPermissions).toBe(true);
   });
 
+  it('applies a new idle timeout without a restart and counts session steps', async () => {
+    const idleRes = await fetch(`${baseUrl}/api/settings`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idleTimeoutMinutes: 90 }),
+    });
+    expect(idleRes.status).toBe(200);
+    expect(await idleRes.json()).toMatchObject({ ok: true, idleTimeoutMinutes: 90 });
+
+    const tooSmall = await fetch(`${baseUrl}/api/settings`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idleTimeoutMinutes: 1 }),
+    });
+    expect(tooSmall.status).toBe(400);
+
+    const notANumber = await fetch(`${baseUrl}/api/settings`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idleTimeoutMinutes: '90' }),
+    });
+    expect(notANumber.status).toBe(400);
+
+    // The stored value is used right away, not only after a restart.
+    const healthRes = await fetch(`${baseUrl}/api/health`);
+    const health = (await healthRes.json()) as { configSummary: { idleTimeoutMinutes: number } };
+    expect(health.configSummary.idleTimeoutMinutes).toBe(90);
+
+    const wsRes = await fetch(`${baseUrl}/api/workspaces`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: workspaceDir }),
+    });
+    const { workspace } = (await wsRes.json()) as { workspace: { id: string } };
+
+    const sessRes = await fetch(`${baseUrl}/api/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ workspaceId: workspace.id }),
+    });
+    const { snapshot } = (await sessRes.json()) as { snapshot: { sessionId: string } };
+    const sid = snapshot.sessionId;
+
+    const client = await openWs(wsUrl);
+    client.ws.send(JSON.stringify({ type: 'subscribe', sessionId: sid }));
+    await client.waitForMsg((m) => m.type === 'subscribed' && m.sessionId === sid);
+    client.ws.send(JSON.stringify({ type: 'prompt', sessionId: sid, text: 'hello there' }));
+    await client.waitForMsg((m) => m.type === 'session_event' && m.event.type === 'turn_completed');
+    client.ws.close();
+
+    const listRes = await fetch(`${baseUrl}/api/sessions`);
+    const listed = (await listRes.json()) as {
+      sessions: Array<{ sessionId: string; stepCount?: number }>;
+    };
+    const item = listed.sessions.find((s) => s.sessionId === sid);
+    expect(item?.stepCount).toBe(1);
+
+    // The count is written to the config file so an unloaded session can show it.
+    let saved: { server?: { idleTimeoutMinutes?: number }; sessionStepCounts?: Record<string, number> };
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      saved = JSON.parse(await fs.readFile(path.join(tmpRoot, 'config.json'), 'utf8'));
+      if (saved.sessionStepCounts?.[sid]) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    expect(saved!.server?.idleTimeoutMinutes).toBe(90);
+    expect(saved!.sessionStepCounts?.[sid]).toBe(1);
+  });
+
   it('streams prompts, handles HITL permissions, and replays delta events over WebSocket reconnect', async () => {
     const wsRes = await fetch(`${baseUrl}/api/workspaces`, {
       method: 'POST',

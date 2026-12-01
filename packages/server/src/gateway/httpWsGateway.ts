@@ -11,6 +11,7 @@ import type {
   ServerWsMessage,
 } from '@agy-acp/shared';
 import { PROMPT_MODES } from '@agy-acp/shared';
+import { MAX_IDLE_TIMEOUT_MINUTES, MIN_IDLE_TIMEOUT_MINUTES } from '@agy-acp/shared';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { type WebSocket, WebSocketServer } from 'ws';
@@ -540,8 +541,13 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
     const body = await readJsonBody<{
       dangerouslySkipPermissions?: unknown;
       sessionDefaults?: unknown;
+      idleTimeoutMinutes?: unknown;
     }>(c.req);
-    if (body.dangerouslySkipPermissions === undefined && body.sessionDefaults === undefined) {
+    if (
+      body.dangerouslySkipPermissions === undefined &&
+      body.sessionDefaults === undefined &&
+      body.idleTimeoutMinutes === undefined
+    ) {
       throw new ValidationError('nothing to update');
     }
     if (
@@ -549,6 +555,20 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
       typeof body.dangerouslySkipPermissions !== 'boolean'
     ) {
       throw new ValidationError('dangerouslySkipPermissions must be a boolean');
+    }
+    let idleTimeoutMinutes: number | undefined;
+    if (body.idleTimeoutMinutes !== undefined) {
+      if (
+        typeof body.idleTimeoutMinutes !== 'number' ||
+        !Number.isInteger(body.idleTimeoutMinutes) ||
+        body.idleTimeoutMinutes < MIN_IDLE_TIMEOUT_MINUTES ||
+        body.idleTimeoutMinutes > MAX_IDLE_TIMEOUT_MINUTES
+      ) {
+        throw new ValidationError(
+          `idleTimeoutMinutes must be an integer between ${MIN_IDLE_TIMEOUT_MINUTES} and ${MAX_IDLE_TIMEOUT_MINUTES}`,
+        );
+      }
+      idleTimeoutMinutes = body.idleTimeoutMinutes;
     }
     let sessionDefaults: Record<string, string> | undefined;
     if (body.sessionDefaults !== undefined) {
@@ -569,11 +589,15 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
         ? {}
         : { agy: { ...cfg.agy, dangerouslySkipPermissions: skipPermissions } }),
       ...(sessionDefaults === undefined ? {} : { sessionDefaults }),
+      ...(idleTimeoutMinutes === undefined
+        ? {}
+        : { server: { ...cfg.server, idleTimeoutMinutes } }),
     }));
     return c.json({
       ok: true,
       dangerouslySkipPermissions: config.agy.dangerouslySkipPermissions ?? true,
       sessionDefaults: config.sessionDefaults ?? {},
+      idleTimeoutMinutes: config.server.idleTimeoutMinutes,
     });
   });
 

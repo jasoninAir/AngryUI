@@ -202,6 +202,7 @@ interface AppState {
   setSessionFilter: (filter: 'all' | 'starred' | 'active') => void;
   setDangerouslySkipPermissions: (enabled: boolean) => Promise<void>;
   setSessionDefaults: (defaults: Record<string, string>) => Promise<void>;
+  setIdleTimeoutMinutes: (minutes: number) => Promise<void>;
   closeActiveWorker: (sessionId: string) => Promise<void>;
   recoverErroredSession: (sessionId: string) => Promise<void>;
   bindSessionWorkspace: (sessionId: string, workspaceId: string) => Promise<void>;
@@ -514,6 +515,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     await get().refreshHealth();
   },
 
+  async setIdleTimeoutMinutes(minutes: number) {
+    await api.updateSettings({ idleTimeoutMinutes: minutes });
+    await get().refreshHealth();
+  },
+
   async archiveSession(sessionId: string, archived: boolean) {
     await api.archiveSession(sessionId, archived);
     set((state) => {
@@ -798,6 +804,7 @@ export const useAppStore = create<AppState>((set, get) => ({
                   updatedAt: live.updatedAt ?? s.updatedAt,
                   hasCompletedWork: live.hasCompletedWork ?? s.hasCompletedWork,
                   lastCompletedAt: live.lastCompletedAt ?? s.lastCompletedAt,
+                  stepCount: live.stepCount ?? s.stepCount,
                 };
               }),
             })),

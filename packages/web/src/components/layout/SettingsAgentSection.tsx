@@ -1,4 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  DEFAULT_IDLE_TIMEOUT_MINUTES,
+  MAX_IDLE_TIMEOUT_MINUTES,
+  MIN_IDLE_TIMEOUT_MINUTES,
+} from '@agy-acp/shared';
 import { RefreshCw, ShieldOff } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useAppStore } from '../../stores/appStore';
@@ -13,6 +18,7 @@ export function SettingsAgentSection() {
   const refreshHealth = useAppStore((s) => s.refreshHealth);
   const setDangerouslySkipPermissions = useAppStore((s) => s.setDangerouslySkipPermissions);
   const setSessionDefaults = useAppStore((s) => s.setSessionDefaults);
+  const setIdleTimeoutMinutes = useAppStore((s) => s.setIdleTimeoutMinutes);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savingDefaults, setSavingDefaults] = useState(false);
@@ -20,6 +26,17 @@ export function SettingsAgentSection() {
   const [draftDefaults, setDraftDefaults] = useState<Record<string, string>>(
     () => health?.sessionDefaults ?? {},
   );
+  const [idleDraft, setIdleDraft] = useState(
+    () => health?.configSummary.idleTimeoutMinutes ?? DEFAULT_IDLE_TIMEOUT_MINUTES,
+  );
+  const [savingIdle, setSavingIdle] = useState(false);
+  const [idleError, setIdleError] = useState<string | null>(null);
+  const [idleSavedHint, setIdleSavedHint] = useState<string | null>(null);
+
+  // The server owns the value; the field follows it whenever it changes.
+  useEffect(() => {
+    setIdleDraft(health?.configSummary.idleTimeoutMinutes ?? DEFAULT_IDLE_TIMEOUT_MINUTES);
+  }, [health?.configSummary.idleTimeoutMinutes]);
 
   const defaultOptionLabel = (id: string, fallback: string): string => {
     if (id === 'model') return t('settings.defaultModel');
@@ -54,6 +71,34 @@ export function SettingsAgentSection() {
   };
 
   const skipPermissions = health?.dangerouslySkipPermissions ?? true;
+
+  const saveIdleTimeout = async () => {
+    const minutes = Math.round(idleDraft);
+    if (
+      !Number.isFinite(minutes) ||
+      minutes < MIN_IDLE_TIMEOUT_MINUTES ||
+      minutes > MAX_IDLE_TIMEOUT_MINUTES
+    ) {
+      setIdleError(
+        t('settings.idleTimeoutRange', {
+          min: MIN_IDLE_TIMEOUT_MINUTES,
+          max: MAX_IDLE_TIMEOUT_MINUTES,
+        }),
+      );
+      return;
+    }
+    setSavingIdle(true);
+    setIdleError(null);
+    try {
+      await setIdleTimeoutMinutes(minutes);
+      setIdleSavedHint(t('settings.idleTimeoutSaved'));
+      setTimeout(() => setIdleSavedHint(null), 2500);
+    } catch (err) {
+      setIdleError(err instanceof Error ? err.message : t('settings.saveFailed'));
+    } finally {
+      setSavingIdle(false);
+    }
+  };
 
   const toggleSkipPermissions = async () => {
     setSaving(true);
@@ -156,6 +201,42 @@ export function SettingsAgentSection() {
       )}
 
       <section className="py-4">
+        <div className="mb-1 text-title-small font-medium text-on-surface">
+          {t('settings.idleTimeout')}
+        </div>
+        <div className="mb-3 text-body-small leading-relaxed text-on-surface-variant">
+          {t('settings.idleTimeoutHint')}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="number"
+            inputMode="numeric"
+            min={MIN_IDLE_TIMEOUT_MINUTES}
+            max={MAX_IDLE_TIMEOUT_MINUTES}
+            value={idleDraft}
+            onChange={(e) => setIdleDraft(Number(e.target.value))}
+            aria-label={t('settings.idleTimeout')}
+            className="min-h-[44px] w-28 rounded-xl border border-outline-variant bg-surface-container-lowest px-3 py-2 text-body-medium text-on-surface focus:border-outline focus:shadow-level-1 focus:outline-none"
+          />
+          <span className="text-body-small text-on-surface-variant">
+            {t('settings.minutes', { count: idleDraft })}
+          </span>
+          <button
+            type="button"
+            disabled={savingIdle}
+            onClick={() => void saveIdleTimeout()}
+            className="m3-touch m3-state-primary min-h-[40px] rounded-full bg-primary px-5 text-label-large font-medium text-on-primary disabled:bg-on-surface/12 disabled:text-on-surface/38"
+          >
+            {t('common.save')}
+          </button>
+          {idleSavedHint && (
+            <span className="text-label-medium font-medium text-success">{idleSavedHint}</span>
+          )}
+        </div>
+        {idleError && <div className="mt-1.5 text-body-small text-error">{idleError}</div>}
+      </section>
+
+      <section className="py-4">
         <div className="mb-3 flex items-center justify-between gap-2">
           <span className="text-title-small font-medium text-on-surface">
             {t('settings.healthTitle')}
@@ -193,10 +274,6 @@ export function SettingsAgentSection() {
           <div className="text-on-surface-variant">{t('settings.activeWorkers')}</div>
           <div className="text-right font-mono text-on-surface">
             {health?.activeSessionCount ?? 0}
-          </div>
-          <div className="text-on-surface-variant">{t('settings.idleTimeout')}</div>
-          <div className="text-right font-mono text-on-surface">
-            {t('settings.minutes', { count: health?.configSummary.idleTimeoutMinutes ?? 30 })}
           </div>
         </div>
       </section>
