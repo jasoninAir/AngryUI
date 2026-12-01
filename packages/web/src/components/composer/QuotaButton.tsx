@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  pickPrimaryQuotaPercent,
   quotaGroupMatchesModel,
   quotaRemainingPercent,
   type QuotaBucket,
@@ -53,16 +54,6 @@ function textColor(percent: number | null): string {
   if (percent <= 20) return 'text-warning';
   if (percent <= 50) return 'text-primary';
   return 'text-success';
-}
-
-function lowestPercent(groups: QuotaGroup[]): number | null {
-  const percents = groups
-    .flatMap((group) => group.buckets)
-    .filter((bucket) => !bucket.disabled)
-    .map((bucket) => quotaRemainingPercent(bucket.remaining))
-    .filter((value): value is number => value !== null);
-  if (percents.length === 0) return null;
-  return Math.min(...percents);
 }
 
 function sourceLabel(
@@ -130,7 +121,7 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
   }, []);
 
   const groups = quota?.groups ?? [];
-  const percent = lowestPercent(groups);
+  const percent = pickPrimaryQuotaPercent(groups);
   const available = quota?.available === true;
 
   return (

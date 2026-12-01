@@ -54,6 +54,39 @@ export function quotaRemainingPercent(remaining: number | null | undefined): num
   return Math.round(Math.max(0, Math.min(1, remaining)) * 1000) / 10;
 }
 
+/**
+ * Picks the headline percentage shown on the composer quota button.
+ *
+ * Defaults to Gemini's weekly remaining quota (ignoring non-Google 3P pools
+ * and 5h burst windows when a Gemini weekly bucket is available), falling back
+ * to Gemini's lowest active bucket and finally the lowest active bucket overall.
+ */
+export function pickPrimaryQuotaPercent(groups: QuotaGroup[]): number | null {
+  const geminiGroup =
+    groups.find((g) => g.id === 'gemini') ??
+    groups.find((g) => g.id.startsWith('gemini') && !g.id.startsWith('gemini-argon'));
+
+  if (geminiGroup) {
+    const weekly = geminiGroup.buckets.find(
+      (b) => !b.disabled && b.window === 'weekly' && quotaRemainingPercent(b.remaining) !== null,
+    );
+    if (weekly) return quotaRemainingPercent(weekly.remaining);
+
+    const geminiPercents = geminiGroup.buckets
+      .filter((b) => !b.disabled)
+      .map((b) => quotaRemainingPercent(b.remaining))
+      .filter((value): value is number => value !== null);
+    if (geminiPercents.length > 0) return Math.min(...geminiPercents);
+  }
+
+  const allPercents = groups
+    .flatMap((group) => group.buckets)
+    .filter((bucket) => !bucket.disabled)
+    .map((bucket) => quotaRemainingPercent(bucket.remaining))
+    .filter((value): value is number => value !== null);
+  return allPercents.length > 0 ? Math.min(...allPercents) : null;
+}
+
 /** Compact "3h 20m" style countdown until a quota window resets. */
 export function formatQuotaCountdown(resetAt: string | null | undefined, now = Date.now()): string | null {
   if (!resetAt) return null;
