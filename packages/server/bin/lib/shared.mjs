@@ -250,6 +250,14 @@ export function nodeBinDir() {
 
 /** Rebuilds the shared, server and web bundles. */
 export async function cmdBuild() {
+  // An installed release ships the bundles already; only a checkout has
+  // something to build.
+  if (!existsSync(path.join(REPO_ROOT, 'packages', 'server', 'src'))) {
+    console.log(
+      c.yellow('! 已安装的发行版自带构建产物，无需重建；升级请用 npm i -g angryui@latest'),
+    );
+    return;
+  }
   const npm = npmInvocation();
   const result = await run(npm.command, [...npm.args, 'run', 'build'], { cwd: REPO_ROOT });
   process.stdout.write(result.stdout);
@@ -322,6 +330,19 @@ async function followFileNode(file) {
 
 /** Links the CLI globally so `agy-acp` is on the PATH. */
 export async function linkGlobalCommand() {
+  // An installed package brings the command with it; only a checkout has to
+  // be linked, and linking inside node_modules would be wrong.
+  if (REPO_ROOT.includes(`${path.sep}node_modules${path.sep}`)) {
+    if (commandExists('agy-acp')) {
+      console.log(c.green('✓ 全局命令已就绪: agy-acp'));
+      return true;
+    }
+    console.error(
+      c.yellow('⚠ 全局命令不在 PATH 上；请把 npm 的全局 bin 目录加入 PATH，或重新安装本包。'),
+    );
+    return false;
+  }
+
   console.log(c.dim('  链接全局命令 agy-acp ...'));
   const npm = npmInvocation();
   const link = await run(npm.command, [...npm.args, 'link'], { cwd: SERVER_DIR });

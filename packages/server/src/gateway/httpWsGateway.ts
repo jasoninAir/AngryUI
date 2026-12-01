@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import type * as http from 'node:http';
 import * as os from 'node:os';
@@ -298,6 +299,26 @@ async function readOptionalJsonBody<T extends Record<string, unknown>>(req: {
 }
 
 const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Finds the built web bundle that belongs to this server.
+ *
+ * The server runs from the sources in development, from the bundled file in
+ * a release and from an installed package on a user's machine, so the depth
+ * of the module that asks for it is not the same in all three. The bundle is
+ * found by looking for it instead of by counting directories.
+ */
+function findWebBundle(): string | undefined {
+  let dir = CURRENT_DIR;
+  for (let depth = 0; depth < 6; depth += 1) {
+    const candidate = path.join(dir, 'packages', 'web', 'dist');
+    if (existsSync(candidate)) return candidate;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return undefined;
+}
 const PWA_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
 
@@ -306,8 +327,7 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
   const app = new Hono();
   const skillRegistry = deps.skillRegistry ?? new SkillRegistry(deps.workspaceRegistry);
   const mcpRegistry = deps.mcpRegistry ?? new McpRegistry();
-  const staticDir =
-    deps.staticDir ?? path.resolve(CURRENT_DIR, '..', '..', '..', 'web', 'dist');
+  const staticDir = deps.staticDir ?? findWebBundle();
 
   app.onError((err, c) => {
     if (err instanceof AppError) {
@@ -835,6 +855,12 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
 
   // 6. Static PWA hosting & SPA Fallback
   app.get('*', async (c) => {
+    if (!staticDir) {
+      return c.text(
+        'agy_acp web bundle not built yet. Run "npm run build -w packages/web" or use Vite dev server.',
+        404,
+      );
+    }
     let staticRootReal: string;
     try {
       staticRootReal = await fs.realpath(staticDir);
