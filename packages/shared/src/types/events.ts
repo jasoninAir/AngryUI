@@ -105,6 +105,24 @@ export type DomainEvent =
       prompts: QueuedPromptView[];
     }
   | {
+      type: 'compaction_update';
+      compactionId: string;
+      status: string;
+      summaryText?: string;
+      error?: string;
+    }
+  | {
+      type: 'compaction_delta';
+      compactionId: string;
+      text: string;
+    }
+  | {
+      type: 'notice';
+      level: string;
+      title: string;
+      description?: string;
+    }
+  | {
       type: 'unknown_event';
       rawType: string;
       payload: unknown;

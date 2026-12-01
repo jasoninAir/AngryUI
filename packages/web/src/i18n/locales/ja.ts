@@ -62,6 +62,9 @@ export const ja = {
   'chat.loadingMore': '読み込み中…',
   'chat.sessionReadyHint': '指示を入力するか、/ でスキル、@ でワークスペースのファイルを参照できます。',
   'chat.interrupted': '中断されました',
+  'chat.compactionRunning': '会話を圧縮しています…',
+  'chat.compactionFailed': '圧縮に失敗しました',
+  'chat.compactionDone': '会話を圧縮しました',
 
   'composer.configModel': 'モデル',
   'composer.configThought': '思考',

@@ -87,3 +87,61 @@ describe('applyDomainEventToSnapshot turn_completed', () => {
     expect(snap.status).toBe('running');
   });
 });
+
+describe('applyDomainEventToSnapshot compaction and notice', () => {
+  it('patches one compaction block in place across its lifecycle', () => {
+    const snap = reduce([
+      { type: 'user_message', messageId: 'u1', text: '/compact', timestamp: '2026-01-01T00:00:00Z' },
+      { type: 'compaction_update', compactionId: 'cmp-1', status: 'in_progress' },
+      { type: 'compaction_delta', compactionId: 'cmp-1', text: 'Summary of the ' },
+      { type: 'compaction_delta', compactionId: 'cmp-1', text: 'conversation.' },
+      {
+        type: 'compaction_update',
+        compactionId: 'cmp-1',
+        status: 'completed',
+        summaryText: 'Summary of the conversation.',
+      },
+    ]);
+
+    const compactionBlocks = snap.messages
+      .flatMap((m) => m.blocks ?? [])
+      .filter((b) => b.type === 'compaction');
+    expect(compactionBlocks).toHaveLength(1);
+    expect(compactionBlocks[0]).toMatchObject({
+      compactionId: 'cmp-1',
+      status: 'completed',
+      text: 'Summary of the conversation.',
+    });
+  });
+
+  it('opens a block from a chunk when the update never arrived', () => {
+    const snap = reduce([
+      { type: 'user_message', messageId: 'u1', text: '/compact', timestamp: '2026-01-01T00:00:00Z' },
+      { type: 'compaction_delta', compactionId: 'cmp-2', text: 'half a summary' },
+    ]);
+    const block = snap.messages.flatMap((m) => m.blocks ?? []).find((b) => b.type === 'compaction');
+    expect(block).toMatchObject({ compactionId: 'cmp-2', status: 'in_progress', text: 'half a summary' });
+  });
+
+  it('carries the failure reason on a failed compaction', () => {
+    const snap = reduce([
+      { type: 'user_message', messageId: 'u1', text: '/compact', timestamp: '2026-01-01T00:00:00Z' },
+      { type: 'compaction_update', compactionId: 'cmp-3', status: 'failed', error: 'context too large' },
+    ]);
+    const block = snap.messages.flatMap((m) => m.blocks ?? []).find((b) => b.type === 'compaction');
+    expect(block).toMatchObject({ status: 'failed', error: 'context too large' });
+  });
+
+  it('renders a notice as its own block', () => {
+    const snap = reduce([
+      { type: 'user_message', messageId: 'u1', text: 'hi', timestamp: '2026-01-01T00:00:00Z' },
+      { type: 'notice', level: 'warning', title: 'Context was compacted', description: 'Older turns were summarized.' },
+    ]);
+    const block = snap.messages.flatMap((m) => m.blocks ?? []).find((b) => b.type === 'notice');
+    expect(block).toMatchObject({
+      level: 'warning',
+      title: 'Context was compacted',
+      description: 'Older turns were summarized.',
+    });
+  });
+});

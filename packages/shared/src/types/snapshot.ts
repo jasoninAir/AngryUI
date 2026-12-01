@@ -40,6 +40,24 @@ export type MessageBlock =
       type: 'unknown_event';
       rawType: string;
       payload: unknown;
+    }
+  | {
+      id: string;
+      type: 'compaction';
+      compactionId: string;
+      /** `in_progress` | `completed` | `failed` | `cancelled`. */
+      status: string;
+      /** The summary the agent wrote for the compaction, when it sent one. */
+      text?: string;
+      error?: string;
+    }
+  | {
+      id: string;
+      type: 'notice';
+      /** `info` | `warning` | `error`. */
+      level: string;
+      title: string;
+      description?: string;
     };
 
 export interface ChatMessage {

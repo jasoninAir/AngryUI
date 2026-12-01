@@ -62,6 +62,9 @@ export const es = {
   'chat.loadingMore': 'Cargando…',
   'chat.sessionReadyHint': 'Escribe una instrucción, o escribe / para habilidades y @ para referenciar archivos del espacio de trabajo.',
   'chat.interrupted': 'Interrumpido',
+  'chat.compactionRunning': 'Comprimiendo la conversación…',
+  'chat.compactionFailed': 'La compresión falló',
+  'chat.compactionDone': 'Conversación comprimida',
 
   'composer.configModel': 'Modelo',
   'composer.configThought': 'Pensamiento',

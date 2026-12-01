@@ -60,6 +60,9 @@ export const en = {
   'chat.loadingMore': 'Loading…',
   'chat.sessionReadyHint': 'Type an instruction, or type / for skills and @ to reference workspace files.',
   'chat.interrupted': 'Interrupted',
+  'chat.compactionRunning': 'Compacting the conversation…',
+  'chat.compactionFailed': 'Compaction failed',
+  'chat.compactionDone': 'Conversation compacted',
 
   'composer.configModel': 'Model',
   'composer.configThought': 'Thinking',

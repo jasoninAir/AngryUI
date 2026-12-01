@@ -203,6 +203,16 @@ export function normalizeConfigOptions(
   return { configOptions: normalized, usingLegacyModes };
 }
 
+/** Flattens the text of a content block list, ignoring non-text blocks. */
+function joinContentText(blocks: Array<{ type: string }> | null | undefined): string | undefined {
+  if (!blocks || blocks.length === 0) return undefined;
+  const text = blocks
+    .filter((b): b is { type: 'text'; text: string } => b.type === 'text')
+    .map((b) => b.text)
+    .join('');
+  return text.length > 0 ? text : undefined;
+}
+
 function buildChildEnv(
   proxyEnv?: ProxyEnvConfig,
   extraEnv?: Record<string, string | undefined>,
@@ -641,6 +651,44 @@ export class AcpAdapter {
         break;
       }
 
+      case 'compaction_update': {
+        this.options.onEvent?.(sessionId, {
+          type: 'compaction_update',
+          compactionId: update.compactionId,
+          status: update.status,
+          summaryText: joinContentText(update.summary),
+          error: update.error ?? undefined,
+        });
+        break;
+      }
+
+      case 'compaction_summary_chunk': {
+        if (update.content.type === 'text') {
+          this.options.onEvent?.(sessionId, {
+            type: 'compaction_delta',
+            compactionId: update.compactionId,
+            text: update.content.text,
+          });
+        } else {
+          this.options.onEvent?.(sessionId, {
+            type: 'unknown_event',
+            rawType: `compaction_summary_chunk:${update.content.type}`,
+            payload: update.content,
+          });
+        }
+        break;
+      }
+
+      case 'notice': {
+        this.options.onEvent?.(sessionId, {
+          type: 'notice',
+          level: update.severity,
+          title: update.title,
+          description: update.description ?? undefined,
+        });
+        break;
+      }
+
       case 'plan': {
         this.options.onEvent?.(sessionId, {
           type: 'tool_call',
@@ -654,10 +702,13 @@ export class AcpAdapter {
       }
 
       default: {
-        console.warn(`[AcpAdapter] Unhandled sessionUpdate variant: ${update.sessionUpdate}`);
+        // Every update the SDK knows is handled above; this catches a variant
+        // a newer agent sends past the typed router.
+        const unknown = update as { sessionUpdate?: string };
+        console.warn(`[AcpAdapter] Unhandled sessionUpdate variant: ${String(unknown.sessionUpdate)}`);
         this.options.onEvent?.(sessionId, {
           type: 'unknown_event',
-          rawType: update.sessionUpdate,
+          rawType: unknown.sessionUpdate ?? 'unknown',
           payload: update,
         });
         break;
@@ -696,7 +747,11 @@ export class AcpAdapter {
     const conn = this.ensureConnected();
     const res = await conn.agent.request(methods.agent.initialize, {
       protocolVersion: PROTOCOL_VERSION,
-      clientCapabilities: {},
+      // Declaring these lets the agent stream compaction progress and user
+      // notices; without them it may stay silent on both.
+      clientCapabilities: {
+        session: { compaction: {}, notices: {} },
+      },
       clientInfo: {
         name: 'agy_acp',
         title: 'Antigravity Mobile Remote Control',

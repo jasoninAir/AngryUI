@@ -62,6 +62,9 @@ export const fr = {
   'chat.loadingMore': 'Chargement…',
   'chat.sessionReadyHint': 'Saisissez une instruction, ou tapez / pour les compétences et @ pour référencer des fichiers de l’espace de travail.',
   'chat.interrupted': 'Interrompu',
+  'chat.compactionRunning': 'Compactage de la conversation…',
+  'chat.compactionFailed': 'Le compactage a échoué',
+  'chat.compactionDone': 'Conversation compactée',
 
   'composer.configModel': 'Modèle',
   'composer.configThought': 'Réflexion',

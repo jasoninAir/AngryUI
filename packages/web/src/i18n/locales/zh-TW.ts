@@ -61,6 +61,9 @@ export const zhTW = {
   'chat.loadingMore': '載入中…',
   'chat.sessionReadyHint': '輸入指令，或鍵入 / 呼叫技能、@ 引用工作區檔案。',
   'chat.interrupted': '已中斷',
+  'chat.compactionRunning': '正在壓縮對話…',
+  'chat.compactionFailed': '壓縮失敗',
+  'chat.compactionDone': '對話已壓縮',
 
   'composer.configModel': '模型',
   'composer.configThought': '思考',

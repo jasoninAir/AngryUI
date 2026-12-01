@@ -146,6 +146,27 @@ describe('ACP Adapter & SessionManager Integration (Mock ACP Server)', () => {
     expect(reply).toContain('AGY_CLI_AUTO_COMPACT_OVERRIDE=250000');
   });
 
+  it('surfaces the agent compaction lifecycle and its notices', async () => {
+    const snap = await manager.createSession({ workspaceId });
+    await manager.sendPrompt(snap.sessionId, { text: 'trigger:compact' });
+    await manager.waitForTurn(snap.sessionId);
+
+    const blocks = (hub.getSnapshot(snap.sessionId)?.messages ?? []).flatMap((m) => m.blocks ?? []);
+    const compaction = blocks.find((b) => b.type === 'compaction');
+    expect(compaction).toMatchObject({
+      compactionId: 'cmp-1',
+      status: 'completed',
+      text: 'Summary of the conversation so far.',
+    });
+    const notice = blocks.find((b) => b.type === 'notice');
+    expect(notice).toMatchObject({
+      level: 'warning',
+      title: 'Context was compacted',
+    });
+    // Not a single update fell through to the unknown-event card.
+    expect(blocks.filter((b) => b.type === 'unknown_event')).toHaveLength(0);
+  });
+
   it('leaves the auto-compact threshold to the CLI when it is not configured', async () => {
     const snap = await manager.createSession({ workspaceId });
     await manager.sendPrompt(snap.sessionId, { text: 'trigger:env' });

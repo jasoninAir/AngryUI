@@ -17,7 +17,17 @@ export interface UnknownItem {
   block: Extract<MessageBlock, { type: 'unknown_event' }>;
 }
 
-export type RenderItem = ActivityGroupItem | TextItem | UnknownItem;
+export interface CompactionItem {
+  kind: 'compaction';
+  block: Extract<MessageBlock, { type: 'compaction' }>;
+}
+
+export interface NoticeItem {
+  kind: 'notice';
+  block: Extract<MessageBlock, { type: 'notice' }>;
+}
+
+export type RenderItem = ActivityGroupItem | TextItem | UnknownItem | CompactionItem | NoticeItem;
 
 /**
  * Groups consecutive thinking / tool-call blocks into a single activity group so
@@ -42,6 +52,10 @@ export function groupMessageBlocks(blocks: MessageBlock[]): RenderItem[] {
     flush();
     if (block.type === 'text') {
       items.push({ kind: 'text', block });
+    } else if (block.type === 'compaction') {
+      items.push({ kind: 'compaction', block });
+    } else if (block.type === 'notice') {
+      items.push({ kind: 'notice', block });
     } else {
       items.push({ kind: 'unknown', block });
     }

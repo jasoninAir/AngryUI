@@ -62,6 +62,9 @@ export const zhCN = {
   'chat.sessionReadyHint':
     '输入指令，或键入 / 调用技能、@ 引用工作区文件。',
   'chat.interrupted': '已中断',
+  'chat.compactionRunning': '正在压缩对话…',
+  'chat.compactionFailed': '压缩失败',
+  'chat.compactionDone': '对话已压缩',
 
   'composer.configModel': '模型',
   'composer.configThought': '思考',

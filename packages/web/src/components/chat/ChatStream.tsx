@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatMessage, MessageBlock, PendingPermission } from '@agy-acp/shared';
 import {
   AlertCircle,
+  Archive,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -213,6 +214,72 @@ function UnknownEventBlock({
           {JSON.stringify(block.payload, null, 2)}
         </ScrollablePre>
       )}
+    </div>
+  );
+}
+
+function CompactionBlock({
+  block,
+}: {
+  block: Extract<MessageBlock, { type: 'compaction' }>;
+}) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const running = block.status === 'in_progress';
+  const failed = block.status === 'failed';
+  const hasSummary = Boolean(block.text && block.text.trim());
+  const tone = failed
+    ? 'border-error/40 bg-error-container text-on-error-container'
+    : 'border-outline-variant bg-surface-container text-on-surface';
+
+  return (
+    <div className={`my-2 overflow-hidden rounded-2xl border text-body-small ${tone}`}>
+      <button
+        type="button"
+        disabled={!hasSummary && !block.error}
+        onClick={() => setOpen((v) => !v)}
+        className="m3-touch-y flex min-h-[40px] w-full items-center gap-2 px-3.5 py-2 text-left font-medium disabled:cursor-default"
+      >
+        {running ? (
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" />
+        ) : (
+          <Archive className="h-4 w-4 shrink-0" />
+        )}
+        <span className="min-w-0 flex-1">
+          {running
+            ? t('chat.compactionRunning')
+            : failed
+              ? t('chat.compactionFailed')
+              : t('chat.compactionDone')}
+        </span>
+        {(hasSummary || block.error) &&
+          (open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />)}
+      </button>
+      {block.error && (
+        <div className="border-t border-current/20 px-3.5 py-2 text-label-small opacity-90">
+          {block.error}
+        </div>
+      )}
+      {open && hasSummary && (
+        <div className="border-t border-current/20 px-3.5 py-2">
+          <MarkdownRenderer content={block.text!} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NoticeBlock({ block }: { block: Extract<MessageBlock, { type: 'notice' }> }) {
+  const tone =
+    block.level === 'error'
+      ? 'border-error/40 bg-error-container text-on-error-container'
+      : block.level === 'warning'
+        ? 'border-warning/40 bg-warning-container text-on-warning-container'
+        : 'border-outline-variant bg-surface-container text-on-surface';
+  return (
+    <div className={`my-2 rounded-2xl border px-3.5 py-2 text-body-small ${tone}`}>
+      <div className="font-medium">{block.title}</div>
+      {block.description && <div className="mt-0.5 opacity-90">{block.description}</div>}
     </div>
   );
 }
@@ -432,6 +499,12 @@ function AssistantMessageView({
         }
         if (item.kind === 'unknown') {
           return <UnknownEventBlock key={item.block.id} block={item.block} />;
+        }
+        if (item.kind === 'compaction') {
+          return <CompactionBlock key={item.block.id} block={item.block} />;
+        }
+        if (item.kind === 'notice') {
+          return <NoticeBlock key={item.block.id} block={item.block} />;
         }
         return (
           <div key={item.block.id}>

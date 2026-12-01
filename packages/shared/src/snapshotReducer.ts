@@ -340,6 +340,79 @@ export function applyDomainEventToSnapshot(
       return { ...snapshot, messages, updatedAt: timestamp };
     }
 
+    case 'compaction_update': {
+      // The first update for an id places the compaction in the transcript;
+      // later ones patch the same block in place.
+      const messages = updateLastAssistantMessage(snapshot.messages, timestamp, (blocks) => {
+        const idx = blocks.findIndex(
+          (b) => b.type === 'compaction' && b.compactionId === event.compactionId,
+        );
+        if (idx === -1) {
+          return [
+            ...blocks,
+            {
+              id: `compaction-${event.compactionId}`,
+              type: 'compaction',
+              compactionId: event.compactionId,
+              status: event.status,
+              text: event.summaryText,
+              error: event.error,
+            },
+          ];
+        }
+        const existing = blocks[idx] as Extract<MessageBlock, { type: 'compaction' }>;
+        const next = blocks.slice();
+        next[idx] = {
+          ...existing,
+          status: event.status,
+          text: event.summaryText !== undefined ? event.summaryText : existing.text,
+          error: event.error !== undefined ? event.error : existing.error,
+        };
+        return next;
+      });
+      return { ...snapshot, messages, updatedAt: timestamp };
+    }
+
+    case 'compaction_delta': {
+      if (!event.text) return snapshot;
+      const messages = updateLastAssistantMessage(snapshot.messages, timestamp, (blocks) => {
+        const idx = blocks.findIndex(
+          (b) => b.type === 'compaction' && b.compactionId === event.compactionId,
+        );
+        if (idx === -1) {
+          return [
+            ...blocks,
+            {
+              id: `compaction-${event.compactionId}`,
+              type: 'compaction',
+              compactionId: event.compactionId,
+              status: 'in_progress',
+              text: event.text,
+            },
+          ];
+        }
+        const existing = blocks[idx] as Extract<MessageBlock, { type: 'compaction' }>;
+        const next = blocks.slice();
+        next[idx] = { ...existing, text: `${existing.text ?? ''}${event.text}` };
+        return next;
+      });
+      return { ...snapshot, messages, updatedAt: timestamp };
+    }
+
+    case 'notice': {
+      const messages = updateLastAssistantMessage(snapshot.messages, timestamp, (blocks) => [
+        ...blocks,
+        {
+          id: `notice-${blocks.length + 1}`,
+          type: 'notice',
+          level: event.level,
+          title: event.title,
+          description: event.description,
+        },
+      ]);
+      return { ...snapshot, messages, updatedAt: timestamp };
+    }
+
     default: {
       // An event the reducer does not know about must never corrupt the
       // snapshot: keep it as it is. The `never` assignment keeps the switch

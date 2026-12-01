@@ -234,6 +234,38 @@ async function handlePrompt(id, params) {
       return;
     }
 
+    if (textBlocks.includes('trigger:compact')) {
+      sendUpdate(sessionId, {
+        sessionUpdate: 'compaction_update',
+        compactionId: 'cmp-1',
+        status: 'in_progress',
+      });
+      sendUpdate(sessionId, {
+        sessionUpdate: 'compaction_summary_chunk',
+        compactionId: 'cmp-1',
+        content: { type: 'text', text: 'Summary of the ' },
+      });
+      sendUpdate(sessionId, {
+        sessionUpdate: 'compaction_summary_chunk',
+        compactionId: 'cmp-1',
+        content: { type: 'text', text: 'conversation so far.' },
+      });
+      sendUpdate(sessionId, {
+        sessionUpdate: 'compaction_update',
+        compactionId: 'cmp-1',
+        status: 'completed',
+        summary: [{ type: 'text', text: 'Summary of the conversation so far.' }],
+      });
+      sendUpdate(sessionId, {
+        sessionUpdate: 'notice',
+        severity: 'warning',
+        title: 'Context was compacted',
+        description: 'Older turns were summarized.',
+      });
+      sendResult(id, { stopReason: 'end_turn' });
+      return;
+    }
+
     const types = prompt.map((b) => b.type).join(',');
     const resourceInfo = prompt
       .filter((b) => b.type === 'resource')
