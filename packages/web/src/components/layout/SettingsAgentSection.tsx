@@ -390,6 +390,7 @@ export function SettingsAgentSection() {
 
         <dialog
           ref={promptDialogRef}
+          {...({ closedby: 'any' } as Record<string, unknown>)}
           onCancel={(e) => {
             e.preventDefault();
             setPromptOpen(false);
@@ -397,7 +398,7 @@ export function SettingsAgentSection() {
           onClick={(e) => {
             if (e.target === promptDialogRef.current) setPromptOpen(false);
           }}
-          className="m-auto h-[85vh] max-h-[85vh] w-[min(92vw,56rem)] max-w-none overflow-hidden rounded-3xl border border-outline-variant/60 bg-surface-container-low p-0 text-on-surface shadow-level-3 backdrop:bg-scrim/45"
+          className="safe-top safe-bottom m-auto h-[100dvh] max-h-[100dvh] w-screen max-w-none overflow-hidden rounded-none border-0 bg-surface-container-low p-0 text-on-surface shadow-level-3 backdrop:bg-scrim/45 sm:h-[85vh] sm:max-h-[85vh] sm:w-[min(92vw,56rem)] sm:rounded-3xl sm:border sm:border-outline-variant/60"
         >
           {promptOpen && globalPrompt && (
             <div className="flex h-full flex-col p-4">

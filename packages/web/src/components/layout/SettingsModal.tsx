@@ -36,6 +36,7 @@ export function SettingsModal() {
   return (
     <dialog
       ref={dialogRef}
+      {...({ closedby: 'any' } as Record<string, unknown>)}
       onCancel={(e) => {
         e.preventDefault();
         setSettingsOpen(false);

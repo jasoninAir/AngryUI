@@ -482,7 +482,17 @@ export function SidebarDrawer() {
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const [editingSessionTitle, setEditingSessionTitle] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [archivedUndo, setArchivedUndo] = useState<{
+    sessionId: string;
+    title: string;
+  } | null>(null);
   const workspaceScroll = useAutoHideScrollbar<HTMLDivElement>();
+
+  useEffect(() => {
+    if (!archivedUndo) return;
+    const timer = window.setTimeout(() => setArchivedUndo(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [archivedUndo]);
 
   const isExpanded = useMediaQuery('(min-width: 1024px)');
   const isMediumOrUp = useMediaQuery('(min-width: 768px)');
@@ -977,13 +987,13 @@ export function SidebarDrawer() {
                                 </button>
                               </form>
                             ) : (
-                              <div className="group/sess relative flex items-start justify-between gap-1.5 overflow-hidden">
+                              <div className="swipe-reveal group/sess relative flex items-start justify-between gap-1.5 overflow-hidden">
                                 <button
                                   type="button"
                                   onClick={() => {
                                     void selectSession(s.sessionId).catch(() => {});
                                   }}
-                                  className="min-w-0 flex-1 text-left"
+                                  className="swipe-reveal-content min-w-0 flex-1 text-left"
                                 >
                                   <div className="flex items-center gap-2">
                                     {isLoading ? (
@@ -1022,7 +1032,7 @@ export function SidebarDrawer() {
                                   </div>
                                 </button>
 
-                                <div className="hover-actions absolute inset-y-0 right-0 flex translate-x-full items-center gap-0.5 pl-2 group-hover/sess:translate-x-0 [@media(hover:none)]:static [@media(hover:none)]:translate-x-0">
+                                <div className="swipe-reveal-actions hover-actions absolute inset-y-0 right-0 flex translate-x-full items-center gap-0.5 pl-2 group-hover/sess:translate-x-0">
                                   <div
                                     className={`hover-fade pointer-events-none absolute inset-y-0 right-0 -left-20 bg-gradient-to-l to-transparent opacity-0 group-hover/sess:opacity-100 ${
                                       isActive
@@ -1058,7 +1068,17 @@ export function SidebarDrawer() {
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      void archiveSession(s.sessionId, !s.archived).catch(() => {});
+                                      const nextArchived = !s.archived;
+                                      void archiveSession(s.sessionId, nextArchived)
+                                        .then(() => {
+                                          if (nextArchived) {
+                                            setArchivedUndo({
+                                              sessionId: s.sessionId,
+                                              title: s.title || t('chat.newSession'),
+                                            });
+                                          }
+                                        })
+                                        .catch(() => {});
                                     }}
                                     className="m3-touch m3-state-surface relative flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant hover:text-warning"
                                     data-tip={
@@ -1119,6 +1139,28 @@ export function SidebarDrawer() {
           })}
         </ul>
       </nav>
+
+      {archivedUndo && (
+        <div
+          role="status"
+          className="mx-3 mb-2 flex items-center justify-between gap-2 rounded-xl bg-inverse-surface px-3.5 py-2 text-body-small text-inverse-on-surface shadow-level-2"
+        >
+          <span className="min-w-0 truncate">
+            {t('sidebar.archivedToast', { title: archivedUndo.title })}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              const targetId = archivedUndo.sessionId;
+              setArchivedUndo(null);
+              void archiveSession(targetId, false).catch(() => {});
+            }}
+            className="m3-touch-y shrink-0 text-label-large font-medium text-inverse-primary"
+          >
+            {t('common.undo')}
+          </button>
+        </div>
+      )}
 
       {/* Footer: settings on the left, project link on the right */}
       <footer className="mt-auto flex items-center justify-between gap-2 px-3 py-2.5">
@@ -1230,6 +1272,7 @@ export function SidebarDrawer() {
       {sidebarOpen && !isExpanded && (
         <dialog
           ref={drawerDialogRef}
+          {...({ closedby: 'any' } as Record<string, unknown>)}
           onCancel={(e) => {
             e.preventDefault();
             setSidebarOpen(false);
