@@ -4,6 +4,7 @@ import type {
   DiffSummaryResponse,
   FileDiffResponse,
   FileWriteResponse,
+  GlobalPromptResponse,
   HealthResponse,
   ListDirsResponse,
   McpServersResponse,
@@ -125,6 +126,17 @@ export const api = {
 
   listMcpServers(): Promise<McpServersResponse> {
     return requestJson<McpServersResponse>('/api/mcp');
+  },
+
+  fetchGlobalPrompt(): Promise<GlobalPromptResponse> {
+    return requestJson<GlobalPromptResponse>('/api/prompts/global');
+  },
+
+  saveGlobalPrompt(content: string, baseHash?: string): Promise<GlobalPromptResponse> {
+    return requestJson<GlobalPromptResponse>('/api/prompts/global', {
+      method: 'PUT',
+      body: JSON.stringify({ content, baseHash }),
+    });
   },
 
   toggleSkill(path: string, enabled: boolean, workspaceId?: string): Promise<SkillToggleResponse> {
@@ -320,6 +332,7 @@ export const api = {
     relativePath: string,
     content: string,
     baseHash?: string,
+    createIfMissing = false,
   ): Promise<FileWriteResponse> {
     const params = new URLSearchParams({
       rootIndex: String(rootIndex),
@@ -329,7 +342,11 @@ export const api = {
       `/api/sessions/${encodeURIComponent(sessionId)}/file?${params.toString()}`,
       {
         method: 'PUT',
-        body: JSON.stringify({ content, baseHash }),
+        body: JSON.stringify({
+          content,
+          baseHash,
+          ...(createIfMissing ? { createIfMissing: true } : {}),
+        }),
       },
     );
   },

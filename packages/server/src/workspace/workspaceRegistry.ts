@@ -882,6 +882,7 @@ export class WorkspaceRegistry {
     relativePath: string,
     content: string,
     baseHash?: string,
+    createIfMissing = false,
   ): Promise<FileWriteResponse> {
     const resolvedRoots = await this.resolveValidRoots(roots);
     if (resolvedRoots.length === 0) {
@@ -900,7 +901,9 @@ export class WorkspaceRegistry {
 
     const selected = resolvedRoots[rootIndex]!;
     const candidateAbs = path.resolve(selected.realPath, cleanRel);
-    const resolvedAbs = await assertPathWithinRoots(candidateAbs, [selected.realPath]);
+    const resolvedAbs = await assertPathWithinRoots(candidateAbs, [selected.realPath], {
+      allowNonExistentLeaf: createIfMissing,
+    });
     const relAfterReal = path.relative(selected.realPath, resolvedAbs);
     if (hasSystemGeneratedSegment(relAfterReal)) {
       throw new SecurityError('Access to .system_generated is prohibited');
@@ -910,6 +913,7 @@ export class WorkspaceRegistry {
       maxBytes: MAX_PREVIEW_BYTES,
       baseHash,
       preserveLineEnding: true,
+      createIfMissing,
     });
 
     return {

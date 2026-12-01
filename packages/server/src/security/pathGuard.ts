@@ -247,6 +247,8 @@ export interface SafeTextWriteOptions {
   baseHash?: string;
   /** Keeps the line ending the file already uses instead of the one the editor sent. */
   preserveLineEnding?: boolean;
+  /** Creates the target file when it does not exist yet (parent directory is created if needed). */
+  createIfMissing?: boolean;
 }
 
 /**
@@ -282,17 +284,36 @@ export async function writeSafeTextFile(
   options?: SafeTextWriteOptions,
 ): Promise<SafeTextWriteResult> {
   const maxBytes = options?.maxBytes ?? 256 * 1024;
-  const resolvedPath = await assertPathWithinRoots(targetPath, allowedRoots);
-  const stat = await fs.stat(resolvedPath);
-  if (!stat.isFile()) {
-    throw new ValidationError('Target path is not a regular file');
+  if (options?.createIfMissing) {
+    await fs.mkdir(path.dirname(targetPath), { recursive: true });
+  }
+  const resolvedPath = await assertPathWithinRoots(targetPath, allowedRoots, {
+    allowNonExistentLeaf: options?.createIfMissing,
+  });
+  let stat: Awaited<ReturnType<typeof fs.stat>> | null = null;
+  try {
+    stat = await fs.stat(resolvedPath);
+    if (!stat.isFile()) {
+      throw new ValidationError('Target path is not a regular file');
+    }
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT' && options?.createIfMissing) {
+      stat = null;
+    } else {
+      throw err;
+    }
   }
 
-  const existing = options?.baseHash || options?.preserveLineEnding
-    ? await fs.readFile(resolvedPath)
-    : null;
+  const existing =
+    stat && (options?.baseHash || options?.preserveLineEnding)
+      ? await fs.readFile(resolvedPath)
+      : null;
 
-  if (options?.baseHash && existing) {
+  if (options?.baseHash) {
+    if (!existing) {
+      throw new ConflictError('File does not exist on disk; reload before saving');
+    }
     if (hashContent(existing) !== options.baseHash) {
       throw new ConflictError('File was modified outside of this session; reload before saving');
     }
@@ -311,7 +332,8 @@ export async function writeSafeTextFile(
     `.agy-acp-tmp-${crypto.randomBytes(6).toString('hex')}`,
   );
   try {
-    const handle = await fs.open(tmpPath, 'wx', stat.mode & 0o777);
+    const mode = stat ? stat.mode & 0o777 : 0o644;
+    const handle = await fs.open(tmpPath, 'wx', mode);
     try {
       await handle.writeFile(buf);
       await handle.sync();

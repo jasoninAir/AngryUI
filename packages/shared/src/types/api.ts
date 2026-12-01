@@ -333,3 +333,12 @@ export interface McpServersResponse {
   /** Why the list could not be read, when it could not. */
   error?: string;
 }
+
+/** Global agent prompt file (`~/.gemini/GEMINI.md`) metadata and contents. */
+export interface GlobalPromptResponse {
+  path: string;
+  exists: boolean;
+  content: string;
+  size: number;
+  hash: string;
+}

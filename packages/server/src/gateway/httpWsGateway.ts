@@ -27,7 +27,13 @@ import type { SessionEventHub, WsClientSink } from '../hub/sessionEventHub.js';
 import type { QuotaService } from '../quota/quotaService.js';
 import { McpRegistry } from '../mcp/mcpRegistry.js';
 import { SkillRegistry } from '../skills/skillRegistry.js';
-import { assertPathWithinRoots, validateSessionId } from '../security/pathGuard.js';
+import {
+  assertPathWithinRoots,
+  hashContent,
+  readSafeTextFile,
+  validateSessionId,
+  writeSafeTextFile,
+} from '../security/pathGuard.js';
 import type { WorkspaceRegistry } from '../workspace/workspaceRegistry.js';
 
 export interface HttpWsGatewayDeps {
@@ -42,6 +48,8 @@ export interface HttpWsGatewayDeps {
   skillRegistry?: SkillRegistry;
   /** Optional: the MCP servers of the CLI config; read-only. */
   mcpRegistry?: McpRegistry;
+  /** Optional: override for `~/.gemini/GEMINI.md` in tests. */
+  globalPromptPath?: string;
   staticDir?: string;
 }
 
@@ -373,6 +381,63 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
     return c.json(await mcpRegistry.list());
   });
 
+  const globalPromptPath =
+    deps.globalPromptPath ?? path.join(os.homedir(), '.gemini', 'GEMINI.md');
+  const globalPromptRoot = path.dirname(globalPromptPath);
+
+  app.get('/api/prompts/global', async (c) => {
+    try {
+      const realRoot = await fs.realpath(globalPromptRoot);
+      const read = await readSafeTextFile(globalPromptPath, [realRoot], 256 * 1024);
+      return c.json({
+        path: globalPromptPath,
+        exists: true,
+        content: read.content,
+        size: read.size,
+        hash: hashContent(read.content),
+      });
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+        return c.json({
+          path: globalPromptPath,
+          exists: false,
+          content: '',
+          size: 0,
+          hash: '',
+        });
+      }
+      throw err;
+    }
+  });
+
+  app.put('/api/prompts/global', async (c) => {
+    const body = await readJsonBody<{ content?: unknown; baseHash?: unknown }>(c.req);
+    if (typeof body.content !== 'string') {
+      throw new ValidationError('Body field "content" must be a string');
+    }
+    if (body.baseHash !== undefined && typeof body.baseHash !== 'string') {
+      throw new ValidationError('Body field "baseHash" must be a string');
+    }
+    const baseHash = body.baseHash && body.baseHash.length > 0 ? body.baseHash : undefined;
+    if (!baseHash) {
+      await fs.mkdir(globalPromptRoot, { recursive: true });
+    }
+    const realRoot = await fs.realpath(globalPromptRoot);
+    const written = await writeSafeTextFile(globalPromptPath, [realRoot], body.content, {
+      maxBytes: 256 * 1024,
+      baseHash,
+      preserveLineEnding: true,
+      createIfMissing: !baseHash,
+    });
+    return c.json({
+      path: globalPromptPath,
+      exists: true,
+      content: body.content,
+      size: written.size,
+      hash: written.hash,
+    });
+  });
+
   app.get('/api/skills', async (c) => {
     const workspaceId = c.req.query('workspaceId') || undefined;
     const skills = await skillRegistry.list(workspaceId);
@@ -668,13 +733,19 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
     const rawRootIdx = c.req.query('rootIndex');
     const rootIndex = rawRootIdx === undefined || rawRootIdx === '' ? 0 : Number(rawRootIdx);
     const relPath = c.req.query('path') ?? '';
-    const body = await readJsonBody<{ content?: unknown; baseHash?: unknown }>(c.req);
+    const body = await readJsonBody<{
+      content?: unknown;
+      baseHash?: unknown;
+      createIfMissing?: unknown;
+    }>(c.req);
     if (typeof body.content !== 'string') {
       throw new ValidationError('Body field "content" must be a string');
     }
     if (body.baseHash !== undefined && typeof body.baseHash !== 'string') {
       throw new ValidationError('Body field "baseHash" must be a string');
     }
+    const canCreatePrompt =
+      body.createIfMissing === true && (relPath === 'AGENTS.md' || relPath === 'GEMINI.md');
     const roots = await deps.sessionManager.getSessionRoots(c.req.param('id'));
     const written = await deps.workspaceRegistry.writeWorkspaceFile(
       roots,
@@ -682,6 +753,7 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
       relPath,
       body.content,
       body.baseHash,
+      canCreatePrompt,
     );
     return c.json(written);
   });

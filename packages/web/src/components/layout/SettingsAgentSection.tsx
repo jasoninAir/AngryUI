@@ -1,14 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_IDLE_TIMEOUT_MINUTES,
   MAX_IDLE_TIMEOUT_MINUTES,
   MIN_IDLE_TIMEOUT_MINUTES,
   parseAutoCompactOverride,
+  type GlobalPromptResponse,
 } from '@agy-acp/shared';
-import { RefreshCw, ShieldOff } from 'lucide-react';
+import { FileText, RefreshCw, ShieldOff } from 'lucide-react';
 import { useT } from '../../i18n';
+import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
 import { M3Switch } from '../common/M3Switch';
+import { FileViewer } from '../drawer/FileViewer';
+import { MarkdownRenderer } from '../markdown/MarkdownRenderer';
 import { ScrollablePre } from '../markdown/ScrollablePre';
 
 /** The agent branch: permissions, defaults and the ACP connection details. */
@@ -42,6 +46,34 @@ export function SettingsAgentSection() {
   const [savingCompact, setSavingCompact] = useState(false);
   const [compactError, setCompactError] = useState<string | null>(null);
   const [compactSavedHint, setCompactSavedHint] = useState<string | null>(null);
+  const [globalPrompt, setGlobalPrompt] = useState<GlobalPromptResponse | null>(null);
+  const [promptLoading, setPromptLoading] = useState(false);
+  const [promptError, setPromptError] = useState<string | null>(null);
+  const [promptOpen, setPromptOpen] = useState(false);
+  const promptDialogRef = useRef<HTMLDialogElement | null>(null);
+
+  const loadGlobalPrompt = useCallback(async () => {
+    setPromptLoading(true);
+    setPromptError(null);
+    try {
+      setGlobalPrompt(await api.fetchGlobalPrompt());
+    } catch (err) {
+      setPromptError(err instanceof Error ? err.message : t('settings.saveFailed'));
+    } finally {
+      setPromptLoading(false);
+    }
+  }, [t]);
+
+  useEffect(() => {
+    void loadGlobalPrompt();
+  }, [loadGlobalPrompt]);
+
+  useEffect(() => {
+    const el = promptDialogRef.current;
+    if (!el) return;
+    if (promptOpen && !el.open) el.showModal();
+    else if (!promptOpen && el.open) el.close();
+  }, [promptOpen]);
 
   // The server owns the value; the field follows it whenever it changes.
   useEffect(() => {
@@ -318,6 +350,77 @@ export function SettingsAgentSection() {
           ))}
         </div>
         {compactError && <div className="mt-1.5 text-body-small text-error">{compactError}</div>}
+      </section>
+
+      <section className="py-4">
+        <div className="mb-1 flex items-center gap-2 text-title-small font-medium text-on-surface">
+          <FileText className="h-4 w-4 text-primary" />
+          {t('settings.globalPromptTitle')}
+        </div>
+        <div className="mb-3 text-body-small leading-relaxed text-on-surface-variant">
+          {t('settings.globalPromptHint')}
+        </div>
+        {globalPrompt && !globalPrompt.exists && (
+          <div className="mb-2 text-body-small text-on-surface-variant">
+            {t('settings.globalPromptMissing')}
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={promptLoading}
+            onClick={async () => {
+              if (!globalPrompt) await loadGlobalPrompt();
+              setPromptOpen(true);
+            }}
+            className="m3-touch m3-state-surface inline-flex min-h-[40px] items-center gap-2 rounded-full bg-surface-container px-4 text-label-large font-medium text-primary disabled:opacity-50"
+          >
+            <FileText className="h-4 w-4" />
+            {globalPrompt && !globalPrompt.exists
+              ? t('settings.globalPromptCreate')
+              : t('settings.globalPromptOpen')}
+          </button>
+          {globalPrompt?.path && (
+            <span className="truncate font-mono text-label-small text-on-surface-variant">
+              {globalPrompt.path}
+            </span>
+          )}
+        </div>
+        {promptError && <div className="mt-1.5 text-body-small text-error">{promptError}</div>}
+
+        <dialog
+          ref={promptDialogRef}
+          onCancel={(e) => {
+            e.preventDefault();
+            setPromptOpen(false);
+          }}
+          onClick={(e) => {
+            if (e.target === promptDialogRef.current) setPromptOpen(false);
+          }}
+          className="m-auto h-[85vh] max-h-[85vh] w-[min(92vw,56rem)] max-w-none overflow-hidden rounded-3xl border border-outline-variant/60 bg-surface-container-low p-0 text-on-surface shadow-level-3 backdrop:bg-scrim/45"
+        >
+          {promptOpen && globalPrompt && (
+            <div className="flex h-full flex-col p-4">
+              <FileViewer
+                relativePath={globalPrompt.path || '~/.gemini/GEMINI.md'}
+                size={globalPrompt.size}
+                hash={globalPrompt.hash || undefined}
+                editable={true}
+                content={globalPrompt.content}
+                renderPreview={(text) => (
+                  <MarkdownRenderer content={text} className="markdown-compact" />
+                )}
+                onSave={async (content, baseHash) => {
+                  const next = await api.saveGlobalPrompt(content, baseHash || undefined);
+                  setGlobalPrompt(next);
+                }}
+                onBack={() => setPromptOpen(false)}
+                onReload={loadGlobalPrompt}
+                backLabel={t('settings.globalPromptBack')}
+              />
+            </div>
+          )}
+        </dialog>
       </section>
 
       <section className="py-4">

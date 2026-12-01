@@ -1,26 +1,47 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { McpServersResponse, SkillEntry } from '@agy-acp/shared';
-import { Plug, RefreshCw, Sparkles } from 'lucide-react';
+import { FileText, Plug, RefreshCw, Sparkles } from 'lucide-react';
 import { useT } from '../../i18n';
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
 import { M3Switch } from '../common/M3Switch';
 
+const PROJECT_PROMPT_FILES = ['AGENTS.md', 'GEMINI.md'] as const;
+
 /**
- * The skills the agent loads for this workspace.
+ * The configuration the agent loads for this workspace: project prompts, skills, and MCP servers.
  */
 export function SkillsPanel() {
   const t = useT();
   const activeSessionId = useAppStore((s) => s.activeSessionId);
   const snapshots = useAppStore((s) => s.snapshots);
+  const navigateToLocalFile = useAppStore((s) => s.navigateToLocalFile);
   const workspaceId = activeSessionId
     ? snapshots[activeSessionId]?.workspaceId ?? undefined
     : undefined;
 
   const [skills, setSkills] = useState<SkillEntry[] | null>(null);
   const [mcp, setMcp] = useState<McpServersResponse | null>(null);
+  const [presentPrompts, setPresentPrompts] = useState<Set<string>>(new Set());
+  const [promptBusy, setPromptBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+
+  const loadPrompts = useCallback(async () => {
+    if (!activeSessionId) {
+      setPresentPrompts(new Set());
+      return;
+    }
+    try {
+      const tree = await api.fetchSessionTree(activeSessionId, 0, '');
+      const names = new Set(
+        tree.entries.filter((e) => e.kind === 'file').map((e) => e.name),
+      );
+      setPresentPrompts(names);
+    } catch {
+      setPresentPrompts(new Set());
+    }
+  }, [activeSessionId]);
 
   const loadSkills = useCallback(async () => {
     setError(null);
@@ -49,6 +70,36 @@ export function SkillsPanel() {
     void loadMcp();
   }, [loadMcp]);
 
+  useEffect(() => {
+    void loadPrompts();
+  }, [loadPrompts]);
+
+  const openOrCreatePrompt = async (fileName: string) => {
+    if (!activeSessionId) return;
+    if (presentPrompts.has(fileName)) {
+      navigateToLocalFile({ path: fileName });
+      return;
+    }
+    setPromptBusy(fileName);
+    setError(null);
+    try {
+      await api.saveSessionFile(
+        activeSessionId,
+        0,
+        fileName,
+        `# ${fileName.replace(/\.md$/i, '')}\n\n`,
+        undefined,
+        true,
+      );
+      await loadPrompts();
+      navigateToLocalFile({ path: fileName });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('skills.failed'));
+    } finally {
+      setPromptBusy(null);
+    }
+  };
+
   const toggleSkill = async (skill: SkillEntry) => {
     setBusy(skill.id);
     setError(null);
@@ -64,23 +115,87 @@ export function SkillsPanel() {
 
   return (
     <div className="space-y-2.5">
+      {activeSessionId && (
+        <div className="space-y-2 pb-2">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div className="flex items-center gap-2 text-title-small font-medium text-on-surface">
+              <FileText className="h-4 w-4 text-primary" />
+              <span>{t('skills.promptsTitle')}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                void loadPrompts();
+                void loadSkills();
+                void loadMcp();
+              }}
+              className="m3-touch m3-state-surface flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant"
+              aria-label={t('common.refresh')}
+              data-tip={t('common.refresh')}
+            >
+              <RefreshCw className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="px-1 text-body-small leading-relaxed text-on-surface-variant">
+            {t('skills.promptsHint')}
+          </div>
+          <div className="space-y-1">
+            {PROJECT_PROMPT_FILES.map((name) => {
+              const exists = presentPrompts.has(name);
+              const isPromptBusy = promptBusy === name;
+              return (
+                <div
+                  key={name}
+                  className="flex items-center justify-between gap-3 rounded-2xl px-2.5 py-2 transition-colors hover:bg-surface-container"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="truncate font-mono text-body-medium font-medium text-on-surface">
+                      {name}
+                    </span>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-label-small font-medium ${
+                        exists
+                          ? 'bg-secondary-container text-on-secondary-container'
+                          : 'bg-surface-container-high text-on-surface-variant'
+                      }`}
+                    >
+                      {exists ? t('skills.promptExists') : t('skills.promptMissing')}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isPromptBusy}
+                    onClick={() => void openOrCreatePrompt(name)}
+                    className="m3-touch-y m3-state-surface shrink-0 rounded-full bg-surface-container-high px-3 py-1 text-label-medium font-medium text-primary disabled:opacity-50"
+                  >
+                    {exists ? t('skills.promptOpen') : t('skills.promptCreate')}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="flex items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2 text-title-small font-medium text-on-surface">
           <Sparkles className="h-4 w-4 text-primary" />
           <span>{t('skills.title')}</span>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            void loadSkills();
-            void loadMcp();
-          }}
-          className="m3-touch m3-state-surface flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant"
-          aria-label={t('common.refresh')}
-          data-tip={t('common.refresh')}
-        >
-          <RefreshCw className="h-4 w-4" />
-        </button>
+        {!activeSessionId && (
+          <button
+            type="button"
+            onClick={() => {
+              void loadSkills();
+              void loadMcp();
+            }}
+            className="m3-touch m3-state-surface flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant"
+            aria-label={t('common.refresh')}
+            data-tip={t('common.refresh')}
+          >
+            <RefreshCw className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
       <div className="px-1 text-body-small leading-relaxed text-on-surface-variant">

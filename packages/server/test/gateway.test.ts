@@ -116,6 +116,7 @@ describe('HttpWsGateway end-to-end (Mock ACP Server)', () => {
       diffArtifactService,
       sessionManager,
       hub,
+      globalPromptPath: path.join(tmpRoot, 'gemini', 'GEMINI.md'),
       staticDir,
     });
 
@@ -791,5 +792,62 @@ describe('HttpWsGateway end-to-end (Mock ACP Server)', () => {
     expect(err.type === 'error' && err.code).toBe('VALIDATION_ERROR');
 
     c.ws.close();
+  });
+
+  it('reads, creates, and updates the global prompt and project prompt files', async () => {
+    const initial = await fetch(`${baseUrl}/api/prompts/global`);
+    expect(initial.status).toBe(200);
+    expect(await initial.json()).toMatchObject({ exists: false, content: '', hash: '' });
+
+    const created = await fetch(`${baseUrl}/api/prompts/global`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: '# Global Rules\nBe concise.' }),
+    });
+    expect(created.status).toBe(200);
+    const createdJson = (await created.json()) as { exists: boolean; hash: string };
+    expect(createdJson.exists).toBe(true);
+    expect(createdJson.hash.length).toBeGreaterThan(0);
+
+    const stale = await fetch(`${baseUrl}/api/prompts/global`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: 'overwrite', baseHash: 'deadbeef' }),
+    });
+    expect(stale.status).toBe(409);
+
+    const updated = await fetch(`${baseUrl}/api/prompts/global`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: '# Global Rules\nUpdated.', baseHash: createdJson.hash }),
+    });
+    expect(updated.status).toBe(200);
+    expect(await (await fetch(`${baseUrl}/api/prompts/global`)).json()).toMatchObject({
+      exists: true,
+      content: '# Global Rules\nUpdated.',
+    });
+
+    const wsRes = await fetch(`${baseUrl}/api/workspaces`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: workspaceDir, name: 'proj' }),
+    });
+    const { workspace } = (await wsRes.json()) as { workspace: { id: string } };
+    const sessRes = await fetch(`${baseUrl}/api/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ workspaceId: workspace.id }),
+    });
+    const { snapshot } = (await sessRes.json()) as { snapshot: { sessionId: string } };
+
+    const createAgentsRes = await fetch(
+      `${baseUrl}/api/sessions/${snapshot.sessionId}/file?path=AGENTS.md`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: '# Project Agents\n', createIfMissing: true }),
+      },
+    );
+    expect(createAgentsRes.status).toBe(200);
   });
 });
