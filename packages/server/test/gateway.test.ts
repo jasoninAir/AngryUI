@@ -127,7 +127,9 @@ describe('HttpWsGateway end-to-end (Mock ACP Server)', () => {
   afterEach(async () => {
     await gateway.close();
     await sessionManager.shutdownAll();
-    await fs.rm(tmpRoot, { recursive: true, force: true });
+    // A turn that ends writes the session's step count back to the config
+    // file, and that write can land while the tree is being removed.
+    await fs.rm(tmpRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('serves REST endpoints, SPA fallback, and security error codes', async () => {

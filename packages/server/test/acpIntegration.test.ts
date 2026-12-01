@@ -94,7 +94,9 @@ describe('ACP Adapter & SessionManager Integration (Mock ACP Server)', () => {
 
   afterEach(async () => {
     await manager.shutdownAll();
-    await fs.rm(tmpRoot, { recursive: true, force: true });
+    // A turn that ends writes the session's step count back to the config
+    // file, and that write can land while the tree is being removed.
+    await fs.rm(tmpRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('probes health, lists sessions normalizing zero timestamps, and propagates proxyEnv', async () => {

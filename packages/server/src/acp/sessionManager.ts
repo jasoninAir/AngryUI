@@ -268,6 +268,9 @@ export class SessionManager {
    * kept in the hub while the session is live and written back here.
    */
   private persistStepCount(sessionId: string): void {
+    // A write that lands while the service is going down is bookkeeping for a
+    // process that no longer runs.
+    if (this.shuttingDown) return;
     const stepCount = this.hub.getStepCount(sessionId);
     if (stepCount === undefined) return;
     void this.configStore
