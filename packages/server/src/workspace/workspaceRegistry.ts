@@ -270,6 +270,28 @@ export class WorkspaceRegistry {
     return nextStarred;
   }
 
+  /** Marks a workspace as starred, so the sidebar keeps it at the top. */
+  async setWorkspaceStarred(workspaceId: string, starred: boolean): Promise<string[]> {
+    if (typeof workspaceId !== 'string' || workspaceId.trim() === '') {
+      throw new ValidationError('workspaceId must be a non-empty string');
+    }
+    let next: string[] = [];
+    await this.configStore.update((cfg) => {
+      if (!cfg.workspaces.some((w) => w.id === workspaceId)) {
+        throw new NotFoundError(`Workspace not found: ${workspaceId}`);
+      }
+      const current = new Set(cfg.starredWorkspaceIds ?? []);
+      if (starred) {
+        current.add(workspaceId);
+      } else {
+        current.delete(workspaceId);
+      }
+      next = Array.from(current);
+      return { ...cfg, starredWorkspaceIds: next };
+    });
+    return next;
+  }
+
   /** Marks sessions as exempt from per-command approval. */
   async setSessionsSkipPermissions(sessionIds: string[], enabled: boolean): Promise<string[]> {
     const validIds = Array.from(new Set(sessionIds.map((id) => validateSessionId(id))));

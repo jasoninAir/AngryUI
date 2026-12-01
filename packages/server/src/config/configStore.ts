@@ -69,6 +69,7 @@ function cloneDefaultConfig(): AppConfig {
     sessionAdditionalDirs: {},
     archivedSessionIds: [],
     starredSessionIds: [],
+    starredWorkspaceIds: [],
     skipPermissionsSessionIds: [],
     sessionDefaults: { ...DEFAULT_APP_CONFIG.sessionDefaults },
     sessionConfigs: {},
@@ -171,6 +172,15 @@ function mergeWithDefaults(raw: Partial<AppConfig> | null | undefined): AppConfi
       ? Array.from(
           new Set(
             raw.starredSessionIds.filter((x): x is string => typeof x === 'string' && x.length > 0),
+          ),
+        )
+      : [],
+    starredWorkspaceIds: Array.isArray(raw.starredWorkspaceIds)
+      ? Array.from(
+          new Set(
+            raw.starredWorkspaceIds.filter(
+              (x): x is string => typeof x === 'string' && x.length > 0,
+            ),
           ),
         )
       : [],

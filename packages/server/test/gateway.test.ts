@@ -261,6 +261,47 @@ describe('HttpWsGateway end-to-end (Mock ACP Server)', () => {
     expect(item?.skipPermissions).toBe(true);
   });
 
+  it('stars a workspace and keeps the flag on its session group', async () => {
+    const wsRes = await fetch(`${baseUrl}/api/workspaces`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: workspaceDir }),
+    });
+    const { workspace } = (await wsRes.json()) as { workspace: { id: string } };
+
+    const before = await fetch(`${baseUrl}/api/sessions`);
+    const beforeBody = (await before.json()) as {
+      groups: Array<{ id: string; starred?: boolean }>;
+    };
+    expect(beforeBody.groups.find((g) => g.id === workspace.id)?.starred).toBe(false);
+
+    const starRes = await fetch(`${baseUrl}/api/workspaces/${workspace.id}/star`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ starred: true }),
+    });
+    expect(starRes.status).toBe(200);
+    expect(await starRes.json()).toMatchObject({ ok: true, starred: true });
+
+    const badRes = await fetch(`${baseUrl}/api/workspaces/${workspace.id}/star`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ starred: 'yes' }),
+    });
+    expect(badRes.status).toBe(400);
+
+    const after = await fetch(`${baseUrl}/api/sessions`);
+    const afterBody = (await after.json()) as {
+      groups: Array<{ id: string; starred?: boolean }>;
+    };
+    expect(afterBody.groups.find((g) => g.id === workspace.id)?.starred).toBe(true);
+
+    const saved = JSON.parse(await fs.readFile(path.join(tmpRoot, 'config.json'), 'utf8')) as {
+      starredWorkspaceIds?: string[];
+    };
+    expect(saved.starredWorkspaceIds).toContain(workspace.id);
+  });
+
   it('applies a new idle timeout without a restart and counts session steps', async () => {
     const idleRes = await fetch(`${baseUrl}/api/settings`, {
       method: 'PATCH',

@@ -250,16 +250,13 @@ export const api = {
     );
   },
 
-  setSessionStar(
-    sessionId: string,
+  setWorkspaceStar(
+    workspaceId: string,
     starred: boolean,
   ): Promise<{ ok: boolean; starred: boolean }> {
     return requestJson<{ ok: boolean; starred: boolean }>(
-      `/api/sessions/${encodeURIComponent(sessionId)}/star`,
-      {
-        method: 'PATCH',
-        body: JSON.stringify({ starred }),
-      },
+      `/api/workspaces/${encodeURIComponent(workspaceId)}/star`,
+      { method: 'PATCH', body: JSON.stringify({ starred }) },
     );
   },
 

@@ -88,6 +88,8 @@ export interface AppConfig {
    */
   sessionConfigs?: Record<string, Record<string, string>>;
   starredSessionIds?: string[];
+  /** Workspaces the user pinned to the top of the sidebar. */
+  starredWorkspaceIds?: string[];
   /**
    * Cumulative step count per session, persisted so a session that is not
    * loaded can still show its size without reading the transcript files.

@@ -563,11 +563,13 @@ export class SessionManager {
       return a.sessionId.localeCompare(b.sessionId);
     });
 
+    const starredWorkspaceSet = new Set(config.starredWorkspaceIds ?? []);
     const groups: WorkspaceSessionGroup[] = config.workspaces.map((ws) => ({
       id: ws.id,
       name: ws.name,
       path: ws.path,
       isUnassigned: false,
+      starred: starredWorkspaceSet.has(ws.id),
       workspace: ws,
       sessions: sessions.filter((s) => s.workspaceId === ws.id),
     }));

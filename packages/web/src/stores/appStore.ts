@@ -140,8 +140,8 @@ interface AppState {
   /** Keep the inspector drawer docked beside the chat on wide screens. */
   inspectorPinned: boolean;
   showArchived: boolean;
-  /** Sidebar filter: all sessions, starred only, or currently active only. */
-  sessionFilter: 'all' | 'starred' | 'active';
+  /** Sidebar filter: every session, or only the ones currently running. */
+  sessionFilter: 'all' | 'active';
   unreadCompletedIds: Record<string, boolean>;
   inspectorOpen: boolean;
   inspectorTab: InspectorTab;
@@ -203,9 +203,9 @@ interface AppState {
   ) => Promise<void>;
   renameSession: (sessionId: string, title: string) => Promise<void>;
   archiveSession: (sessionId: string, archived: boolean) => Promise<void>;
-  toggleSessionStar: (sessionId: string, starred: boolean) => Promise<void>;
+  toggleWorkspaceStar: (workspaceId: string, starred: boolean) => Promise<void>;
   setSessionSkipPermissions: (sessionId: string, enabled: boolean) => Promise<void>;
-  setSessionFilter: (filter: 'all' | 'starred' | 'active') => void;
+  setSessionFilter: (filter: 'all' | 'active') => void;
   setDangerouslySkipPermissions: (enabled: boolean) => Promise<void>;
   setSessionDefaults: (defaults: Record<string, string>) => Promise<void>;
   setIdleTimeoutMinutes: (minutes: number) => Promise<void>;
@@ -511,8 +511,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     await get().refreshSessions();
   },
 
-  async toggleSessionStar(sessionId: string, starred: boolean) {
-    await api.setSessionStar(sessionId, starred);
+  async toggleWorkspaceStar(workspaceId: string, starred: boolean) {
+    await api.setWorkspaceStar(workspaceId, starred);
     await get().refreshSessions();
   },
 

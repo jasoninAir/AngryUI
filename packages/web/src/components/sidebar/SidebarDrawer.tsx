@@ -464,7 +464,7 @@ export function SidebarDrawer() {
   const selectSession = useAppStore((s) => s.selectSession);
   const renameSession = useAppStore((s) => s.renameSession);
   const archiveSession = useAppStore((s) => s.archiveSession);
-  const toggleSessionStar = useAppStore((s) => s.toggleSessionStar);
+  const toggleWorkspaceStar = useAppStore((s) => s.toggleWorkspaceStar);
   const closeActiveWorker = useAppStore((s) => s.closeActiveWorker);
   const bindSessionWorkspace = useAppStore((s) => s.bindSessionWorkspace);
 
@@ -503,7 +503,6 @@ export function SidebarDrawer() {
     .map((group) => {
       const filteredSessions = group.sessions.filter((s) => {
         if (showArchived ? !s.archived : s.archived) return false;
-        if (sessionFilter === 'starred') return Boolean(s.starred);
         if (sessionFilter === 'active') return isActiveSession(s);
         return true;
       });
@@ -518,6 +517,13 @@ export function SidebarDrawer() {
       if (group.isUnassigned) return group.sessions.length > 0;
       if (sessionFilter !== 'all') return group.sessions.length > 0;
       return true;
+    })
+    .sort((a, b) => {
+      // Only the "all" view reorders; "active" keeps whatever is running.
+      if (sessionFilter !== 'all') return 0;
+      if (a.isUnassigned) return 1;
+      if (b.isUnassigned) return -1;
+      return Number(Boolean(b.starred)) - Number(Boolean(a.starred));
     });
 
   const isGroupCollapsed = (id: string, isUnassigned: boolean) =>
@@ -589,7 +595,7 @@ export function SidebarDrawer() {
   };
 
   const filterChip = (
-    id: 'all' | 'starred' | 'active',
+    id: 'all' | 'active',
     label: string,
     Icon: typeof FolderTree,
   ) => {
@@ -614,7 +620,7 @@ export function SidebarDrawer() {
   };
 
   const railDestination = (
-    id: 'all' | 'starred' | 'active',
+    id: 'all' | 'active',
     label: string,
     Icon: typeof FolderTree,
   ) => {
@@ -679,7 +685,6 @@ export function SidebarDrawer() {
       <div className="flex items-center justify-between gap-1 px-3.5 pt-2 pb-1.5">
         <div className="flex items-center gap-1">
           {filterChip('all', t('sidebar.filterAll'), FolderTree)}
-          {filterChip('starred', t('sidebar.filterStarred'), Star)}
           {filterChip('active', t('sidebar.filterActive'), Activity)}
           <button
             type="button"
@@ -811,6 +816,9 @@ export function SidebarDrawer() {
                           <span className="truncate text-title-small font-medium text-on-surface">
                             {group.name}
                           </span>
+                          {group.starred && (
+                            <Star className="h-3.5 w-3.5 shrink-0 fill-current text-warning" />
+                          )}
                           {permCount > 0 && (
                             <span className="shrink-0 rounded-full bg-error-container px-2 py-0.5 text-label-small font-medium text-on-error-container">
                               {t('sidebar.pendingBadge', { count: permCount })}
@@ -841,15 +849,22 @@ export function SidebarDrawer() {
                       <div className="hover-fade pointer-events-none absolute inset-y-0 right-0 -left-14 bg-gradient-to-l from-surface-container-low to-transparent opacity-0 group-hover/ws:opacity-100" />
                       <button
                         type="button"
-                        disabled={loadingSessionId === '__new__'}
                         onClick={() => {
-                          void createNewSession(group.id).catch(() => {});
+                          void toggleWorkspaceStar(group.id, !group.starred).catch(() => {});
                         }}
-                        aria-label={t('sidebar.new')}
-                        data-tip={t('sidebar.new')}
-                        className="m3-touch m3-state-surface relative flex h-8 w-8 items-center justify-center rounded-full text-primary disabled:opacity-38"
+                        aria-label={
+                          group.starred
+                            ? t('sidebar.unstarAria', { title: group.name })
+                            : t('sidebar.starAria', { title: group.name })
+                        }
+                        data-tip={group.starred ? t('sidebar.unstar') : t('sidebar.star')}
+                        className={`m3-touch m3-state-surface relative flex h-8 w-8 items-center justify-center rounded-full ${
+                          group.starred
+                            ? 'text-warning'
+                            : 'text-on-surface-variant hover:text-warning'
+                        }`}
                       >
-                        <Plus className="h-4 w-4" />
+                        <Star className={`h-4 w-4 ${group.starred ? 'fill-current' : ''}`} />
                       </button>
                       <button
                         type="button"
@@ -884,10 +899,31 @@ export function SidebarDrawer() {
 
                 {!collapsed && (
                   <ul className="mt-1 ml-1 list-none space-y-0.5">
-                    {group.sessions.length === 0 ? (
-                      <li className="px-3 py-2 text-center text-body-small text-on-surface-variant">
-                        {t('sidebar.noSessions')}
+                    {!group.isUnassigned && !showArchived && (
+                      <li>
+                        <button
+                          type="button"
+                          disabled={loadingSessionId === '__new__'}
+                          onClick={() => {
+                            void createNewSession(group.id).catch(() => {});
+                          }}
+                          className="m3-touch-y m3-state-surface flex min-h-[44px] w-full items-center gap-2 rounded-2xl px-3 py-2 text-left text-body-medium font-medium text-primary disabled:opacity-38"
+                        >
+                          {loadingSessionId === '__new__' ? (
+                            <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                          ) : (
+                            <Plus className="h-4 w-4 shrink-0" />
+                          )}
+                          <span className="truncate">{t('sidebar.newSessionRow')}</span>
+                        </button>
                       </li>
+                    )}
+                    {group.sessions.length === 0 ? (
+                      group.isUnassigned && (
+                        <li className="px-3 py-2 text-center text-body-small text-on-surface-variant">
+                          {t('sidebar.noSessions')}
+                        </li>
+                      )
                     ) : (
                       group.sessions.map((s) => {
                         const isActive = s.sessionId === activeSessionId;
@@ -1018,27 +1054,6 @@ export function SidebarDrawer() {
                                     aria-label={t('sidebar.renameSessionAria', { title: s.title })}
                                   >
                                     <Pencil className="h-3.5 w-3.5" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      void toggleSessionStar(s.sessionId, !s.starred);
-                                    }}
-                                    className={`m3-touch m3-state-surface relative flex h-8 w-8 items-center justify-center rounded-full ${
-                                      s.starred
-                                        ? 'text-warning'
-                                        : 'text-on-surface-variant hover:text-warning'
-                                    }`}
-                                    data-tip={s.starred ? t('sidebar.unstar') : t('sidebar.star')}
-                                    aria-label={
-                                      s.starred
-                                        ? t('sidebar.unstarAria', { title: s.title })
-                                        : t('sidebar.starAria', { title: s.title })
-                                    }
-                                  >
-                                    <Star
-                                      className={`h-3.5 w-3.5 ${s.starred ? 'fill-current' : ''}`}
-                                    />
                                   </button>
                                   <button
                                     type="button"
@@ -1175,7 +1190,6 @@ export function SidebarDrawer() {
 
           <div className="mt-3 flex flex-col items-center gap-2">
             {railDestination('all', t('sidebar.filterAll'), FolderTree)}
-            {railDestination('starred', t('sidebar.filterStarred'), Star)}
             {railDestination('active', t('sidebar.filterActive'), Activity)}
             <button
               type="button"

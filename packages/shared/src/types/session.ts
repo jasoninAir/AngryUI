@@ -103,6 +103,8 @@ export interface WorkspaceSessionGroup {
   name: string;
   path: string | null;
   isUnassigned: boolean;
+  /** Whether the workspace is pinned to the top of the sidebar. */
+  starred?: boolean;
   workspace: Workspace | null;
   sessions: SessionListItem[];
 }

@@ -417,6 +417,15 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
     return c.json({ workspace });
   });
 
+  app.patch('/api/workspaces/:id/star', async (c) => {
+    const body = await readJsonBody<{ starred?: unknown }>(c.req);
+    if (typeof body.starred !== 'boolean') {
+      throw new ValidationError('starred must be a boolean');
+    }
+    await deps.workspaceRegistry.setWorkspaceStarred(c.req.param('id'), body.starred);
+    return c.json({ ok: true, starred: body.starred });
+  });
+
   app.delete('/api/workspaces/:id', async (c) => {
     const res = await deps.sessionManager.deleteWorkspaceAndArchiveSessions(c.req.param('id'));
     return c.json({ ok: true, archivedSessionIds: res.archivedSessionIds });
