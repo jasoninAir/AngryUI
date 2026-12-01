@@ -14,7 +14,14 @@
 #   --yes          不询问，直接执行
 set -euo pipefail
 
-INSTALL_DIR="${AGY_ACP_INSTALL_DIR:-$HOME/.agy-acp/app}"
+# The script usually lives in the directory it installed, so that is the
+# default place to look for the source.
+SCRIPT_DIR="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
+if [ -z "${AGY_ACP_INSTALL_DIR:-}" ] && [ -f "$SCRIPT_DIR/package.json" ]; then
+  INSTALL_DIR="$SCRIPT_DIR"
+else
+  INSTALL_DIR="${AGY_ACP_INSTALL_DIR:-$HOME/.agy-acp/app}"
+fi
 CONFIG_DIR="${AGY_ACP_CONFIG_DIR:-$HOME/.agy-acp}"
 KEEP_SOURCE=0
 PURGE=0
@@ -101,7 +108,7 @@ if [ "$PURGE" -eq 1 ]; then
     info "配置目录不存在，跳过"
   fi
 else
-  info "配置保留在 $CONFIG_DIR（要一起删就加 --purge）"
+  info "配置保留在 ${CONFIG_DIR}（要一起删就加 --purge）"
 fi
 
 printf '\n%s\n' "${BOLD}卸载完成${OFF}"

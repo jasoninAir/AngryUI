@@ -59,7 +59,7 @@ NODE_VERSION="$(node --version)"
 NODE_MAJOR="$(printf '%s' "$NODE_VERSION" | sed 's/^v//' | cut -d. -f1)"
 NODE_MINOR="$(printf '%s' "$NODE_VERSION" | sed 's/^v//' | cut -d. -f2)"
 if [ "$NODE_MAJOR" -lt 20 ] || { [ "$NODE_MAJOR" -eq 20 ] && [ "$NODE_MINOR" -lt 12 ]; }; then
-  die "Node.js 版本过低（$NODE_VERSION），需要 >= 20.12.2"
+  die "Node.js 版本过低（${NODE_VERSION}），需要 >= 20.12.2"
 fi
 info "node     $NODE_VERSION"
 
@@ -105,6 +105,12 @@ fi
 
 # ---------------------------------------------------------------- 装成全局包
 step "装成全局包"
+# 之前装过的版本可能还占着 agy-acp 这个命令，先把它摘掉再装。
+npm unlink -g angryui >/dev/null 2>&1 || true
+npm unlink -g @agy-acp/server >/dev/null 2>&1 || true
+GLOBAL_BIN="$(npm prefix -g)/bin"
+rm -f "$GLOBAL_BIN/agy-acp" "$GLOBAL_BIN/agy-acp.cmd" "$GLOBAL_BIN/agy-acp.ps1" 2>/dev/null || true
+
 # 在仓库根目录 npm link：全局的 agy-acp 指向这份源码，
 # 改了源码重新构建就能生效，不用反复重装。
 if npm link >/dev/null 2>&1; then
