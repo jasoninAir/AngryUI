@@ -932,6 +932,13 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
 
   // 7. Node HTTP server + WS upgrade server
   const server = createAdaptorServer({ fetch: app.fetch }) as http.Server;
+  // Cloudflare Tunnel keeps pooled origin connections for 90s
+  // (proxy-keepalive-timeout) while Node closes idle keep-alive sockets after
+  // 5s. The tunnel then hands a connection the origin already closed to the
+  // next request, and the request dies as "http2: stream closed". Hold the
+  // origin socket open longer than the pool does.
+  server.keepAliveTimeout = 120_000;
+  server.headersTimeout = 125_000;
   const wss = new WebSocketServer({
     noServer: true,
     maxPayload: 36 * 1024 * 1024,
@@ -939,6 +946,9 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
 
   const aliveSockets = new WeakMap<WebSocket, boolean>();
   const wsRemotes = new WeakMap<WebSocket, string>();
+  const wsSockets = new WeakMap<WebSocket, import('node:net').Socket>();
+  /** Timestamp of the last frame we received, so a close can say whether the socket was idle. */
+  const wsLastRx = new WeakMap<WebSocket, number>();
 
   /** Timestamped so a reconnect storm can be read as a timeline, not a pile of lines. */
   const wsLog = (message: string) => console.log(`[WS] ${new Date().toISOString()} ${message}`);
@@ -953,6 +963,12 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
       aliveSockets.set(client, false);
       try {
         client.ping();
+        // The Cloudflare edge closes idle WebSockets after ~100s and it is not
+        // clear that it counts protocol-level control frames as activity. A
+        // real message is traffic the edge cannot ignore.
+        if (client.readyState === client.OPEN) {
+          client.send(JSON.stringify({ type: 'ping' }));
+        }
       } catch {
         client.terminate();
       }
@@ -993,8 +1009,11 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
   wss.on('connection', (ws, req) => {
     const remote = req?.socket?.remoteAddress ?? 'unknown';
     wsRemotes.set(ws, remote);
+    if (req?.socket) wsSockets.set(ws, req.socket);
+    wsLastRx.set(ws, Date.now());
     aliveSockets.set(ws, true);
     ws.on('pong', () => {
+      wsLastRx.set(ws, Date.now());
       aliveSockets.set(ws, true);
     });
 
@@ -1021,6 +1040,7 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
     };
 
     ws.on('message', (data) => {
+      wsLastRx.set(ws, Date.now());
       const rawText = typeof data === 'string' ? data : data.toString('utf8');
       let msg: ClientWsMessage;
       try {
@@ -1094,7 +1114,19 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
 
     const cleanup = (reason: string) => {
       deps.hub.unsubscribeSink(sink);
-      wsLog(`closed reason=${reason} remote=${remote}`);
+      // A bare "code=1006" says the socket died but not why. The TCP state tells
+      // the two apart: an idle socket was dropped by a timeout, a socket that
+      // was actively exchanging pings was killed from the outside (Cloudflare
+      // edge reset, or the tunnel lost its edge connection).
+      const sock = wsSockets.get(ws);
+      const lastRx = wsLastRx.get(ws) ?? Date.now();
+      const idleSec = Math.round((Date.now() - lastRx) / 1000);
+      const tcp = sock
+        ? ` idle=${idleSec}s tcp=${sock.destroyed ? 'closed' : 'open'}${
+            sock.errored ? ` err=${sock.errored.message}` : ''
+          } rx=${sock.bytesRead}B tx=${sock.bytesWritten}B`
+        : '';
+      wsLog(`closed reason=${reason} remote=${remote}${tcp}`);
     };
     ws.on('close', (code, reason) => cleanup(`code=${code} reason=${reason.toString()}`));
     ws.on('error', (err) => cleanup(`error=${err.message}`));

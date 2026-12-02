@@ -22,6 +22,8 @@ import type {
   WorkspacesResponse,
 } from '@agy-acp/shared';
 
+import { notifyAuthWall } from '../lib/authWall';
+
 export class ApiError extends Error {
   readonly statusCode: number;
   readonly code: string;
@@ -37,11 +39,20 @@ export class ApiError extends Error {
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...init,
+    // Follow no redirect: an expired Cloudflare Access session answers with a
+    // 302 to its login page, and following it hands back HTML instead of the
+    // JSON we asked for. An opaque redirect is the tell.
+    redirect: 'manual',
     headers: {
       ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
       ...(init?.headers ?? {}),
     },
   });
+
+  if (res.type === 'opaqueredirect') {
+    notifyAuthWall();
+    throw new ApiError('Access session expired — sign in again.', 401, 'AUTH_EXPIRED');
+  }
 
   if (!res.ok) {
     let message = `HTTP ${res.status}`;

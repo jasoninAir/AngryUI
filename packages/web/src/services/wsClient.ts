@@ -1,5 +1,7 @@
 import type { ClientWsMessage, ServerWsMessage } from '@agy-acp/shared';
 
+import { onAuthWall } from '../lib/authWall';
+
 export type WsConnectionStatus =
   | 'connecting'
   | 'connected'
@@ -33,6 +35,8 @@ export class AgyWsClient {
   private listenersAttached = false;
   /** True when an auth wall (not the server) is answering the WebSocket handshake. */
   private authBlocked = false;
+  /** Unsubscribe handle for the auth-wall listener installed on start(). */
+  private detachAuthWall: (() => void) | null = null;
 
   start(callbacks: WsClientCallbacks): void {
     this.callbacks = callbacks;
@@ -107,6 +111,7 @@ export class AgyWsClient {
     socket.addEventListener('open', () => {
       if (this.ws !== socket) return;
       this.reconnectAttempt = 0;
+      this.authBlocked = false;
       this.clearAckWatchdog();
       this.callbacks?.onStatusChange('connected');
       this.send({ type: 'subscribe_overview' });
@@ -140,7 +145,12 @@ export class AgyWsClient {
         this.callbacks?.onStatusChange('disconnected');
         return;
       }
-      void this.classifyFailure();
+      // Reconnect first, classify second. The probe talks to the same origin
+      // that just failed, so awaiting it before scheduling would stall the
+      // reconnect for as long as the probe hangs — which is exactly when the
+      // network is broken.
+      this.scheduleReconnect();
+      void this.probeAuthWall();
     };
 
     socket.addEventListener('close', onDisconnect);
@@ -157,14 +167,34 @@ export class AgyWsClient {
    * a redirect or 401/403 means the session expired and retrying is pointless
    * until the user signs in again.
    */
-  private async classifyFailure(): Promise<void> {
-    this.authBlocked = await this.isAuthBlocked();
-    this.scheduleReconnect();
+  private async probeAuthWall(): Promise<void> {
+    const blocked = await this.isAuthBlocked();
+    if (!blocked) return;
+    this.markAuthBlocked();
+  }
+
+  /**
+   * The socket is down and now we know why: a sign-in wall. Say so, and stop
+   * hammering the gateway every few seconds.
+   */
+  private markAuthBlocked(): void {
+    this.authBlocked = true;
+    if (this.ws) return;
+    this.callbacks?.onStatusChange('unauthorized');
+    if (this.reconnectTimer !== null) {
+      window.clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+      this.scheduleReconnect();
+    }
   }
 
   private async isAuthBlocked(): Promise<boolean> {
     try {
-      const res = await fetch('/api/health', { redirect: 'manual', cache: 'no-store' });
+      const res = await fetch('/api/health', {
+        redirect: 'manual',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(3000),
+      });
       if (res.type === 'opaqueredirect' || res.status === 0) return true;
       return res.status === 401 || res.status === 403;
     } catch {
@@ -190,6 +220,15 @@ export class AgyWsClient {
       this.ackWatchdogTimer = null;
     }
   }
+
+  /**
+   * An API call ran into the upstream login wall, so the WebSocket handshake
+   * is going to fail the same way. Say so instead of leaving the UI on
+   * "reconnecting" and hammering the gateway every few seconds.
+   */
+  private readonly handleAuthWall = () => {
+    this.markAuthBlocked();
+  };
 
   private readonly handleVisibilityOrOnline = () => {
     if (this.manuallyStopped) return;
@@ -237,6 +276,7 @@ export class AgyWsClient {
     this.listenersAttached = true;
     window.addEventListener('online', this.handleVisibilityOrOnline);
     document.addEventListener('visibilitychange', this.handleVisibilityOrOnline);
+    this.detachAuthWall = onAuthWall(this.handleAuthWall);
   }
 
   private detachBrowserListeners(): void {
@@ -244,6 +284,8 @@ export class AgyWsClient {
     this.listenersAttached = false;
     window.removeEventListener('online', this.handleVisibilityOrOnline);
     document.removeEventListener('visibilitychange', this.handleVisibilityOrOnline);
+    this.detachAuthWall?.();
+    this.detachAuthWall = null;
   }
 }
 

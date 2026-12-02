@@ -52,6 +52,9 @@ export type ClientWsMessage =
 
 export type ServerWsMessage =
   | {
+      type: 'ping';
+    }
+  | {
       type: 'overview_state';
       sessions: SessionOverviewItem[];
     }
