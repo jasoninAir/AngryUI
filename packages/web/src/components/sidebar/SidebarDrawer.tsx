@@ -1007,11 +1007,11 @@ export function SidebarDrawer() {
                                   if (!start || start.sessionId !== s.sessionId || !touch) return;
                                   const dx = touch.clientX - start.x;
                                   const dy = touch.clientY - start.y;
-                                  if (Math.abs(dx) < 28 || Math.abs(dx) <= Math.abs(dy) * 1.25) return;
-                                  if (dx < -28) {
+                                  if (Math.abs(dx) < 20 || Math.abs(dx) <= Math.abs(dy) * 1.2) return;
+                                  if (dx < -20) {
                                     setSwipeOpenSessionId(s.sessionId);
                                     swipeTouchRef.current = null;
-                                  } else if (dx > 28 && swipeOpenSessionId === s.sessionId) {
+                                  } else if (dx > 20 && swipeOpenSessionId === s.sessionId) {
                                     setSwipeOpenSessionId(null);
                                     swipeTouchRef.current = null;
                                   }
@@ -1071,14 +1071,16 @@ export function SidebarDrawer() {
                                 </button>
 
                                 <div
-                                  className={`hover-actions absolute inset-y-0 right-0 flex items-center gap-0.5 pl-2 transition-transform duration-200 group-hover/sess:translate-x-0 ${
+                                  className={`absolute inset-y-0 right-0 flex items-center gap-0.5 pl-2 transition-transform duration-200 group-hover/sess:translate-x-0 ${
                                     swipeOpenSessionId === s.sessionId
                                       ? `translate-x-0 ${isActive ? 'bg-secondary-container' : 'bg-surface-container-low'}`
                                       : 'translate-x-full'
                                   }`}
                                 >
                                   <div
-                                    className={`hover-fade pointer-events-none absolute inset-y-0 right-0 -left-20 bg-gradient-to-l to-transparent opacity-0 group-hover/sess:opacity-100 ${
+                                    className={`pointer-events-none absolute inset-y-0 right-0 -left-20 bg-gradient-to-l to-transparent transition-opacity duration-150 group-hover/sess:opacity-100 ${
+                                      swipeOpenSessionId === s.sessionId ? 'opacity-100' : 'opacity-0'
+                                    } ${
                                       isActive
                                         ? 'from-secondary-container'
                                         : 'from-surface-container-low'

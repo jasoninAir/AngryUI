@@ -323,6 +323,12 @@ textarea {
   font-size: max(1rem, 16px);
 }
 
+/* Skip layout/paint for off-screen turns in long sessions */
+.chat-message-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 180px;
+}
+
 /* Native modal dialogs with M3 scrim & entrance motion */
 dialog {
   margin: 0;

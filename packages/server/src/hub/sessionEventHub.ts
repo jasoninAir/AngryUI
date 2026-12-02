@@ -81,6 +81,7 @@ interface HubSessionState {
   snapshot: SessionSnapshot;
   buffer: RingBuffer<SequencedEvent>;
   hydrating: boolean;
+  lastHydrationFlushAt: number;
   subscribers: Set<WsClientSink>;
   hasCompletedWork: boolean;
   lastCompletedAt: string | null;
@@ -166,6 +167,7 @@ export class SessionEventHub {
       snapshot,
       buffer: new RingBuffer<SequencedEvent>(this.ringBufferCapacity),
       hydrating: false,
+      lastHydrationFlushAt: 0,
       subscribers: new Set<WsClientSink>(),
       hasCompletedWork: false,
       lastCompletedAt: null,
@@ -174,6 +176,63 @@ export class SessionEventHub {
     });
     this.broadcastOverview();
     return snapshot;
+  }
+
+  /**
+   * Restores a persisted snapshot into hub memory so a historical session can be
+   * viewed immediately without first spawning a live ACP worker process.
+   */
+  restoreSnapshot(
+    snapshot: SessionSnapshot,
+    options?: { stepBaseline?: number },
+  ): SessionSnapshot {
+    const existing = this.sessions.get(snapshot.sessionId);
+    const subscribers = existing?.subscribers ?? new Set<WsClientSink>();
+    const hasAssistantOutput = snapshot.messages.some(
+      (m) => m.role === 'assistant' && ((m.blocks?.length ?? 0) > 0 || Boolean(m.text)),
+    );
+    const restored: SessionSnapshot = {
+      ...snapshot,
+      epoch: crypto.randomUUID(),
+      latestSeq: 0,
+      status: 'idle',
+      isLoaded: true,
+      pendingPermission: null,
+      pendingPermissions: [],
+      error: null,
+      queue: [],
+    };
+    this.sessions.set(snapshot.sessionId, {
+      snapshot: restored,
+      buffer: new RingBuffer<SequencedEvent>(this.ringBufferCapacity),
+      hydrating: false,
+      lastHydrationFlushAt: 0,
+      subscribers,
+      hasCompletedWork: hasAssistantOutput,
+      lastCompletedAt: hasAssistantOutput ? restored.updatedAt : null,
+      stepCount: this.countSteps ? (options?.stepBaseline ?? 0) : undefined,
+      countedToolCallIds: new Set<string>(),
+    });
+    this.broadcastOverview();
+    if (subscribers.size > 0) {
+      const snapMsg: ServerWsMessage = { type: 'session_snapshot', snapshot: restored };
+      const subMsg: ServerWsMessage = {
+        type: 'subscribed',
+        sessionId: restored.sessionId,
+        lastSeq: restored.latestSeq,
+        replayed: 0,
+        epoch: restored.epoch,
+      };
+      for (const sink of subscribers) {
+        try {
+          sink.send(snapMsg);
+          sink.send(subMsg);
+        } catch {
+          // Ignore closed socket send failures
+        }
+      }
+    }
+    return restored;
   }
 
   getSessionWorkMeta(
@@ -310,6 +369,23 @@ export class SessionEventHub {
         nextSnapshot = { ...nextSnapshot, status: 'idle' };
       }
       state.snapshot = nextSnapshot;
+      if (state.subscribers.size > 0) {
+        const now = Date.now();
+        if (now - state.lastHydrationFlushAt >= 200) {
+          state.lastHydrationFlushAt = now;
+          const snapMsg: ServerWsMessage = {
+            type: 'session_snapshot',
+            snapshot: state.snapshot,
+          };
+          for (const sink of state.subscribers) {
+            try {
+              sink.send(snapMsg);
+            } catch {
+              // Ignore closed socket send failures
+            }
+          }
+        }
+      }
       return sequenced;
     }
 

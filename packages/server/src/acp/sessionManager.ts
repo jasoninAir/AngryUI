@@ -32,6 +32,7 @@ import {
   ValidationError,
 } from '../errors.js';
 import type { SessionEventHub } from '../hub/sessionEventHub.js';
+import { SessionSnapshotCache } from '../hub/sessionSnapshotCache.js';
 import {
   assertPathWithinRoots,
   readSafeTextFile,
@@ -157,6 +158,7 @@ export class SessionManager {
   private readonly configStore: ConfigStore;
   private readonly workspaceRegistry: WorkspaceRegistry;
   private readonly hub: SessionEventHub;
+  private readonly snapshotCache: SessionSnapshotCache;
   private readonly runtimeConfig: AppConfig;
   private readonly spawnArgs?: string[];
   /** Last catalog of selectable config options, exposed so the console can offer valid values. */
@@ -193,6 +195,9 @@ export class SessionManager {
     this.configStore = configStore;
     this.workspaceRegistry = workspaceRegistry;
     this.hub = hub;
+    this.snapshotCache = new SessionSnapshotCache(
+      path.join(path.dirname(configStore.getConfigPath()), 'cache', 'sessions'),
+    );
     this.runtimeConfig = options.runtimeConfig;
     this.spawnArgs = options.spawnArgs;
     this.now = options.now ?? (() => Date.now());
@@ -894,6 +899,7 @@ export class SessionManager {
   private async loadSessionLocked(
     sessionId: string,
     fallbackWorkspaceId?: string,
+    options?: { forceWorker?: boolean },
   ): Promise<SessionSnapshot> {
     const existingWorker = this.workers.get(sessionId);
     const existingSnap = this.hub.getSnapshot(sessionId);
@@ -949,6 +955,37 @@ export class SessionManager {
     const overrideTitle = Object.hasOwn(overrides, sessionId) ? overrides[sessionId] : undefined;
     if (overrideTitle) {
       this.titleOverridesCache.set(sessionId, overrideTitle);
+    }
+
+    if (!options?.forceWorker && !existingWorker) {
+      const listUpdatedMs = cached?.updatedAt ? Date.parse(cached.updatedAt) : Number.NaN;
+      if (existingSnap && existingSnap.isLoaded && existingSnap.status !== 'error') {
+        const memUpdatedMs = Date.parse(existingSnap.updatedAt);
+        if (Number.isNaN(listUpdatedMs) || (!Number.isNaN(memUpdatedMs) && listUpdatedMs <= memUpdatedMs)) {
+          return existingSnap;
+        }
+      }
+      const cachedDisk = await this.snapshotCache.read(sessionId);
+      if (cachedDisk) {
+        const diskUpdatedMs = Date.parse(cachedDisk.cachedUpdatedAt);
+        if (
+          Number.isNaN(listUpdatedMs) ||
+          (!Number.isNaN(diskUpdatedMs) && listUpdatedMs <= diskUpdatedMs)
+        ) {
+          return this.hub.restoreSnapshot(
+            {
+              ...cachedDisk.snapshot,
+              workspaceId,
+              cwd,
+              additionalDirectories,
+              title: overrideTitle || cached?.title || cachedDisk.snapshot.title,
+            },
+            {
+              stepBaseline: configSnapshot.sessionStepCounts?.[sessionId] ?? 0,
+            },
+          );
+        }
+      }
     }
 
     const agyCfg = await this.getEffectiveAgyConfig();
@@ -1027,7 +1064,9 @@ export class SessionManager {
         authErrorMessage: undefined,
       };
 
-      return this.hub.getSnapshot(sessionId)!;
+      const finalSnap = this.hub.getSnapshot(sessionId)!;
+      void this.snapshotCache.write(finalSnap);
+      return finalSnap;
     } catch (err) {
       this.inFlightAdapters.delete(adapter);
       this.earlyEvents.delete(sessionId);
@@ -1070,7 +1109,7 @@ export class SessionManager {
     return this.runSessionOp(sessionId, async () => {
       let worker = this.workers.get(sessionId);
       if (!worker || !worker.adapter.isRunning()) {
-        await this.loadSessionLocked(sessionId);
+        await this.loadSessionLocked(sessionId, undefined, { forceWorker: true });
         worker = this.workers.get(sessionId);
       }
       const snapshot = this.hub.getSnapshot(sessionId);
@@ -1363,6 +1402,10 @@ export class SessionManager {
     worker.inFlight = null;
     this.hub.publish(sessionId, { type: 'turn_completed', stopReason });
     this.persistStepCount(sessionId);
+    const snapAfterTurn = this.hub.getSnapshot(sessionId);
+    if (snapAfterTurn) {
+      void this.snapshotCache.write(snapAfterTurn);
+    }
     if (worker.nextOverride || worker.queue.length > 0) {
       this.dispatchNext(worker, sessionId);
     } else if (stopReason === 'end_turn' && !finishedPrompt?.isCompact) {
@@ -1482,18 +1525,28 @@ export class SessionManager {
 
   async setConfig(sessionId: string, configId: string, value: string): Promise<ConfigOption[]> {
     validateSessionId(sessionId);
-    const worker = this.workers.get(sessionId);
-    if (!worker || !worker.adapter.isRunning()) {
-      throw new NotFoundError(`Session worker is not active: ${sessionId}`);
-    }
-    worker.lastActivityAt = this.now();
-    const updated = await worker.adapter.setConfigOption({ sessionId, configId, value });
-    this.hub.publish(sessionId, {
-      type: 'config_updated',
-      configOptions: updated,
+    return this.runSessionOp(sessionId, async () => {
+      let worker = this.workers.get(sessionId);
+      if (!worker || !worker.adapter.isRunning()) {
+        await this.loadSessionLocked(sessionId, undefined, { forceWorker: true });
+        worker = this.workers.get(sessionId);
+      }
+      if (!worker || !worker.adapter.isRunning()) {
+        throw new NotFoundError(`Session worker is not active: ${sessionId}`);
+      }
+      worker.lastActivityAt = this.now();
+      const updated = await worker.adapter.setConfigOption({ sessionId, configId, value });
+      this.hub.publish(sessionId, {
+        type: 'config_updated',
+        configOptions: updated,
+      });
+      await this.persistSessionConfigFromOptions(sessionId, updated);
+      const snap = this.hub.getSnapshot(sessionId);
+      if (snap) {
+        void this.snapshotCache.write(snap);
+      }
+      return updated;
     });
-    await this.persistSessionConfigFromOptions(sessionId, updated);
-    return updated;
   }
 
   async cancel(sessionId: string): Promise<void> {
@@ -1554,7 +1607,7 @@ export class SessionManager {
         });
         if (cwdChanged && this.workers.has(sessionId) && snap.status === 'idle') {
           await this.closeSessionLocked(sessionId);
-          await this.loadSessionLocked(sessionId, ws.id);
+          await this.loadSessionLocked(sessionId, ws.id, { forceWorker: true });
         }
       }
     });
@@ -1594,7 +1647,7 @@ export class SessionManager {
         this.workers.delete(sessionId);
         await existing.adapter.dispose();
       }
-      return this.loadSessionLocked(sessionId);
+      return this.loadSessionLocked(sessionId, undefined, { forceWorker: true });
     });
   }
 
@@ -1642,6 +1695,7 @@ export class SessionManager {
     validateSessionId(sessionId);
     if (archived) {
       await this.closeSession(sessionId);
+      void this.snapshotCache.delete(sessionId);
     }
     await this.workspaceRegistry.setSessionsArchived([sessionId], archived);
   }
@@ -1668,7 +1722,7 @@ export class SessionManager {
     const worker = this.workers.get(sessionId);
     if (!worker) return;
     await this.closeSessionLocked(sessionId);
-    await this.loadSessionLocked(sessionId);
+    await this.loadSessionLocked(sessionId, undefined, { forceWorker: true });
   }
 
   async deleteWorkspaceAndArchiveSessions(

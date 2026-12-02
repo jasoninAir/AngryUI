@@ -831,7 +831,13 @@ export function ChatStream() {
             </div>
           )}
 
-          {snapshot.messages.length === 0 && (
+          {snapshot.messages.length === 0 && loadingSessionId === activeSessionId && (
+            <div className="flex justify-center py-12">
+              <LogoLoader label={t('app.restoring')} size={44} />
+            </div>
+          )}
+
+          {snapshot.messages.length === 0 && loadingSessionId !== activeSessionId && (
             <div className="mx-auto max-w-md rounded-2xl bg-surface-container p-5 text-center text-body-small leading-relaxed text-on-surface-variant">
               {t('chat.sessionReady', { cwd: snapshot.cwd })} {t('chat.sessionReadyHint')}
             </div>
@@ -846,7 +852,7 @@ export function ChatStream() {
                   id={`outline-turn-${msg.id}`}
                   data-outline-msg={msg.id}
                   data-outline-role="user"
-                  className="flex justify-end"
+                  className="chat-message-item flex justify-end"
                 >
                   <div className="max-w-[88%] space-y-2 rounded-[20px] rounded-br-[6px] bg-surface-container px-4 py-3 text-body-large leading-relaxed text-on-surface @min-[40rem]:max-w-[78%]">
                     {msg.files && msg.files.length > 0 && (
@@ -890,7 +896,7 @@ export function ChatStream() {
                 id={`outline-turn-${msg.id}`}
                 data-outline-msg={msg.id}
                 data-outline-role="assistant"
-                className="min-w-0"
+                className="chat-message-item min-w-0"
               >
                 <AssistantMessageView
                   msg={msg}

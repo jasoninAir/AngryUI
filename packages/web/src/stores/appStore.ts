@@ -597,9 +597,19 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   async selectSession(sessionId: string, fallbackWorkspaceId?: string, options?: { force?: boolean }) {
-    set({ loadingSessionId: sessionId, globalError: null });
+    const existing = get().snapshots[sessionId];
+    const needsLoad = Boolean(options?.force || !existing || !existing.isLoaded);
+    set({
+      loadingSessionId: sessionId,
+      globalError: null,
+      activeSessionId: sessionId,
+      sidebarOpen: false,
+      diffSummary: get().activeSessionId === sessionId ? get().diffSummary : null,
+    });
+    if (needsLoad) {
+      wsClient.subscribeSession(sessionId, existing?.latestSeq ?? 0, existing?.epoch);
+    }
     try {
-      const existing = get().snapshots[sessionId];
       let snapshot = existing;
       if (options?.force || !snapshot || !snapshot.isLoaded) {
         const res = await api.loadSession(sessionId, fallbackWorkspaceId);
