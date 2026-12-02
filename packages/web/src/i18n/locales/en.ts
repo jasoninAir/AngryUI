@@ -25,6 +25,13 @@ export const en = {
   'topbar.viewNow': 'View now',
   'topbar.authFailed': 'Antigravity login expired. Run',
   'topbar.recheck': 'Recheck',
+  'topbar.wsConnected': 'Connected',
+  'topbar.wsConnecting': 'Connecting',
+  'topbar.wsReconnecting': 'Reconnecting',
+  'topbar.wsUnauthorized': 'Sign-in expired',
+  'topbar.wsDisconnected': 'Disconnected',
+  'topbar.wsAuthExpired': 'Sign-in expired: the server is unreachable because the access gateway requires you to sign in again.',
+  'topbar.relogin': 'Sign in',
   'topbar.dismissError': 'Dismiss error',
 
   'chat.newSession': 'New session',

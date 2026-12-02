@@ -27,6 +27,13 @@ export const fr = {
   'topbar.viewNow': 'Voir maintenant',
   'topbar.authFailed': 'La connexion Antigravity a expiré. Exécutez',
   'topbar.recheck': 'Revérifier',
+  'topbar.wsConnected': 'Connecté',
+  'topbar.wsConnecting': 'Connexion en cours',
+  'topbar.wsReconnecting': 'Reconnexion',
+  'topbar.wsUnauthorized': 'Session expirée',
+  'topbar.wsDisconnected': 'Déconnecté',
+  'topbar.wsAuthExpired': 'Session expirée : la passerelle d’accès exige une nouvelle connexion, le serveur est donc injoignable.',
+  'topbar.relogin': 'Se connecter',
   'topbar.dismissError': 'Fermer l’erreur',
 
   'chat.newSession': 'Nouvelle session',

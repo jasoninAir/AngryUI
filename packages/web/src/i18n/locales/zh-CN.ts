@@ -26,6 +26,13 @@ export const zhCN = {
   'topbar.viewNow': '立即查看',
   'topbar.authFailed': 'Antigravity 登录态失效，请在载体机终端运行',
   'topbar.recheck': '重检',
+  'topbar.wsConnected': '已连接',
+  'topbar.wsConnecting': '正在连接中',
+  'topbar.wsReconnecting': '正在重连中',
+  'topbar.wsUnauthorized': '登录态失效',
+  'topbar.wsDisconnected': '未连接',
+  'topbar.wsAuthExpired': '登录态失效：接入网关要求重新登录，服务暂时连不上。',
+  'topbar.relogin': '重新登录',
   'topbar.dismissError': '关闭错误提示',
 
   'chat.newSession': '新会话',

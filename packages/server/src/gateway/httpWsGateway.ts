@@ -938,10 +938,15 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
   });
 
   const aliveSockets = new WeakMap<WebSocket, boolean>();
+  const wsRemotes = new WeakMap<WebSocket, string>();
+
+  /** Timestamped so a reconnect storm can be read as a timeline, not a pile of lines. */
+  const wsLog = (message: string) => console.log(`[WS] ${new Date().toISOString()} ${message}`);
 
   const heartbeatInterval = setInterval(() => {
     for (const client of wss.clients) {
       if (aliveSockets.get(client) === false) {
+        wsLog(`heartbeat timeout, terminating remote=${wsRemotes.get(client) ?? 'unknown'}`);
         client.terminate();
         continue;
       }
@@ -968,17 +973,26 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
     const secFetchSite = Array.isArray(req.headers['sec-fetch-site'])
       ? req.headers['sec-fetch-site'][0]
       : req.headers['sec-fetch-site'];
+    const remote = req.socket.remoteAddress ?? 'unknown';
     if (!isAllowedBrowserOrigin(originHeader, hostHeader, secFetchSite)) {
+      wsLog(
+        `upgrade rejected origin=${originHeader ?? '-'} host=${hostHeader ?? '-'} secFetchSite=${secFetchSite ?? '-'} remote=${remote}`,
+      );
       socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       socket.destroy();
       return;
     }
+    wsLog(
+      `upgrade origin=${originHeader ?? '-'} host=${hostHeader ?? '-'} secFetchSite=${secFetchSite ?? '-'} remote=${remote}`,
+    );
     wss.handleUpgrade(req, socket, head, (ws) => {
       wss.emit('connection', ws, req);
     });
   });
 
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, req) => {
+    const remote = req?.socket?.remoteAddress ?? 'unknown';
+    wsRemotes.set(ws, remote);
     aliveSockets.set(ws, true);
     ws.on('pong', () => {
       aliveSockets.set(ws, true);
@@ -1078,11 +1092,12 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
       }
     });
 
-    const cleanup = () => {
+    const cleanup = (reason: string) => {
       deps.hub.unsubscribeSink(sink);
+      wsLog(`closed reason=${reason} remote=${remote}`);
     };
-    ws.on('close', cleanup);
-    ws.on('error', cleanup);
+    ws.on('close', (code, reason) => cleanup(`code=${code} reason=${reason.toString()}`));
+    ws.on('error', (err) => cleanup(`error=${err.message}`));
   });
 
   wss.on('close', () => {

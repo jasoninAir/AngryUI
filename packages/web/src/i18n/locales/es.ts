@@ -27,6 +27,13 @@ export const es = {
   'topbar.viewNow': 'Ver ahora',
   'topbar.authFailed': 'La sesión de Antigravity ha caducado. Ejecuta',
   'topbar.recheck': 'Volver a comprobar',
+  'topbar.wsConnected': 'Conectado',
+  'topbar.wsConnecting': 'Conectando',
+  'topbar.wsReconnecting': 'Reconectando',
+  'topbar.wsUnauthorized': 'Sesión caducada',
+  'topbar.wsDisconnected': 'Desconectado',
+  'topbar.wsAuthExpired': 'Sesión caducada: la pasarela de acceso exige iniciar sesión de nuevo, así que el servidor no responde.',
+  'topbar.relogin': 'Iniciar sesión',
   'topbar.dismissError': 'Descartar error',
 
   'chat.newSession': 'Nueva sesión',

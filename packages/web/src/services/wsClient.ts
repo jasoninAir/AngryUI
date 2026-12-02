@@ -1,6 +1,11 @@
 import type { ClientWsMessage, ServerWsMessage } from '@agy-acp/shared';
 
-export type WsConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
+export type WsConnectionStatus =
+  | 'connecting'
+  | 'connected'
+  | 'reconnecting'
+  | 'disconnected'
+  | 'unauthorized';
 
 export interface WsSessionCursor {
   lastSeq?: number;
@@ -26,6 +31,8 @@ export class AgyWsClient {
   private ackWatchdogTimer: number | null = null;
   private manuallyStopped = false;
   private listenersAttached = false;
+  /** True when an auth wall (not the server) is answering the WebSocket handshake. */
+  private authBlocked = false;
 
   start(callbacks: WsClientCallbacks): void {
     this.callbacks = callbacks;
@@ -133,17 +140,42 @@ export class AgyWsClient {
         this.callbacks?.onStatusChange('disconnected');
         return;
       }
-      this.scheduleReconnect();
+      void this.classifyFailure();
     };
 
     socket.addEventListener('close', onDisconnect);
     socket.addEventListener('error', onDisconnect);
   }
 
+  /**
+   * Tells an auth wall apart from a broken transport.
+   *
+   * An upstream auth gateway answers the `/ws` upgrade with an HTTP redirect to
+   * its login page. A browser's WebSocket handshake cannot follow that, so the
+   * socket simply fails and every retry fails the same way — the user only sees
+   * "reconnecting". Probing a plain same-origin endpoint tells the two apart:
+   * a redirect or 401/403 means the session expired and retrying is pointless
+   * until the user signs in again.
+   */
+  private async classifyFailure(): Promise<void> {
+    this.authBlocked = await this.isAuthBlocked();
+    this.scheduleReconnect();
+  }
+
+  private async isAuthBlocked(): Promise<boolean> {
+    try {
+      const res = await fetch('/api/health', { redirect: 'manual', cache: 'no-store' });
+      if (res.type === 'opaqueredirect' || res.status === 0) return true;
+      return res.status === 401 || res.status === 403;
+    } catch {
+      return false;
+    }
+  }
+
   private scheduleReconnect(): void {
     if (this.manuallyStopped || this.reconnectTimer !== null) return;
-    this.callbacks?.onStatusChange('reconnecting');
-    const baseDelay = Math.min(5000, 500 * 2 ** this.reconnectAttempt);
+    this.callbacks?.onStatusChange(this.authBlocked ? 'unauthorized' : 'reconnecting');
+    const baseDelay = this.authBlocked ? 30_000 : Math.min(5000, 500 * 2 ** this.reconnectAttempt);
     const jitter = Math.floor(Math.random() * 200);
     this.reconnectAttempt = Math.min(this.reconnectAttempt + 1, 6);
     this.reconnectTimer = window.setTimeout(() => {
@@ -196,7 +228,7 @@ export class AgyWsClient {
           this.reconnectAttempt = 0;
           this.connect();
         }
-      }, 1500);
+      }, 5000);
     }
   };
 

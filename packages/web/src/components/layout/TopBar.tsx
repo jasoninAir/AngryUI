@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { AlertTriangle, EllipsisVertical, Menu, Settings, ShieldAlert } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useMediaQuery } from '../../lib/useMediaQuery';
+import { wsStatusLabel as wsStatusText } from '../../lib/wsStatusLabel';
 import { countUnseenChanges } from '../../lib/diffSeen';
 import { useAppStore } from '../../stores/appStore';
 
@@ -58,6 +59,8 @@ export function TopBar() {
         ? 'bg-warning animate-pulse'
         : 'bg-error';
 
+  const wsStatusLabel = wsStatusText(t, wsStatus);
+
   return (
     <header data-topbar="true" className="safe-top z-20 shrink-0 bg-surface">
       <div className="flex h-14 items-center justify-between gap-2 px-2 sm:px-4">
@@ -81,8 +84,8 @@ export function TopBar() {
           <span
             className={`h-2 w-2 shrink-0 rounded-full ${wsDotColor}`}
             role="status"
-            aria-label={wsStatus}
-            data-tip={wsStatus}
+            aria-label={wsStatusLabel}
+            data-tip={wsStatusLabel}
           />
           <span className="truncate text-title-medium font-medium text-on-surface">
             {activeSnapshot?.title || t('app.remoteTitle')}
@@ -168,6 +171,22 @@ export function TopBar() {
             className="m3-touch-y m3-state-surface shrink-0 rounded-full border border-on-warning-container/40 px-3.5 py-1 text-label-medium font-medium text-on-warning-container"
           >
             {t('topbar.recheck')}
+          </button>
+        </div>
+      )}
+      {/* Upstream auth wall: the WebSocket handshake is answered by a login redirect. */}
+      {wsStatus === 'unauthorized' && (
+        <div className="flex items-center justify-between gap-3 bg-error-container px-4 py-2.5 text-body-small text-on-error-container">
+          <div className="flex min-w-0 items-center gap-2">
+            <ShieldAlert className="h-4 w-4 shrink-0" />
+            <span className="truncate">{t('topbar.wsAuthExpired')}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="m3-touch-y m3-state-surface shrink-0 rounded-full border border-on-error-container/40 px-3.5 py-1 text-label-medium font-medium text-on-error-container"
+          >
+            {t('topbar.relogin')}
           </button>
         </div>
       )}

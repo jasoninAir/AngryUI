@@ -26,6 +26,13 @@ export const zhTW = {
   'topbar.viewNow': '立即查看',
   'topbar.authFailed': 'Antigravity 登入狀態失效，請在載體機終端機執行',
   'topbar.recheck': '重新檢查',
+  'topbar.wsConnected': '已連線',
+  'topbar.wsConnecting': '正在連線中',
+  'topbar.wsReconnecting': '正在重新連線中',
+  'topbar.wsUnauthorized': '登入狀態失效',
+  'topbar.wsDisconnected': '未連線',
+  'topbar.wsAuthExpired': '登入狀態失效：接入閘道要求重新登入，服務暫時連不上。',
+  'topbar.relogin': '重新登入',
   'topbar.dismissError': '關閉錯誤提示',
 
   'chat.newSession': '新工作階段',

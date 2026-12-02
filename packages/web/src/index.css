@@ -386,36 +386,6 @@ html {
   scroll-padding-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px));
 }
 
-/* Touch devices: swipe left on a session row to reveal actions without crowding the title. */
-@media (hover: none) {
-  .swipe-reveal {
-    display: grid;
-    grid-template-columns: 100% max-content;
-    align-items: center;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-    overscroll-behavior: auto;
-    overscroll-behavior: chain;
-  }
-  .swipe-reveal::-webkit-scrollbar {
-    display: none;
-  }
-  .swipe-reveal-content {
-    scroll-snap-align: start;
-    min-inline-size: 0;
-  }
-  .swipe-reveal-actions {
-    position: static !important;
-    transform: none !important;
-    scroll-snap-align: end;
-    padding-left: 0.5rem;
-  }
-  .swipe-reveal-actions .hover-fade {
-    display: none;
-  }
-}
-
 /* Scrollbars */
 * {
   scrollbar-width: thin;

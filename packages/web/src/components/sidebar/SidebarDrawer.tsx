@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SessionListItem, Workspace } from '@agy-acp/shared';
 import { LONG_SESSION_STEP_THRESHOLD } from '@agy-acp/shared';
 import {
@@ -486,6 +486,8 @@ export function SidebarDrawer() {
     sessionId: string;
     title: string;
   } | null>(null);
+  const [swipeOpenSessionId, setSwipeOpenSessionId] = useState<string | null>(null);
+  const swipeTouchRef = useRef<{ sessionId: string; x: number; y: number } | null>(null);
   const workspaceScroll = useAutoHideScrollbar<HTMLDivElement>();
 
   useEffect(() => {
@@ -987,13 +989,49 @@ export function SidebarDrawer() {
                                 </button>
                               </form>
                             ) : (
-                              <div className="swipe-reveal group/sess relative flex items-start justify-between gap-1.5 overflow-hidden">
+                              <div
+                                style={{ touchAction: 'pan-y' }}
+                                onTouchStart={(e) => {
+                                  const touch = e.touches[0];
+                                  if (touch) {
+                                    swipeTouchRef.current = {
+                                      sessionId: s.sessionId,
+                                      x: touch.clientX,
+                                      y: touch.clientY,
+                                    };
+                                  }
+                                }}
+                                onTouchMove={(e) => {
+                                  const start = swipeTouchRef.current;
+                                  const touch = e.touches[0];
+                                  if (!start || start.sessionId !== s.sessionId || !touch) return;
+                                  const dx = touch.clientX - start.x;
+                                  const dy = touch.clientY - start.y;
+                                  if (Math.abs(dx) < 28 || Math.abs(dx) <= Math.abs(dy) * 1.25) return;
+                                  if (dx < -28) {
+                                    setSwipeOpenSessionId(s.sessionId);
+                                    swipeTouchRef.current = null;
+                                  } else if (dx > 28 && swipeOpenSessionId === s.sessionId) {
+                                    setSwipeOpenSessionId(null);
+                                    swipeTouchRef.current = null;
+                                  }
+                                }}
+                                onTouchEnd={() => {
+                                  swipeTouchRef.current = null;
+                                }}
+                                className="group/sess relative flex items-start justify-between gap-1.5 overflow-hidden"
+                              >
                                 <button
                                   type="button"
                                   onClick={() => {
+                                    if (swipeOpenSessionId === s.sessionId) {
+                                      setSwipeOpenSessionId(null);
+                                      return;
+                                    }
+                                    setSwipeOpenSessionId(null);
                                     void selectSession(s.sessionId).catch(() => {});
                                   }}
-                                  className="swipe-reveal-content min-w-0 flex-1 text-left"
+                                  className="min-w-0 flex-1 text-left"
                                 >
                                   <div className="flex items-center gap-2">
                                     {isLoading ? (
@@ -1032,7 +1070,13 @@ export function SidebarDrawer() {
                                   </div>
                                 </button>
 
-                                <div className="swipe-reveal-actions hover-actions absolute inset-y-0 right-0 flex translate-x-full items-center gap-0.5 pl-2 group-hover/sess:translate-x-0">
+                                <div
+                                  className={`hover-actions absolute inset-y-0 right-0 flex items-center gap-0.5 pl-2 transition-transform duration-200 group-hover/sess:translate-x-0 ${
+                                    swipeOpenSessionId === s.sessionId
+                                      ? `translate-x-0 ${isActive ? 'bg-secondary-container' : 'bg-surface-container-low'}`
+                                      : 'translate-x-full'
+                                  }`}
+                                >
                                   <div
                                     className={`hover-fade pointer-events-none absolute inset-y-0 right-0 -left-20 bg-gradient-to-l to-transparent opacity-0 group-hover/sess:opacity-100 ${
                                       isActive
@@ -1056,6 +1100,7 @@ export function SidebarDrawer() {
                                   <button
                                     type="button"
                                     onClick={() => {
+                                      setSwipeOpenSessionId(null);
                                       setEditingSessionId(s.sessionId);
                                       setEditingSessionTitle(s.title);
                                     }}
@@ -1068,6 +1113,7 @@ export function SidebarDrawer() {
                                   <button
                                     type="button"
                                     onClick={() => {
+                                      setSwipeOpenSessionId(null);
                                       const nextArchived = !s.archived;
                                       void archiveSession(s.sessionId, nextArchived)
                                         .then(() => {
@@ -1099,7 +1145,10 @@ export function SidebarDrawer() {
                                   {s.isLoaded && !s.archived && (
                                     <button
                                       type="button"
-                                      onClick={() => void closeActiveWorker(s.sessionId)}
+                                      onClick={() => {
+                                        setSwipeOpenSessionId(null);
+                                        void closeActiveWorker(s.sessionId);
+                                      }}
                                       className="m3-touch m3-state-surface relative flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant hover:text-error"
                                       data-tip={t('sidebar.closeWorker')}
                                       aria-label={t('sidebar.closeWorkerAria')}

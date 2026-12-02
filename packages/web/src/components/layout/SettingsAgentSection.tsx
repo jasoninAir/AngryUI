@@ -8,6 +8,7 @@ import {
 } from '@agy-acp/shared';
 import { FileText, RefreshCw, ShieldOff } from 'lucide-react';
 import { useT } from '../../i18n';
+import { wsStatusLabel as wsStatusText } from '../../lib/wsStatusLabel';
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
 import { M3Switch } from '../common/M3Switch';
@@ -440,7 +441,7 @@ export function SettingsAgentSection() {
         </div>
         <div className="grid grid-cols-2 gap-y-2.5 text-body-medium">
           <div className="text-on-surface-variant">{t('settings.wsStatus')}</div>
-          <div className="text-right font-mono text-on-surface">{wsStatus}</div>
+          <div className="text-right font-mono text-on-surface">{wsStatusText(t, wsStatus)}</div>
           <div className="text-on-surface-variant">{t('settings.agentServer')}</div>
           <div className="text-right font-medium text-on-surface">
             {health?.agentInfo

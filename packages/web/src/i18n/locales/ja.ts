@@ -27,6 +27,13 @@ export const ja = {
   'topbar.viewNow': '今すぐ見る',
   'topbar.authFailed': 'Antigravity のログインが無効です。実行してください:',
   'topbar.recheck': '再確認',
+  'topbar.wsConnected': '接続済み',
+  'topbar.wsConnecting': '接続中',
+  'topbar.wsReconnecting': '再接続中',
+  'topbar.wsUnauthorized': 'ログイン期限切れ',
+  'topbar.wsDisconnected': '未接続',
+  'topbar.wsAuthExpired': 'ログイン期限切れ：アクセスゲートウェイでの再ログインが必要なため、サーバーに接続できません。',
+  'topbar.relogin': 'ログイン',
   'topbar.dismissError': 'エラーを閉じる',
 
   'chat.newSession': '新しいセッション',
