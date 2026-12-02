@@ -106,7 +106,22 @@ One process serves the REST API, the WebSocket (`/ws`) and a mobile-first React 
 1. Node.js `>= 20` (developed against `v26.13.1`)
 2. The Antigravity CLI installed and logged in on this machine (`agy acp --login`)
 
-### Install with one command (recommended)
+### Install from npm (recommended)
+
+Install globally from npm and register the background service in one line:
+
+```bash
+npm install -g angryui && agy-acp install
+```
+
+Update or uninstall later:
+
+```bash
+npm update -g angryui && agy-acp restart
+agy-acp uninstall && npm uninstall -g angryui
+```
+
+### Install from source with one command
 
 The script clones the source, installs the dependencies, builds once, links the
 project as a **global package** so `agy-acp` works in any directory, and
@@ -127,14 +142,6 @@ bash ~/.agy-acp/app/uninstall.sh
 ```
 
 Your settings are kept; add `--purge` to delete them as well.
-
-### Install from npm
-
-Once the package is published, the whole thing is one line:
-
-```bash
-npm install -g angryui && agy-acp install
-```
 
 ### Run in development
 

@@ -106,7 +106,22 @@ AngryUI 直接讲 **ACP 协议**（JSON-RPC 2.0 over stdio），不是去猜 CLI
 1. Node.js `>= 20`（开发环境实测 `v26.13.1`）
 2. 本机已安装并登录 Antigravity CLI（`agy acp --login`）
 
-### 一条命令安装（推荐）
+### 从 npm 安装（推荐）
+
+从 npm 全局安装并注册后台服务，只需一行命令：
+
+```bash
+npm install -g angryui && agy-acp install
+```
+
+后续更新或卸载：
+
+```bash
+npm update -g angryui && agy-acp restart
+agy-acp uninstall && npm uninstall -g angryui
+```
+
+### 从源码一条命令安装
 
 脚本会拉取源码、装好依赖、构建一次，把项目装成**全局包**（`agy-acp` 在任何目录下都能用），再注册后台服务：
 
@@ -124,14 +139,6 @@ bash ~/.agy-acp/app/uninstall.sh
 ```
 
 配置默认保留；想连配置一起删就加 `--purge`。
-
-### 从 npm 安装
-
-包发布之后，安装就是一行：
-
-```bash
-npm install -g angryui && agy-acp install
-```
 
 ### 开发运行
 
