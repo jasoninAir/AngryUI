@@ -38,6 +38,13 @@ import { useResizableWidth } from '../../lib/useResizableWidth';
 import { api } from '../../services/api';
 import { useAppStore } from '../../stores/appStore';
 import { isActiveSession } from './sessionFilters';
+import {
+  initialGroupExpansion,
+  isGroupCollapsed,
+  scopeFor,
+  toggleGroup as toggleGroupExpansion,
+  type GroupExpansionState,
+} from './groupExpansion';
 
 type Translate = ReturnType<typeof useT>;
 
@@ -468,7 +475,7 @@ export function SidebarDrawer() {
   const closeActiveWorker = useAppStore((s) => s.closeActiveWorker);
   const bindSessionWorkspace = useAppStore((s) => s.bindSessionWorkspace);
 
-  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [expansion, setExpansion] = useState<GroupExpansionState>(initialGroupExpansion);
   const [addWsOpen, setAddWsOpen] = useState(false);
   const [removingWorkspace, setRemovingWorkspace] = useState<{
     id: string;
@@ -538,8 +545,9 @@ export function SidebarDrawer() {
       return Number(Boolean(b.starred)) - Number(Boolean(a.starred));
     });
 
-  const isGroupCollapsed = (id: string, isUnassigned: boolean) =>
-    collapsedGroups[id] ?? !isUnassigned;
+  const groupScope = scopeFor(sessionFilter, showArchived);
+  const groupCollapsed = (id: string, isUnassigned: boolean) =>
+    isGroupCollapsed(expansion, groupScope, id, isUnassigned);
 
   const displayPath = (path: string): string => {
     const stripped =
@@ -550,7 +558,7 @@ export function SidebarDrawer() {
   };
 
   const toggleGroup = (id: string, isUnassigned: boolean) =>
-    setCollapsedGroups((prev) => ({ ...prev, [id]: !isGroupCollapsed(id, isUnassigned) }));
+    setExpansion((prev) => toggleGroupExpansion(prev, groupScope, id, isUnassigned));
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -767,7 +775,7 @@ export function SidebarDrawer() {
         )}
         <ul className="list-none space-y-4">
           {visibleGroups.map((group) => {
-            const collapsed = isGroupCollapsed(group.id, group.isUnassigned);
+            const collapsed = groupCollapsed(group.id, group.isUnassigned);
             const runningCount = group.sessions.filter((s) => s.status === 'running').length;
             const permCount = group.sessions.filter(
               (s) => s.status === 'awaiting_permission' || s.pendingPermissionCount > 0,
