@@ -376,8 +376,10 @@ describe('HttpWsGateway end-to-end (Mock ACP Server)', () => {
     expect(item?.stepCount).toBe(1);
 
     // The count is written to the config file so an unloaded session can show it.
+    // The write is asynchronous, and a loaded Windows runner needs more than a
+    // second for it to land, so the file is polled for five seconds.
     let saved: { server?: { idleTimeoutMinutes?: number }; sessionStepCounts?: Record<string, number> };
-    for (let attempt = 0; attempt < 20; attempt += 1) {
+    for (let attempt = 0; attempt < 100; attempt += 1) {
       saved = JSON.parse(await fs.readFile(path.join(tmpRoot, 'config.json'), 'utf8'));
       if (saved.sessionStepCounts?.[sid]) break;
       await new Promise((r) => setTimeout(r, 50));

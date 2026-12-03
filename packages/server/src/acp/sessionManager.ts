@@ -280,14 +280,21 @@ export class SessionManager {
     if (this.shuttingDown) return;
     const stepCount = this.hub.getStepCount(sessionId);
     if (stepCount === undefined) return;
-    void this.configStore
-      .update((cfg) => {
+    const write = () =>
+      this.configStore.update((cfg) => {
         const counts = cfg.sessionStepCounts ?? {};
         if ((counts[sessionId] ?? 0) >= stepCount) return cfg;
         return { ...cfg, sessionStepCounts: { ...counts, [sessionId]: stepCount } };
-      })
-      .catch(() => {
+      });
+    // The atomic write renames a temp file over the config, and on Windows
+    // that rename loses a race with a reader that holds the file open. The
+    // count is written a second time before it is given up on, because a
+    // dropped count is a number the session can never show again.
+    void write()
+      .catch(() => write())
+      .catch((err) => {
         // A failed bookkeeping write must never break the session.
+        console.warn(`[SessionManager] Failed to persist the step count of ${sessionId}: ${err}`);
       });
   }
 
