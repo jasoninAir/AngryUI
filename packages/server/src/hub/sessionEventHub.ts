@@ -1,6 +1,7 @@
 import * as crypto from 'node:crypto';
 import {
   applyDomainEventToSnapshot,
+  type ChatMessage,
   createEmptySnapshot,
   type DomainEvent,
   type InitSnapshotParams,
@@ -9,6 +10,33 @@ import {
   type SessionOverviewItem,
   type SessionSnapshot,
 } from '@agy-acp/shared';
+
+export const DEFAULT_SNAPSHOT_MESSAGE_WINDOW = 40;
+
+/**
+ * Trims a snapshot's `messages` array to the most recent `limit` turns so
+ * mobile clients over slow tunnels do not download megabytes of old history
+ * on initial load or reconnect.
+ */
+export function tailSnapshot(
+  snapshot: SessionSnapshot,
+  limit = DEFAULT_SNAPSHOT_MESSAGE_WINDOW,
+): SessionSnapshot {
+  const totalMessages = snapshot.messages.length;
+  if (limit <= 0 || totalMessages <= limit) {
+    return {
+      ...snapshot,
+      totalMessages,
+      hasMoreMessages: false,
+    };
+  }
+  return {
+    ...snapshot,
+    messages: snapshot.messages.slice(-limit),
+    totalMessages,
+    hasMoreMessages: true,
+  };
+}
 
 export interface WsClientSink {
   send(message: ServerWsMessage): void;
@@ -215,7 +243,7 @@ export class SessionEventHub {
     });
     this.broadcastOverview();
     if (subscribers.size > 0) {
-      const snapMsg: ServerWsMessage = { type: 'session_snapshot', snapshot: restored };
+      const snapMsg: ServerWsMessage = { type: 'session_snapshot', snapshot: tailSnapshot(restored) };
       const subMsg: ServerWsMessage = {
         type: 'subscribed',
         sessionId: restored.sessionId,
@@ -324,7 +352,7 @@ export class SessionEventHub {
     if (state.subscribers.size > 0) {
       const snapMsg: ServerWsMessage = {
         type: 'session_snapshot',
-        snapshot: state.snapshot,
+        snapshot: tailSnapshot(state.snapshot),
       };
       const subMsg: ServerWsMessage = {
         type: 'subscribed',
@@ -375,7 +403,7 @@ export class SessionEventHub {
           state.lastHydrationFlushAt = now;
           const snapMsg: ServerWsMessage = {
             type: 'session_snapshot',
-            snapshot: state.snapshot,
+            snapshot: tailSnapshot(state.snapshot),
           };
           for (const sink of state.subscribers) {
             try {
@@ -521,7 +549,7 @@ export class SessionEventHub {
 
     sink.send({
       type: 'session_snapshot',
-      snapshot: state.snapshot,
+      snapshot: tailSnapshot(state.snapshot),
     });
     sink.send({
       type: 'subscribed',
@@ -558,6 +586,28 @@ export class SessionEventHub {
 
   getSnapshot(sessionId: string): SessionSnapshot | undefined {
     return this.sessions.get(sessionId)?.snapshot;
+  }
+
+  getEarlierMessages(
+    sessionId: string,
+    beforeId?: string,
+    limit = DEFAULT_SNAPSHOT_MESSAGE_WINDOW,
+  ): { messages: ChatMessage[]; hasMoreMessages: boolean; totalMessages: number } {
+    const state = this.sessions.get(sessionId);
+    if (!state) {
+      return { messages: [], hasMoreMessages: false, totalMessages: 0 };
+    }
+    const all = state.snapshot.messages;
+    const totalMessages = all.length;
+    const endIndex = beforeId ? all.findIndex((m) => m.id === beforeId) : totalMessages;
+    const clampedEnd = endIndex < 0 ? 0 : endIndex;
+    const safeLimit = Math.max(1, Math.min(200, limit));
+    const startIndex = Math.max(0, clampedEnd - safeLimit);
+    return {
+      messages: all.slice(startIndex, clampedEnd),
+      hasMoreMessages: startIndex > 0,
+      totalMessages,
+    };
   }
 
   hasSession(sessionId: string): boolean {

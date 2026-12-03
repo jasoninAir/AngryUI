@@ -1,13 +1,18 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { ChatStream } from './components/chat/ChatStream';
 import { GlobalSnackbar } from './components/common/GlobalSnackbar';
 import { LogoLoader } from './components/common/LogoLoader';
 import { TooltipLayer } from './components/common/TooltipLayer';
 import { Composer } from './components/composer/Composer';
-import { InspectorDrawer } from './components/drawer/InspectorDrawer';
-import { SettingsModal } from './components/layout/SettingsModal';
 import { TopBar } from './components/layout/TopBar';
 import { SidebarDrawer } from './components/sidebar/SidebarDrawer';
+
+const InspectorDrawer = lazy(() =>
+  import('./components/drawer/InspectorDrawer').then((m) => ({ default: m.InspectorDrawer })),
+);
+const SettingsModal = lazy(() =>
+  import('./components/layout/SettingsModal').then((m) => ({ default: m.SettingsModal })),
+);
 import { useT } from './i18n';
 import { installAudioUnlock } from './lib/soundPlayer';
 import { useHotkeys } from './lib/useHotkeys';
@@ -53,9 +58,13 @@ export function App() {
             <Composer />
           </main>
         </div>
-        <InspectorDrawer />
+        <Suspense fallback={null}>
+          <InspectorDrawer />
+        </Suspense>
       </div>
-      <SettingsModal />
+      <Suspense fallback={null}>
+        <SettingsModal />
+      </Suspense>
       <GlobalSnackbar />
       <TooltipLayer />
     </div>

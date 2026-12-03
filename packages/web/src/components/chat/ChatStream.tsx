@@ -654,6 +654,8 @@ export function ChatStream() {
   const activeSessionId = useAppStore((s) => s.activeSessionId);
   const snapshots = useAppStore((s) => s.snapshots);
   const loadingSessionId = useAppStore((s) => s.loadingSessionId);
+  const loadingEarlierMessages = useAppStore((s) => s.loadingEarlierMessages);
+  const loadEarlierMessages = useAppStore((s) => s.loadEarlierMessages);
   const setSidebarOpen = useAppStore((s) => s.setSidebarOpen);
   const recoverErroredSession = useAppStore((s) => s.recoverErroredSession);
 
@@ -702,8 +704,15 @@ export function ChatStream() {
   }, []);
 
   const loadMore = useCallback(() => {
-    setVisibleCount((count) => count + MESSAGE_PAGE_SIZE);
-  }, []);
+    if (hiddenCount > 0) {
+      setVisibleCount((count) => count + MESSAGE_PAGE_SIZE);
+      return;
+    }
+    if (snapshot?.hasMoreMessages && activeSessionId) {
+      setVisibleCount((count) => count + 40);
+      void loadEarlierMessages(activeSessionId);
+    }
+  }, [hiddenCount, snapshot?.hasMoreMessages, activeSessionId, loadEarlierMessages]);
 
   /**
    * Follows the conversation as it grows.
@@ -758,7 +767,7 @@ export function ChatStream() {
     // and growing the window that way pushes the content the reader is
     // looking at thousands of pixels down the page.
     const movingUp = el.scrollTop < previousTop;
-    if (movingUp && el.scrollTop < 200 && hiddenCount > 0) {
+    if (movingUp && el.scrollTop < 200 && (hiddenCount > 0 || snapshot?.hasMoreMessages)) {
       loadMore();
     }
   };
@@ -818,14 +827,15 @@ export function ChatStream() {
         tabIndex={-1}
       >
         <div className="chat-page space-y-6">
-          {hiddenCount > 0 && (
+          {(hiddenCount > 0 || snapshot.hasMoreMessages) && (
             <div className="flex justify-center pt-1 pb-2">
               <button
                 type="button"
                 onClick={loadMore}
-                className="m3-touch-y m3-state-surface inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-outline bg-surface-container-low px-4 text-label-large font-medium text-on-surface"
+                disabled={loadingEarlierMessages}
+                className="m3-touch-y m3-state-surface inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-outline bg-surface-container-low px-4 text-label-large font-medium text-on-surface disabled:opacity-60"
               >
-                <Loader2 className="h-3.5 w-3.5" />
+                <Loader2 className={`h-3.5 w-3.5 ${loadingEarlierMessages ? 'animate-spin' : ''}`} />
                 {t('chat.loadMore')}
               </button>
             </div>

@@ -91,6 +91,10 @@ export interface SessionSnapshot {
   epoch: string;
   latestSeq: number;
   messages: ChatMessage[];
+  /** Total message count on the server when `messages` has been tail-trimmed. */
+  totalMessages?: number;
+  /** True when earlier messages exist on the server prior to `messages[0]`. */
+  hasMoreMessages?: boolean;
   queuedPrompts: QueuedPromptView[];
   configOptions: ConfigOption[];
   availableCommands: AvailableCommand[];

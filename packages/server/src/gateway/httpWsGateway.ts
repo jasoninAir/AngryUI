@@ -19,12 +19,13 @@ import {
 } from '@agy-acp/shared';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { compress } from 'hono/compress';
 import { type WebSocket, WebSocketServer } from 'ws';
 import type { SessionManager } from '../acp/sessionManager.js';
 import type { ConfigStore } from '../config/configStore.js';
 import type { DiffArtifactService } from '../diff/diffArtifactService.js';
 import { AppError, NotFoundError, SecurityError, ValidationError } from '../errors.js';
-import type { SessionEventHub, WsClientSink } from '../hub/sessionEventHub.js';
+import { type SessionEventHub, tailSnapshot, type WsClientSink } from '../hub/sessionEventHub.js';
 import type { QuotaService } from '../quota/quotaService.js';
 import { McpRegistry } from '../mcp/mcpRegistry.js';
 import { SkillRegistry } from '../skills/skillRegistry.js';
@@ -325,6 +326,7 @@ const PWA_CSP =
 /** Creates the Hono HTTP server, WebSocket gateway on `/ws`, and static PWA host. */
 export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
   const app = new Hono();
+  app.use('*', compress());
   const skillRegistry = deps.skillRegistry ?? new SkillRegistry(deps.workspaceRegistry);
   const mcpRegistry = deps.mcpRegistry ?? new McpRegistry();
   const staticDir = deps.staticDir ?? findWebBundle();
@@ -573,7 +575,17 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
     const workspaceId =
       body && typeof body.workspaceId === 'string' ? body.workspaceId : undefined;
     const snapshot = await deps.sessionManager.loadSession(c.req.param('id'), workspaceId);
-    return c.json({ snapshot });
+    const full = c.req.query('full') === '1';
+    return c.json({ snapshot: full ? snapshot : tailSnapshot(snapshot) });
+  });
+
+  app.get('/api/sessions/:id/messages', async (c) => {
+    const sessionId = c.req.param('id');
+    validateSessionId(sessionId);
+    const beforeId = c.req.query('beforeId') || undefined;
+    const rawLimit = Number(c.req.query('limit') ?? 40);
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(200, Math.floor(rawLimit)) : 40;
+    return c.json(deps.hub.getEarlierMessages(sessionId, beforeId, limit));
   });
 
   app.post('/api/sessions/:id/close', async (c) => {
@@ -942,6 +954,7 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
   const wss = new WebSocketServer({
     noServer: true,
     maxPayload: 36 * 1024 * 1024,
+    perMessageDeflate: { threshold: 1024 },
   });
 
   const aliveSockets = new WeakMap<WebSocket, boolean>();

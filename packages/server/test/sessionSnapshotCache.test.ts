@@ -3,7 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import type { ServerWsMessage, SessionSnapshot } from '@agy-acp/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { SessionEventHub } from '../src/hub/sessionEventHub.js';
+import { SessionEventHub, tailSnapshot } from '../src/hub/sessionEventHub.js';
 import { SessionSnapshotCache } from '../src/hub/sessionSnapshotCache.js';
 
 describe('SessionSnapshotCache & SessionEventHub hydration/restore', () => {
@@ -116,5 +116,50 @@ describe('SessionSnapshotCache & SessionEventHub hydration/restore', () => {
 
     hub.endHydration('sess-hub-1', { stepBaseline: 3 });
     expect(sent.some((m) => m.type === 'subscribed')).toBe(true);
+  });
+
+  it('trims long snapshots to the latest window and paginates earlier messages', () => {
+    const hub = new SessionEventHub();
+    const messages = Array.from({ length: 55 }, (_, i) => ({
+      id: `m-${i}`,
+      role: i % 2 === 0 ? ('user' as const) : ('assistant' as const),
+      text: `msg ${i}`,
+      timestamp: '2026-12-03T00:00:00.000Z',
+    }));
+    const fullSnapshot: SessionSnapshot = {
+      sessionId: 'sess-long',
+      epoch: 'e1',
+      workspaceId: null,
+      cwd: '/tmp/repo',
+      additionalDirectories: [],
+      title: 'Long',
+      status: 'idle',
+      isLoaded: true,
+      updatedAt: '2026-12-03T00:00:00.000Z',
+      latestSeq: 0,
+      configOptions: [],
+      messages,
+      pendingPermission: null,
+      pendingPermissions: [],
+      error: null,
+      queue: [],
+    };
+    hub.restoreSnapshot(fullSnapshot);
+
+    const trimmed = tailSnapshot(fullSnapshot, 20);
+    expect(trimmed.messages).toHaveLength(20);
+    expect(trimmed.messages[0]?.id).toBe('m-35');
+    expect(trimmed.hasMoreMessages).toBe(true);
+    expect(trimmed.totalMessages).toBe(55);
+
+    const page1 = hub.getEarlierMessages('sess-long', 'm-35', 20);
+    expect(page1.messages).toHaveLength(20);
+    expect(page1.messages[0]?.id).toBe('m-15');
+    expect(page1.hasMoreMessages).toBe(true);
+
+    const page2 = hub.getEarlierMessages('sess-long', 'm-15', 20);
+    expect(page2.messages).toHaveLength(15);
+    expect(page2.messages[0]?.id).toBe('m-0');
+    expect(page2.hasMoreMessages).toBe(false);
   });
 });

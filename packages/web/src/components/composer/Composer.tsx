@@ -125,6 +125,31 @@ function formatTokenCount(n: number): string {
   return String(n);
 }
 
+const DRAFT_STORAGE_PREFIX = 'agy-acp:draft:';
+
+function readStoredDraft(sessionId: string | null): string {
+  if (!sessionId || typeof window === 'undefined') return '';
+  try {
+    return window.localStorage.getItem(`${DRAFT_STORAGE_PREFIX}${sessionId}`) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function writeStoredDraft(sessionId: string | null, value: string): void {
+  if (!sessionId || typeof window === 'undefined') return;
+  try {
+    const key = `${DRAFT_STORAGE_PREFIX}${sessionId}`;
+    if (value) {
+      window.localStorage.setItem(key, value);
+    } else {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
+
 interface AnchorRect {
   top: number;
   left: number;
@@ -290,7 +315,7 @@ export function Composer() {
     option: ConfigOption;
     rect: AnchorRect;
   } | null>(null);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => readStoredDraft(activeSessionId));
   const [cursorPos, setCursorPos] = useState(0);
   const [isComposing, setIsComposing] = useState(false);
   const composingRef = useRef(false);
@@ -318,8 +343,9 @@ export function Composer() {
   const configTriggerRefs = useRef(new Map<string, HTMLButtonElement>());
 
   useEffect(() => {
-    setText('');
-    setCursorPos(0);
+    const restored = readStoredDraft(activeSessionId);
+    setText(restored);
+    setCursorPos(restored.length);
     setFiles([]);
     setImages([]);
     setTrigger(null);
@@ -327,6 +353,14 @@ export function Composer() {
     setLocalError(null);
     setEditing(null);
   }, [activeSessionId]);
+
+  useEffect(() => {
+    if (!activeSessionId) return;
+    const timer = window.setTimeout(() => {
+      writeStoredDraft(activeSessionId, text);
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [activeSessionId, text]);
 
   useEffect(() => {
     const request = configPickerRequest;

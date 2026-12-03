@@ -181,6 +181,16 @@ export const api = {
     );
   },
 
+  getSessionMessages(
+    sessionId: string,
+    beforeId?: string,
+    limit = 40,
+  ): Promise<{ messages: import('@agy-acp/shared').ChatMessage[]; hasMoreMessages: boolean; totalMessages: number }> {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (beforeId) params.set('beforeId', beforeId);
+    return requestJson(`/api/sessions/${encodeURIComponent(sessionId)}/messages?${params.toString()}`);
+  },
+
   closeSession(sessionId: string): Promise<{ ok: boolean }> {
     return requestJson<{ ok: boolean }>(
       `/api/sessions/${encodeURIComponent(sessionId)}/close`,

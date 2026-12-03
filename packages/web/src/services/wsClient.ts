@@ -275,6 +275,7 @@ export class AgyWsClient {
     if (this.listenersAttached || typeof window === 'undefined') return;
     this.listenersAttached = true;
     window.addEventListener('online', this.handleVisibilityOrOnline);
+    window.addEventListener('pageshow', this.handleVisibilityOrOnline);
     document.addEventListener('visibilitychange', this.handleVisibilityOrOnline);
     this.detachAuthWall = onAuthWall(this.handleAuthWall);
   }
@@ -283,6 +284,7 @@ export class AgyWsClient {
     if (!this.listenersAttached || typeof window === 'undefined') return;
     this.listenersAttached = false;
     window.removeEventListener('online', this.handleVisibilityOrOnline);
+    window.removeEventListener('pageshow', this.handleVisibilityOrOnline);
     document.removeEventListener('visibilitychange', this.handleVisibilityOrOnline);
     this.detachAuthWall?.();
     this.detachAuthWall = null;

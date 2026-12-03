@@ -135,6 +135,7 @@ interface AppState {
   snapshots: Record<string, SessionSnapshot>;
   activeSessionId: string | null;
   loadingSessionId: string | null;
+  loadingEarlierMessages: boolean;
   sidebarOpen: boolean;
   sidebarPinned: boolean;
   /** Keep the inspector drawer docked beside the chat on wide screens. */
@@ -201,6 +202,7 @@ interface AppState {
     fallbackWorkspaceId?: string,
     options?: { force?: boolean },
   ) => Promise<void>;
+  loadEarlierMessages: (sessionId: string) => Promise<void>;
   renameSession: (sessionId: string, title: string) => Promise<void>;
   archiveSession: (sessionId: string, archived: boolean) => Promise<void>;
   toggleWorkspaceStar: (workspaceId: string, starred: boolean) => Promise<void>;
@@ -232,6 +234,8 @@ interface AppState {
 
 const lastAutoReloadAt = new Map<string, number>();
 const lastSeenCompletedAt = new Map<string, string>();
+let wsFallbackPollTimer: number | null = null;
+let wsFallbackPollInFlight = false;
 
 export const useAppStore = create<AppState>((set, get) => ({
   initialized: false,
@@ -244,6 +248,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   snapshots: {},
   activeSessionId: readStoredActiveSessionId(),
   loadingSessionId: null,
+  loadingEarlierMessages: false,
   sidebarOpen: false,
   sidebarPinned: readStoredSidebarPinned(),
   inspectorPinned: readStoredInspectorPinned(),
@@ -273,7 +278,34 @@ export const useAppStore = create<AppState>((set, get) => ({
     applyReadingWidth(get().readingWidth);
 
     wsClient.start({
-      onStatusChange: (wsStatus) => set({ wsStatus }),
+      onStatusChange: (wsStatus) => {
+        set({ wsStatus });
+        if (wsStatus === 'reconnecting' || wsStatus === 'disconnected') {
+          if (wsFallbackPollTimer === null && typeof window !== 'undefined') {
+            wsFallbackPollTimer = window.setInterval(() => {
+              if (wsFallbackPollInFlight) return;
+              if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+              const { activeSessionId, wsStatus: currentStatus } = get();
+              if (currentStatus === 'connected' || currentStatus === 'unauthorized') return;
+              wsFallbackPollInFlight = true;
+              const tasks: Array<Promise<unknown>> = [get().refreshSessions()];
+              if (activeSessionId) {
+                tasks.push(
+                  api.loadSession(activeSessionId).then((res) => {
+                    get().handleWsMessage({ type: 'session_snapshot', snapshot: res.snapshot });
+                  }),
+                );
+              }
+              void Promise.allSettled(tasks).finally(() => {
+                wsFallbackPollInFlight = false;
+              });
+            }, 4000);
+          }
+        } else if (wsFallbackPollTimer !== null && typeof window !== 'undefined') {
+          window.clearInterval(wsFallbackPollTimer);
+          wsFallbackPollTimer = null;
+        }
+      },
       onMessage: (msg) => get().handleWsMessage(msg),
       getLastCursor: (sessionId) => {
         const snap = get().snapshots[sessionId];
@@ -583,6 +615,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         activeSessionId: snapshot.sessionId,
         diffSummary: null,
         loadingSessionId: null,
+  loadingEarlierMessages: false,
         sidebarOpen: false,
       }));
       wsClient.subscribeSession(snapshot.sessionId, snapshot.latestSeq, snapshot.epoch);
@@ -590,6 +623,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     } catch (err) {
       set({
         loadingSessionId: null,
+  loadingEarlierMessages: false,
         globalError: err instanceof Error ? err.message : t('store.createSessionFailed'),
       });
       throw err;
@@ -629,6 +663,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           activeSessionId: sessionId,
           diffSummary: state.activeSessionId === sessionId ? state.diffSummary : null,
           loadingSessionId: null,
+  loadingEarlierMessages: false,
           sidebarOpen: false,
           unreadCompletedIds: nextUnread,
         };
@@ -638,9 +673,41 @@ export const useAppStore = create<AppState>((set, get) => ({
     } catch (err) {
       set({
         loadingSessionId: null,
+  loadingEarlierMessages: false,
         globalError: err instanceof Error ? err.message : t('store.loadSessionFailed'),
       });
       throw err;
+    }
+  },
+
+  async loadEarlierMessages(sessionId: string) {
+    if (get().loadingEarlierMessages) return;
+    const snap = get().snapshots[sessionId];
+    if (!snap || !snap.hasMoreMessages || snap.messages.length === 0) return;
+    set({ loadingEarlierMessages: true });
+    try {
+      const oldestId = snap.messages[0]?.id;
+      const page = await api.getSessionMessages(sessionId, oldestId, 40);
+      set((state) => {
+        const current = state.snapshots[sessionId];
+        if (!current) return { loadingEarlierMessages: false };
+        const existingIds = new Set(current.messages.map((m) => m.id));
+        const prepended = page.messages.filter((m) => !existingIds.has(m.id));
+        return {
+          loadingEarlierMessages: false,
+          snapshots: {
+            ...state.snapshots,
+            [sessionId]: {
+              ...current,
+              messages: [...prepended, ...current.messages],
+              hasMoreMessages: page.hasMoreMessages,
+              totalMessages: page.totalMessages,
+            },
+          },
+        };
+      });
+    } catch {
+      set({ loadingEarlierMessages: false });
     }
   },
 
@@ -670,12 +737,14 @@ export const useAppStore = create<AppState>((set, get) => ({
       set((state) => ({
         snapshots: { ...state.snapshots, [sessionId]: snapshot },
         loadingSessionId: null,
+  loadingEarlierMessages: false,
       }));
       wsClient.subscribeSession(sessionId, snapshot.latestSeq, snapshot.epoch);
       await get().refreshSessions();
     } catch (err) {
       set({
         loadingSessionId: null,
+  loadingEarlierMessages: false,
         globalError: err instanceof Error ? err.message : t('store.recoverFailed'),
       });
     }
@@ -847,9 +916,36 @@ export const useAppStore = create<AppState>((set, get) => ({
 
       case 'session_snapshot': {
         const snap = msg.snapshot;
-        set((state) => ({
-          snapshots: { ...state.snapshots, [snap.sessionId]: snap },
-        }));
+        set((state) => {
+          const existing = state.snapshots[snap.sessionId];
+          if (
+            existing &&
+            snap.hasMoreMessages &&
+            existing.messages.length > snap.messages.length &&
+            snap.messages.length > 0
+          ) {
+            const firstTailId = snap.messages[0]?.id;
+            const anchorIdx = firstTailId ? existing.messages.findIndex((m) => m.id === firstTailId) : -1;
+            if (anchorIdx > 0) {
+              const prefix = existing.messages.slice(0, anchorIdx);
+              const total = snap.totalMessages ?? prefix.length + snap.messages.length;
+              return {
+                snapshots: {
+                  ...state.snapshots,
+                  [snap.sessionId]: {
+                    ...snap,
+                    messages: [...prefix, ...snap.messages],
+                    totalMessages: total,
+                    hasMoreMessages: prefix.length + snap.messages.length < total,
+                  },
+                },
+              };
+            }
+          }
+          return {
+            snapshots: { ...state.snapshots, [snap.sessionId]: snap },
+          };
+        });
         break;
       }
 

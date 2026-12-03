@@ -1,4 +1,4 @@
-const CACHE_NAME = 'agy-acp-shell-v4';
+const CACHE_NAME = 'agy-acp-shell-v5';
 const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/icon.svg', '/icon.png', '/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
@@ -34,6 +34,10 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(event.request)
       .then(async (response) => {
+        // Never cache or fall back on upstream auth redirects (e.g. Cloudflare Access).
+        if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
+          return response;
+        }
         // The cached shell is only a fallback for offline use, so it has to
         // follow the deployed build. Without this refresh the cache keeps the
         // HTML from the day the service worker installed, and every offline
