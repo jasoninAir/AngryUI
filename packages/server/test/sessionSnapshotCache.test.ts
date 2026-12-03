@@ -48,8 +48,10 @@ describe('SessionSnapshotCache & SessionEventHub hydration/restore', () => {
       ],
       pendingPermission: null,
       pendingPermissions: [],
-      error: 'transient',
-      queue: [],
+      error: { message: 'transient', timestamp: '2026-12-03T00:00:00.000Z' },
+      queuedPrompts: [],
+      availableCommands: [],
+      usage: null,
     };
 
     await cache.write(snapshot);
@@ -94,7 +96,9 @@ describe('SessionSnapshotCache & SessionEventHub hydration/restore', () => {
         pendingPermission: null,
         pendingPermissions: [],
         error: null,
-        queue: [],
+        queuedPrompts: [],
+        availableCommands: [],
+        usage: null,
       },
       { stepBaseline: 3 },
     );
@@ -111,6 +115,7 @@ describe('SessionSnapshotCache & SessionEventHub hydration/restore', () => {
       type: 'user_message',
       messageId: 'u1',
       text: 'first',
+      timestamp: '2026-12-03T00:00:00.000Z',
     });
     expect(sent.some((m) => m.type === 'session_snapshot')).toBe(true);
 
@@ -142,7 +147,9 @@ describe('SessionSnapshotCache & SessionEventHub hydration/restore', () => {
       pendingPermission: null,
       pendingPermissions: [],
       error: null,
-      queue: [],
+      queuedPrompts: [],
+      availableCommands: [],
+      usage: null,
     };
     hub.restoreSnapshot(fullSnapshot);
 

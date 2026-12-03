@@ -960,7 +960,9 @@ export class SessionManager {
     if (!options?.forceWorker && !existingWorker) {
       const listUpdatedMs = cached?.updatedAt ? Date.parse(cached.updatedAt) : Number.NaN;
       if (existingSnap && existingSnap.isLoaded && existingSnap.status !== 'error') {
-        const memUpdatedMs = Date.parse(existingSnap.updatedAt);
+        const memUpdatedMs = existingSnap.updatedAt
+          ? Date.parse(existingSnap.updatedAt)
+          : Number.NaN;
         if (Number.isNaN(listUpdatedMs) || (!Number.isNaN(memUpdatedMs) && listUpdatedMs <= memUpdatedMs)) {
           return existingSnap;
         }

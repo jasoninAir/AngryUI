@@ -228,7 +228,7 @@ export class SessionEventHub {
       pendingPermission: null,
       pendingPermissions: [],
       error: null,
-      queue: [],
+      queuedPrompts: [],
     };
     this.sessions.set(snapshot.sessionId, {
       snapshot: restored,

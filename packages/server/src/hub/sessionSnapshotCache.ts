@@ -50,7 +50,7 @@ export class SessionSnapshotCache {
         pendingPermission: null,
         pendingPermissions: [],
         error: null,
-        queue: [],
+        queuedPrompts: [],
       };
       return {
         version: CACHE_VERSION,
@@ -68,7 +68,7 @@ export class SessionSnapshotCache {
       await fs.mkdir(this.cacheDir, { recursive: true, mode: 0o700 });
       const payload: CachedSessionSnapshot = {
         version: CACHE_VERSION,
-        cachedUpdatedAt: snapshot.updatedAt,
+        cachedUpdatedAt: snapshot.updatedAt ?? new Date().toISOString(),
         snapshot: {
           ...snapshot,
           status: 'idle',
@@ -76,7 +76,7 @@ export class SessionSnapshotCache {
           pendingPermission: null,
           pendingPermissions: [],
           error: null,
-          queue: [],
+          queuedPrompts: [],
         },
       };
       const filePath = this.getFilePath(snapshot.sessionId);
