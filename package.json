@@ -1,6 +1,6 @@
 {
   "name": "angryui",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "AngryUI \u2014 a phone-friendly remote console for the Antigravity ACP CLI",
   "license": "UNLICENSED",
   "type": "module",
