@@ -470,6 +470,7 @@ function AssistantMessageView({
   fallbackModelId?: string;
 }) {
   const t = useT();
+  const activeSessionId = useAppStore((s) => s.activeSessionId);
   const blocks = msg.blocks ?? [];
   const items = useMemo(() => groupMessageBlocks(blocks), [blocks]);
   const replyText = useMemo(
@@ -505,6 +506,31 @@ function AssistantMessageView({
         }
         if (item.kind === 'notice') {
           return <NoticeBlock key={item.block.id} block={item.block} />;
+        }
+        if (item.kind === 'image') {
+          const b = item.block;
+          const src = b.data
+            ? `data:${b.mimeType};base64,${b.data}`
+            : b.uri &&
+                activeSessionId &&
+                (b.uri.startsWith('file://') ||
+                  (!b.uri.startsWith('http://') &&
+                    !b.uri.startsWith('https://') &&
+                    !b.uri.startsWith('data:')))
+              ? `/api/sessions/${encodeURIComponent(activeSessionId)}/asset?path=${encodeURIComponent(b.uri)}`
+              : b.uri;
+          if (!src) return null;
+          return (
+            <div key={b.id} className="my-2">
+              <SafeImage
+                lazy
+                zoomable
+                src={src}
+                alt={b.alt || 'image'}
+                className="max-h-96 max-w-full rounded-xl border border-outline-variant object-contain"
+              />
+            </div>
+          );
         }
         return (
           <div key={item.block.id}>
@@ -882,6 +908,7 @@ export function ChatStream() {
                         {msg.images.map((img, i) => (
                           <SafeImage
                             key={i}
+                            zoomable
                             src={`data:${img.mimeType};base64,${img.data}`}
                             alt={img.name || 'attachment'}
                             className="max-h-40 rounded-lg border border-outline-variant object-contain"

@@ -25,6 +25,14 @@ export type MessageBlock =
     }
   | {
       id: string;
+      type: 'image';
+      mimeType: string;
+      data?: string;
+      uri?: string;
+      alt?: string;
+    }
+  | {
+      id: string;
       type: 'tool_call';
       toolCallId: string;
       title: string;

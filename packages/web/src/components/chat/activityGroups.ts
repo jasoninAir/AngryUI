@@ -27,7 +27,18 @@ export interface NoticeItem {
   block: Extract<MessageBlock, { type: 'notice' }>;
 }
 
-export type RenderItem = ActivityGroupItem | TextItem | UnknownItem | CompactionItem | NoticeItem;
+export interface ImageItem {
+  kind: 'image';
+  block: Extract<MessageBlock, { type: 'image' }>;
+}
+
+export type RenderItem =
+  | ActivityGroupItem
+  | TextItem
+  | ImageItem
+  | UnknownItem
+  | CompactionItem
+  | NoticeItem;
 
 /**
  * Groups consecutive thinking / tool-call blocks into a single activity group so
@@ -52,6 +63,8 @@ export function groupMessageBlocks(blocks: MessageBlock[]): RenderItem[] {
     flush();
     if (block.type === 'text') {
       items.push({ kind: 'text', block });
+    } else if (block.type === 'image') {
+      items.push({ kind: 'image', block });
     } else if (block.type === 'compaction') {
       items.push({ kind: 'compaction', block });
     } else if (block.type === 'notice') {

@@ -144,4 +144,18 @@ describe('applyDomainEventToSnapshot compaction and notice', () => {
       description: 'Older turns were summarized.',
     });
   });
+
+  it('appends an image block on image_delta', () => {
+    const snap = reduce([
+      { type: 'user_message', messageId: 'u1', text: 'draw chart', timestamp: '2026-01-01T00:00:00Z' },
+      { type: 'image_delta', mimeType: 'image/png', data: 'iVBORw0KGgo=', alt: 'chart' },
+    ]);
+    const block = snap.messages.flatMap((m) => m.blocks ?? []).find((b) => b.type === 'image');
+    expect(block).toMatchObject({
+      type: 'image',
+      mimeType: 'image/png',
+      data: 'iVBORw0KGgo=',
+      alt: 'chart',
+    });
+  });
 });

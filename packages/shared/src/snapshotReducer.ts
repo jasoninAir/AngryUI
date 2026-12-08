@@ -164,6 +164,21 @@ export function applyDomainEventToSnapshot(
       return { ...snapshot, messages, updatedAt: timestamp };
     }
 
+    case 'image_delta': {
+      const messages = updateLastAssistantMessage(snapshot.messages, timestamp, (blocks) => [
+        ...blocks,
+        {
+          id: `image-${blocks.length + 1}`,
+          type: 'image',
+          mimeType: event.mimeType,
+          data: event.data,
+          uri: event.uri,
+          alt: event.alt,
+        },
+      ]);
+      return { ...snapshot, messages, updatedAt: timestamp };
+    }
+
     case 'tool_call': {
       // Search across recent assistant messages (primarily the active one) for matching toolCallId
       const ensured = getOrCreateActiveAssistantMessage(snapshot.messages, timestamp);

@@ -49,6 +49,13 @@ export type DomainEvent =
       delta: string;
     }
   | {
+      type: 'image_delta';
+      mimeType: string;
+      data?: string;
+      uri?: string;
+      alt?: string;
+    }
+  | {
       type: 'tool_call';
       toolCallId: string;
       title?: string;

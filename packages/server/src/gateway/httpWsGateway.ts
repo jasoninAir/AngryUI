@@ -32,6 +32,7 @@ import { SkillRegistry } from '../skills/skillRegistry.js';
 import {
   assertPathWithinRoots,
   hashContent,
+  readSafeBinaryFile,
   readSafeTextFile,
   validateSessionId,
   writeSafeTextFile,
@@ -759,6 +760,51 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
     const roots = await deps.sessionManager.getSessionRoots(c.req.param('id'));
     const preview = await deps.workspaceRegistry.readWorkspaceFilePreview(roots, rootIndex, relPath);
     return c.json(preview);
+  });
+
+  app.get('/api/sessions/:id/asset', async (c) => {
+    const sessionId = c.req.param('id');
+    validateSessionId(sessionId);
+    const rawPath = c.req.query('path') ?? '';
+    if (!rawPath) {
+      throw new ValidationError('Query parameter "path" is required');
+    }
+    let targetPath = rawPath;
+    if (rawPath.startsWith('file://')) {
+      try {
+        targetPath = fileURLToPath(rawPath);
+      } catch {
+        throw new ValidationError('Invalid file:// asset path');
+      }
+    }
+    const ext = path.extname(targetPath).toLowerCase();
+    const mimeByExt: Record<string, string> = {
+      '.png': 'image/png',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.webp': 'image/webp',
+      '.gif': 'image/gif',
+    };
+    const mimeType = mimeByExt[ext];
+    if (!mimeType) {
+      throw new ValidationError(`Unsupported image asset extension: ${ext || '(none)'}`);
+    }
+    const roots = await deps.sessionManager.getSessionRoots(sessionId);
+    const brainRoot = path.join(os.homedir(), '.gemini', 'antigravity-cli', 'brain');
+    const assetRoots = roots.includes(brainRoot) ? roots : [...roots, brainRoot];
+    const resolvedTarget = path.isAbsolute(targetPath)
+      ? targetPath
+      : path.resolve(roots[0] ?? process.cwd(), targetPath);
+    const file = await readSafeBinaryFile(resolvedTarget, assetRoots, 10 * 1024 * 1024);
+    return new Response(new Uint8Array(file.buffer), {
+      status: 200,
+      headers: {
+        'Content-Type': mimeType,
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+        'Cache-Control': 'private, max-age=300',
+      },
+    });
   });
 
   app.put('/api/sessions/:id/file', async (c) => {

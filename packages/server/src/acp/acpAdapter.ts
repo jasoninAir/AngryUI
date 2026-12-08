@@ -543,11 +543,62 @@ export class AcpAdapter {
       }
 
       case 'agent_message_chunk': {
-        if (update.content.type === 'text') {
+        const content = update.content as Record<string, unknown>;
+        if (content.type === 'text' && typeof content.text === 'string') {
           this.options.onEvent?.(sessionId, {
             type: 'text_delta',
-            delta: update.content.text,
+            delta: content.text,
           });
+        } else if (
+          content.type === 'image' &&
+          typeof content.mimeType === 'string' &&
+          (typeof content.data === 'string' || typeof content.uri === 'string')
+        ) {
+          this.options.onEvent?.(sessionId, {
+            type: 'image_delta',
+            mimeType: content.mimeType,
+            data: typeof content.data === 'string' ? content.data : undefined,
+            uri: typeof content.uri === 'string' ? content.uri : undefined,
+          });
+        } else if (content.type === 'resource_link' || content.type === 'resource') {
+          const inner =
+            content.type === 'resource' && content.resource && typeof content.resource === 'object'
+              ? (content.resource as Record<string, unknown>)
+              : content;
+          const uri = typeof inner.uri === 'string' ? inner.uri : undefined;
+          const mimeType = typeof inner.mimeType === 'string' ? inner.mimeType : undefined;
+          const blob = typeof inner.blob === 'string' ? inner.blob : undefined;
+          const inferredMime =
+            mimeType ??
+            (uri && /\.(png)$/i.test(uri)
+              ? 'image/png'
+              : uri && /\.(jpe?g)$/i.test(uri)
+                ? 'image/jpeg'
+                : uri && /\.(webp)$/i.test(uri)
+                  ? 'image/webp'
+                  : uri && /\.(gif)$/i.test(uri)
+                    ? 'image/gif'
+                    : undefined);
+          if (inferredMime && inferredMime.startsWith('image/') && (blob || uri)) {
+            this.options.onEvent?.(sessionId, {
+              type: 'image_delta',
+              mimeType: inferredMime,
+              data: blob,
+              uri,
+              alt:
+                typeof content.name === 'string'
+                  ? content.name
+                  : typeof content.title === 'string'
+                    ? content.title
+                    : undefined,
+            });
+          } else {
+            this.options.onEvent?.(sessionId, {
+              type: 'unknown_event',
+              rawType: `agent_message_chunk:${String(content.type)}`,
+              payload: update.content,
+            });
+          }
         } else {
           this.options.onEvent?.(sessionId, {
             type: 'unknown_event',

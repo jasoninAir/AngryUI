@@ -235,6 +235,39 @@ export async function readSafeTextFile(
   };
 }
 
+export interface SafeBinaryFileResult {
+  resolvedPath: string;
+  buffer: Buffer;
+  size: number;
+}
+
+/** Reads a binary file safely within `allowedRoots`, enforcing a byte limit. */
+export async function readSafeBinaryFile(
+  targetPath: string,
+  allowedRoots: string[],
+  maxBytes = 10 * 1024 * 1024,
+): Promise<SafeBinaryFileResult> {
+  const resolvedPath = await assertPathWithinRoots(targetPath, allowedRoots);
+  const stat = await fs.stat(resolvedPath);
+  if (!stat.isFile()) {
+    throw new ValidationError('Target path is not a regular file');
+  }
+  if (stat.size > maxBytes) {
+    throw new FileTooLargeError(`File exceeds ${maxBytes} bytes limit (${stat.size} bytes)`);
+  }
+
+  const buffer = await fs.readFile(resolvedPath);
+  if (buffer.length > maxBytes) {
+    throw new FileTooLargeError(`File exceeds ${maxBytes} bytes limit (${buffer.length} bytes)`);
+  }
+
+  return {
+    resolvedPath,
+    buffer,
+    size: buffer.length,
+  };
+}
+
 /** Computes the sha256 hex digest of the given content. */
 export function hashContent(content: string | Buffer): string {
   return crypto.createHash('sha256').update(content).digest('hex');
