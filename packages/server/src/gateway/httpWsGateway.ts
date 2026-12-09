@@ -11,7 +11,7 @@ import type {
   PromptMode,
   ServerWsMessage,
 } from '@agy-acp/shared';
-import { PROMPT_MODES } from '@agy-acp/shared';
+import { PROMPT_MODES, assetMimeTypeForFileName } from '@agy-acp/shared';
 import {
   MAX_IDLE_TIMEOUT_MINUTES,
   MIN_IDLE_TIMEOUT_MINUTES,
@@ -38,6 +38,7 @@ import {
   writeSafeTextFile,
 } from '../security/pathGuard.js';
 import type { WorkspaceRegistry } from '../workspace/workspaceRegistry.js';
+import { hasSystemGeneratedSegment } from '../workspace/workspaceRegistry.js';
 
 export interface HttpWsGatewayDeps {
   runtimeConfig: AppConfig;
@@ -777,24 +778,29 @@ export function createHttpWsGateway(deps: HttpWsGatewayDeps): HttpWsGateway {
         throw new ValidationError('Invalid file:// asset path');
       }
     }
-    const ext = path.extname(targetPath).toLowerCase();
-    const mimeByExt: Record<string, string> = {
-      '.png': 'image/png',
-      '.jpg': 'image/jpeg',
-      '.jpeg': 'image/jpeg',
-      '.webp': 'image/webp',
-      '.gif': 'image/gif',
-    };
-    const mimeType = mimeByExt[ext];
+    const mimeType = assetMimeTypeForFileName(targetPath);
     if (!mimeType) {
-      throw new ValidationError(`Unsupported image asset extension: ${ext || '(none)'}`);
+      throw new ValidationError(
+        `Unsupported asset extension: ${path.extname(targetPath).toLowerCase() || '(none)'}`,
+      );
+    }
+    const rawRootIdx = c.req.query('rootIndex');
+    const rootIndex = rawRootIdx === undefined || rawRootIdx === '' ? 0 : Number(rawRootIdx);
+    if (!Number.isInteger(rootIndex) || rootIndex < 0) {
+      throw new ValidationError('Invalid rootIndex');
     }
     const roots = await deps.sessionManager.getSessionRoots(sessionId);
     const brainRoot = path.join(os.homedir(), '.gemini', 'antigravity-cli', 'brain');
     const assetRoots = roots.includes(brainRoot) ? roots : [...roots, brainRoot];
+    // A relative path belongs to the root the user is looking at, which is
+    // not necessarily the first one.
+    const baseRoot = await deps.workspaceRegistry.resolveWorkspaceRoot(roots, rootIndex);
     const resolvedTarget = path.isAbsolute(targetPath)
       ? targetPath
-      : path.resolve(roots[0] ?? process.cwd(), targetPath);
+      : path.resolve(baseRoot, targetPath);
+    if (hasSystemGeneratedSegment(resolvedTarget)) {
+      throw new SecurityError('Access to .system_generated is prohibited');
+    }
     const file = await readSafeBinaryFile(resolvedTarget, assetRoots, 10 * 1024 * 1024);
     return new Response(new Uint8Array(file.buffer), {
       status: 200,

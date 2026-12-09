@@ -215,6 +215,17 @@ describe('DiffArtifactService', () => {
     expect(img.mimeType).toBe('image/png');
     expect(Buffer.from(img.content, 'base64')).toEqual(pngHeader);
 
+    // A PDF is binary too, but it keeps its own MIME type so the client can
+    // tell it apart from an arbitrary blob.
+    const pdfBytes = Buffer.from('%PDF-1.7\nartifact', 'utf8');
+    await fs.writeFile(path.join(brainSessionDir, 'report.pdf'), pdfBytes);
+    const pdf = await service.readArtifact(sid, 'report.pdf');
+    expect(pdf.encoding).toBe('base64');
+    expect(pdf.mimeType).toBe('application/pdf');
+    expect(Buffer.from(pdf.content, 'base64')).toEqual(pdfBytes);
+    const listed = await service.listArtifacts(sid);
+    expect(listed.entries.find((e) => e.name === 'report.pdf')?.mimeType).toBe('application/pdf');
+
     await expect(service.readArtifact(sid, '.system_generated/logs/secret.log')).rejects.toThrow(
       SecurityError,
     );

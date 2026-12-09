@@ -2,6 +2,7 @@ import * as crypto from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { mimeTypeForFileName } from '@agy-acp/shared';
 import type {
   AppConfig,
   FileMatch,
@@ -40,7 +41,8 @@ const MAX_SCAN_ENTRIES = 20_000;
 const MAX_TREE_ENTRIES = 1_000;
 const MAX_PREVIEW_BYTES = 256 * 1024;
 
-function hasSystemGeneratedSegment(relOrAbsPath: string): boolean {
+/** True when a path contains the internal `.system_generated` segment. */
+export function hasSystemGeneratedSegment(relOrAbsPath: string): boolean {
   const normalized = relOrAbsPath.replace(/\\/g, '/');
   return normalized
     .split('/')
@@ -734,6 +736,22 @@ export class WorkspaceRegistry {
     return out;
   }
 
+  /**
+   * Resolves the real path of the workspace root at `rootIndex`, using the
+   * same indexing the directory tree hands out, so a relative path can be
+   * resolved against the root the user is actually looking at.
+   */
+  async resolveWorkspaceRoot(roots: string[], rootIndex = 0): Promise<string> {
+    const resolvedRoots = await this.resolveValidRoots(roots);
+    if (resolvedRoots.length === 0) {
+      throw new SecurityError('No valid workspace root directory available');
+    }
+    if (!Number.isInteger(rootIndex) || rootIndex < 0 || rootIndex >= resolvedRoots.length) {
+      throw new ValidationError('Invalid rootIndex');
+    }
+    return resolvedRoots[rootIndex]!.realPath;
+  }
+
   /** Lists direct children (directories first, then files) under a session root cleanly and safely. */
   async listDirectoryTree(
     roots: string[],
@@ -793,7 +811,13 @@ export class WorkspaceRegistry {
         } catch {
           size = undefined;
         }
-        entries.push({ name: item.name, relativePath: itemRel, kind: 'file', size });
+        entries.push({
+          name: item.name,
+          relativePath: itemRel,
+          kind: 'file',
+          size,
+          mimeType: mimeTypeForFileName(item.name),
+        });
       } else if (item.isSymbolicLink()) {
         try {
           const targetReal = await fs.realpath(fullPath);
@@ -811,6 +835,7 @@ export class WorkspaceRegistry {
               relativePath: itemRel,
               kind: 'file',
               size: targetStat.size,
+              mimeType: mimeTypeForFileName(item.name),
             });
           }
         } catch {

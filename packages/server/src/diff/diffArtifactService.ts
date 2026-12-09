@@ -3,6 +3,10 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
+import {
+  isRasterImageMime,
+  mimeTypeForFileName,
+} from '@agy-acp/shared';
 import type {
   ArtifactContentResponse,
   ArtifactEntry,
@@ -152,35 +156,6 @@ function truncateDiffLines(rawDiff: string): {
     truncated: true,
     totalLines,
   };
-}
-
-const MIME_BY_EXT: Record<string, string> = {
-  '.md': 'text/markdown',
-  '.markdown': 'text/markdown',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.svg': 'image/svg+xml',
-  '.json': 'application/json',
-  '.txt': 'text/plain',
-  '.log': 'text/plain',
-  '.ts': 'text/plain',
-  '.tsx': 'text/plain',
-  '.js': 'text/plain',
-  '.jsx': 'text/plain',
-  '.py': 'text/plain',
-  '.yaml': 'text/plain',
-  '.yml': 'text/plain',
-  '.css': 'text/css',
-  '.html': 'text/html',
-};
-
-const RASTER_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
-
-function getMimeTypeForArtifact(filePath: string): string {
-  const ext = path.extname(filePath).toLowerCase();
-  return MIME_BY_EXT[ext] ?? 'text/plain';
 }
 
 export interface DiffArtifactServiceOptions {
@@ -498,7 +473,7 @@ export class DiffArtifactService {
           relativePath: relPath,
           kind: 'file',
           size: stat.size,
-          mimeType: getMimeTypeForArtifact(entry.name),
+          mimeType: mimeTypeForFileName(entry.name),
         });
       }
     }
@@ -593,8 +568,8 @@ export class DiffArtifactService {
       );
     }
 
-    const mimeType = getMimeTypeForArtifact(resolvedPath);
-    if (RASTER_IMAGE_MIMES.has(mimeType)) {
+    const mimeType = mimeTypeForFileName(resolvedPath);
+    if (isRasterImageMime(mimeType) || mimeType === 'application/pdf') {
       return {
         relativePath: relPath,
         mimeType,

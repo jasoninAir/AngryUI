@@ -7,7 +7,13 @@ import {
   parseCliArgs,
   resolveRuntimeConfig,
 } from '../src/config/configStore.js';
-import { ConflictError, NotFoundError, SecurityError, ValidationError } from '../src/errors.js';
+import {
+  BinaryFileError,
+  ConflictError,
+  NotFoundError,
+  SecurityError,
+  ValidationError,
+} from '../src/errors.js';
 import { WorkspaceRegistry } from '../src/workspace/workspaceRegistry.js';
 
 describe('ConfigStore and WorkspaceRegistry', () => {
@@ -212,6 +218,20 @@ describe('ConfigStore and WorkspaceRegistry', () => {
 
     const preview = await registry.readWorkspaceFilePreview([autoDir], 0, 'src/index.ts');
     expect(preview.content).toContain('export const ok = true;');
+    // The tree reports the MIME type, so the client knows a file is a PDF
+    // before it asks for its bytes.
+    expect(subTree.entries[0]?.mimeType).toBe('text/plain');
+    // A binary file cannot be previewed as text. A real PDF carries binary
+    // streams, so it is not valid UTF-8.
+    await fs.writeFile(
+      path.join(autoDir, 'src', 'deck.pdf'),
+      Buffer.from([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37, 0x00, 0x01]),
+    );
+    const pdfTree = await registry.listDirectoryTree([autoDir], 0, 'src');
+    expect(pdfTree.entries.find((e) => e.name === 'deck.pdf')?.mimeType).toBe('application/pdf');
+    await expect(
+      registry.readWorkspaceFilePreview([autoDir], 0, 'src/deck.pdf'),
+    ).rejects.toThrow(BinaryFileError);
     await expect(
       registry.listDirectoryTree([autoDir], 0, '.System_Generated'),
     ).rejects.toThrow(SecurityError);

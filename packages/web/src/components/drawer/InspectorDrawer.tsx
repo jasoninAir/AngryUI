@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import type {
-  ArtifactContentResponse,
+import {
+  isBinaryPreviewMime,
+  type ArtifactContentResponse,
   ArtifactEntry,
   DiffFileSummary,
   FileDiffResponse,
@@ -16,6 +17,7 @@ import {
   FileCode2,
   FileDiff,
   FileText,
+  FileType,
   Folder,
   FolderTree,
   GitBranch,
@@ -44,6 +46,7 @@ import { ScrollablePre } from '../markdown/ScrollablePre';
 import { OutlinePanel } from '../outline/OutlinePanel';
 import { SkillsPanel } from '../skills/SkillsPanel';
 import { resolveAgainstRoots } from '../../lib/localFileLinks';
+import { BinaryFilePreview } from './BinaryFilePreview';
 import { FileViewer } from './FileViewer';
 import { LineAnchoredCode } from './LineAnchoredCode';
 import { UnifiedDiffViewer } from './UnifiedDiffViewer';
@@ -103,6 +106,7 @@ function ArtifactTree({
 
         const isImage = entry.mimeType?.startsWith('image/');
         const isMd = entry.mimeType === 'text/markdown';
+        const isPdf = entry.mimeType === 'application/pdf';
         return (
           <button
             key={entry.relativePath}
@@ -115,6 +119,8 @@ function ArtifactTree({
                 <ImageIcon className="h-4 w-4 shrink-0 text-primary" />
               ) : isMd ? (
                 <FileText className="h-4 w-4 shrink-0 text-success" />
+              ) : isPdf ? (
+                <FileType className="h-4 w-4 shrink-0 text-error" />
               ) : (
                 <FileCode2 className="h-4 w-4 shrink-0 text-on-surface-variant" />
               )}
@@ -204,6 +210,8 @@ function ProjectDirTree({
         }
 
         const isMd = /\.(md|mdx|markdown)$/i.test(entry.name);
+        const isImage = entry.mimeType?.startsWith('image/');
+        const isPdf = entry.mimeType === 'application/pdf';
         return (
           <button
             key={entry.relativePath}
@@ -216,8 +224,12 @@ function ProjectDirTree({
             }`}
           >
             <div className="flex min-w-0 items-center gap-2">
-              {isMd ? (
+              {isImage ? (
+                <ImageIcon className="h-4 w-4 shrink-0 text-primary" />
+              ) : isMd ? (
                 <FileText className="h-4 w-4 shrink-0 text-success" />
+              ) : isPdf ? (
+                <FileType className="h-4 w-4 shrink-0 text-error" />
               ) : (
                 <FileCode2 className="h-4 w-4 shrink-0 text-on-surface-variant" />
               )}
@@ -280,6 +292,14 @@ export function InspectorDrawer() {
   const acknowledgeDiffSummary = useAppStore((s) => s.acknowledgeDiffSummary);
 
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
+  /** A workspace file whose bytes are not text, previewed from the asset endpoint. */
+  const [selectedBinaryFile, setSelectedBinaryFile] = useState<{
+    relativePath: string;
+    size: number;
+    mimeType: string;
+    /** Bumped on reload, so the bytes are fetched again despite the cache. */
+    token: number;
+  } | null>(null);
   const [fileDiff, setFileDiff] = useState<FileDiffResponse | null>(null);
   const [diffLoading, setDiffLoading] = useState(false);
   const [diffError, setDiffError] = useState<string | null>(null);
@@ -499,11 +519,24 @@ export function InspectorDrawer() {
     setTreeLoading(true);
     setTreeError(null);
     try {
+      // A PDF or an image is not text: the text endpoint would reject it, so
+      // the bytes are previewed from the asset endpoint instead.
+      if (isBinaryPreviewMime(entry.mimeType)) {
+        setSelectedProjectFile(null);
+        setSelectedBinaryFile({
+          relativePath: entry.relativePath,
+          size: entry.size ?? 0,
+          mimeType: entry.mimeType ?? 'application/octet-stream',
+          token: 0,
+        });
+        return;
+      }
       const preview = await api.fetchSessionFile(
         activeSessionId,
         treeRootIndex,
         entry.relativePath,
       );
+      setSelectedBinaryFile(null);
       setSelectedProjectFile(preview);
     } catch (err) {
       setTreeError(err instanceof Error ? err.message : t('inspector.errFile'));
@@ -866,7 +899,38 @@ export function InspectorDrawer() {
             </div>
           )
         ) : inspectorTab === 'files' ? (
-          selectedProjectFile ? (
+          selectedBinaryFile ? (
+            <FileViewer
+              key={`binary:${selectedBinaryFile.relativePath}:${selectedBinaryFile.token}`}
+              relativePath={selectedBinaryFile.relativePath}
+              size={selectedBinaryFile.size}
+              editable={false}
+              content=""
+              binaryUrl={`${api.sessionAssetUrl(
+                activeSessionId,
+                selectedBinaryFile.relativePath,
+                treeRootIndex,
+              )}&t=${selectedBinaryFile.token}`}
+              renderBinaryPreview={(url) => (
+                <BinaryFilePreview
+                  mimeType={selectedBinaryFile.mimeType}
+                  url={url}
+                  label={selectedBinaryFile.relativePath}
+                />
+              )}
+              backLabel={t('inspector.backToTree')}
+              onBack={() => {
+                setSelectedBinaryFile(null);
+                setFocusLine(undefined);
+                setTreeError(null);
+              }}
+              onReload={async () => {
+                setSelectedBinaryFile((prev) =>
+                  prev ? { ...prev, token: prev.token + 1 } : prev,
+                );
+              }}
+            />
+          ) : selectedProjectFile ? (
             <FileViewer
               key={`file:${selectedProjectFile.relativePath}`}
               relativePath={selectedProjectFile.relativePath}
@@ -1098,6 +1162,16 @@ export function InspectorDrawer() {
                     />
                   )}
                 </div>
+              ) : selectedArtifact.mimeType === 'application/pdf' ? (
+                <BinaryFilePreview
+                  mimeType={selectedArtifact.mimeType}
+                  base64={
+                    selectedArtifact.encoding === 'base64'
+                      ? selectedArtifact.content
+                      : undefined
+                  }
+                  label={selectedArtifact.relativePath}
+                />
               ) : (
                 <div className="rounded-2xl bg-surface-container p-4 text-body-small text-on-surface-variant">
                   {t('inspector.binaryArtifact', {

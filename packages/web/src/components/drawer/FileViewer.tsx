@@ -22,8 +22,16 @@ export interface FileViewerProps {
   hash?: string;
   editable: boolean;
   content: string;
-  renderPreview: (content: string) => ReactNode;
-  onSave: (content: string, baseHash: string) => Promise<void>;
+  /** Omitted for a binary file, which has no text to render. */
+  renderPreview?: (content: string) => ReactNode;
+  /**
+   * Set for a file whose bytes are not text. The preview is rendered from
+   * this URL instead of `content`, and the file is not editable.
+   */
+  binaryUrl?: string;
+  renderBinaryPreview?: (url: string) => ReactNode;
+  /** Omitted for a binary file, which cannot be edited. */
+  onSave?: (content: string, baseHash: string) => Promise<void>;
   onBack: () => void;
   onReload: () => Promise<void>;
   backLabel?: string;
@@ -41,6 +49,8 @@ export function FileViewer({
   editable,
   content,
   renderPreview,
+  binaryUrl,
+  renderBinaryPreview,
   onSave,
   onBack,
   onReload,
@@ -105,6 +115,7 @@ export function FileViewer({
     setSaving(true);
     setConflict(false);
     setSaveError(null);
+    if (!onSave) return;
     try {
       await onSave(draft, hash ?? '');
       setEditing(false);
@@ -164,7 +175,8 @@ export function FileViewer({
               </button>
             </>
           ) : (
-            editable && (
+            editable &&
+            !binaryUrl && (
               <button
                 type="button"
                 onClick={startEditing}
@@ -231,8 +243,10 @@ export function FileViewer({
           onCancel={() => requestLeave(false)}
           label={t('editor.content')}
         />
+      ) : binaryUrl && renderBinaryPreview ? (
+        renderBinaryPreview(binaryUrl)
       ) : (
-        renderPreview(content)
+        renderPreview?.(content) ?? null
       )}
 
       <M3AlertDialog

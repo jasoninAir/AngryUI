@@ -854,4 +854,56 @@ describe('HttpWsGateway end-to-end (Mock ACP Server)', () => {
     );
     expect(createAgentsRes.status).toBe(200);
   });
+
+  it('serves binary assets and refuses everything else', async () => {
+    const extraDir = path.join(tmpRoot, 'extra');
+    await fs.mkdir(extraDir, { recursive: true });
+    await fs.writeFile(path.join(workspaceDir, 'doc.pdf'), '%PDF-1.7\nfake', 'utf8');
+    await fs.writeFile(path.join(workspaceDir, 'pic.png'), 'not-really-a-png', 'utf8');
+    await fs.writeFile(path.join(extraDir, 'other.pdf'), '%PDF-1.7\nother', 'utf8');
+    await fs.writeFile(path.join(workspaceDir, 'notes.txt'), 'plain', 'utf8');
+
+    const wsRes = await fetch(`${baseUrl}/api/workspaces`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: workspaceDir, name: 'Proj' }),
+    });
+    const { workspace } = (await wsRes.json()) as { workspace: { id: string } };
+
+    const sessRes = await fetch(`${baseUrl}/api/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        workspaceId: workspace.id,
+        additionalDirectories: [extraDir],
+      }),
+    });
+    const { snapshot } = (await sessRes.json()) as { snapshot: { sessionId: string } };
+    const sid = snapshot.sessionId;
+    const asset = (query: string) => fetch(`${baseUrl}/api/sessions/${sid}/asset?${query}`);
+
+    const pdfRes = await asset('path=doc.pdf');
+    expect(pdfRes.status).toBe(200);
+    expect(pdfRes.headers.get('Content-Type')).toBe('application/pdf');
+    expect(pdfRes.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(await pdfRes.text()).toBe('%PDF-1.7\nfake');
+
+    const pngRes = await asset('path=pic.png');
+    expect(pngRes.status).toBe(200);
+    expect(pngRes.headers.get('Content-Type')).toBe('image/png');
+
+    // The second root is addressed by its own index.
+    const otherRes = await asset('path=other.pdf&rootIndex=1');
+    expect(otherRes.status).toBe(200);
+    expect(await otherRes.text()).toBe('%PDF-1.7\nother');
+
+    // A file that is not a previewable binary type is refused.
+    expect((await asset('path=notes.txt')).status).toBe(400);
+    // A path outside the roots is refused.
+    expect((await asset('path=../other.pdf')).status).toBe(403);
+    // A missing file is a 404, not a 200 with an empty body.
+    expect((await asset('path=missing.pdf')).status).toBe(404);
+    // An out-of-range root index is refused.
+    expect((await asset('path=doc.pdf&rootIndex=9')).status).toBe(400);
+  });
 });

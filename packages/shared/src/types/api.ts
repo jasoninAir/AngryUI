@@ -275,6 +275,8 @@ export interface WorkspaceTreeEntry {
   relativePath: string;
   kind: 'dir' | 'file';
   size?: number;
+  /** MIME type derived from the extension, so the client knows how to preview it. */
+  mimeType?: string;
 }
 
 export interface WorkspaceTreeRootInfo {

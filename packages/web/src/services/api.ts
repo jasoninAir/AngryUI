@@ -347,6 +347,15 @@ export const api = {
     );
   },
 
+  /** The URL of the raw bytes of a binary file in the session workspace. */
+  sessionAssetUrl(sessionId: string, relativePath: string, rootIndex = 0): string {
+    const params = new URLSearchParams({
+      rootIndex: String(rootIndex),
+      path: relativePath,
+    });
+    return `/api/sessions/${encodeURIComponent(sessionId)}/asset?${params.toString()}`;
+  },
+
   saveSessionFile(
     sessionId: string,
     rootIndex: number,

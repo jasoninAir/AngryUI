@@ -89,6 +89,8 @@ One process serves the REST API, the WebSocket (`/ws`) and a mobile-first React 
 | **Rich Markdown** | GitHub-flavoured Markdown with tables, task lists, strikethrough, syntax-highlighted code, KaTeX math and Mermaid diagrams — the agent's own output goes through the same renderer |
 | **GitHub-style alerts** | `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]` and `> [!CAUTION]` blockquotes render as coloured callouts with icons, the way GitHub does it |
 | **Zoomable media** | Tap any image, attachment or Mermaid diagram for a full-screen lightbox: zoom from 0.5× to 4×, reset, rotate, and `+` / `-` / `0` / `Esc` shortcuts |
+| **PDF preview** | A PDF in the directory tree or the artifacts panel opens in a page-by-page viewer: zoom, turn the page, and the file name and size stay in the same header as every other preview. The renderer is fetched on demand, so nothing extra is downloaded until a PDF is actually opened |
+| **Binary preview** | Images in the project directory tree open in the zoom lightbox instead of being rejected as unreadable text |
 | **Multi-session** | Per-session worker + independent history; reconnects and backgrounding auto-resume and back-fill the stream by `seq` |
 | **Visible process** | Thinking chains and tool calls collapse into one row (e.g. `Thinking · 8 tool calls`), expanded on tap |
 | **Steer at any time** | You can add messages while the agent is generating: "Queue send" delivers after the current turn ends, "Interrupt and send" cancels the current turn immediately and restarts with the new instruction; both work while an approval is pending |
