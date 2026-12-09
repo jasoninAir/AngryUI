@@ -19,6 +19,7 @@ export interface CachedSessionSnapshot {
  */
 export class SessionSnapshotCache {
   private readonly cacheDir: string;
+  private readonly pendingWrites = new Map<string, Promise<void>>();
 
   constructor(cacheDir: string) {
     this.cacheDir = cacheDir;
@@ -30,7 +31,25 @@ export class SessionSnapshotCache {
     return path.join(this.cacheDir, `${safeName}.json`);
   }
 
+  /**
+   * Runs `task` after every earlier write for the same session. The manager
+   * writes the cache without awaiting it, so the writes for one session
+   * overlap; without this order an older snapshot can land last and replace a
+   * newer one.
+   */
+  private enqueue(sessionId: string, task: () => Promise<void>): Promise<void> {
+    const previous = this.pendingWrites.get(sessionId) ?? Promise.resolve();
+    const next = previous.then(task).catch(() => undefined);
+    this.pendingWrites.set(sessionId, next);
+    void next.then(() => {
+      if (this.pendingWrites.get(sessionId) === next) this.pendingWrites.delete(sessionId);
+    });
+    return next;
+  }
+
   async read(sessionId: string): Promise<CachedSessionSnapshot | null> {
+    // A reader must never see a snapshot older than one already written.
+    await this.pendingWrites.get(sessionId);
     try {
       const raw = await fs.readFile(this.getFilePath(sessionId), 'utf8');
       const parsed = JSON.parse(raw) as Partial<CachedSessionSnapshot>;
@@ -64,6 +83,10 @@ export class SessionSnapshotCache {
 
   async write(snapshot: SessionSnapshot): Promise<void> {
     if (!snapshot.isLoaded) return;
+    await this.enqueue(snapshot.sessionId, () => this.writeNow(snapshot));
+  }
+
+  private async writeNow(snapshot: SessionSnapshot): Promise<void> {
     try {
       await fs.mkdir(this.cacheDir, { recursive: true, mode: 0o700 });
       const payload: CachedSessionSnapshot = {
@@ -89,10 +112,12 @@ export class SessionSnapshotCache {
   }
 
   async delete(sessionId: string): Promise<void> {
-    try {
-      await fs.rm(this.getFilePath(sessionId), { force: true });
-    } catch {
-      // Ignore missing or locked cache files
-    }
+    await this.enqueue(sessionId, async () => {
+      try {
+        await fs.rm(this.getFilePath(sessionId), { force: true });
+      } catch {
+        // Ignore missing or locked cache files
+      }
+    });
   }
 }

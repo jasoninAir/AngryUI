@@ -66,6 +66,42 @@ describe('SessionSnapshotCache & SessionEventHub hydration/restore', () => {
     await expect(cache.read('sess-cache-1')).resolves.toBeNull();
   });
 
+  it('keeps the newest snapshot when writes for one session overlap', async () => {
+    const cache = new SessionSnapshotCache(tmpDir);
+    const snapshot = (title: string, updatedAt: string): SessionSnapshot => ({
+      sessionId: 'sess-race-1',
+      epoch: 'e1',
+      workspaceId: null,
+      cwd: '/tmp/repo',
+      additionalDirectories: [],
+      title,
+      status: 'idle',
+      isLoaded: true,
+      updatedAt,
+      latestSeq: 1,
+      configOptions: [],
+      messages: [],
+      pendingPermission: null,
+      pendingPermissions: [],
+      error: null,
+      queuedPrompts: [],
+      availableCommands: [],
+      usage: null,
+    });
+
+    // The manager writes the cache without awaiting it, so the writes for one
+    // session overlap. The newest snapshot must be the one that survives.
+    const writes = [
+      cache.write(snapshot('oldest', '2026-12-03T00:00:00.000Z')),
+      cache.write(snapshot('older', '2026-12-03T00:00:01.000Z')),
+      cache.write(snapshot('newest', '2026-12-03T00:00:02.000Z')),
+    ];
+    await Promise.all(writes);
+
+    const restored = await cache.read('sess-race-1');
+    expect(restored?.snapshot.title).toBe('newest');
+  });
+
   it('restores a cached snapshot into SessionEventHub and streams hydration chunks', () => {
     const hub = new SessionEventHub({ countSteps: true });
     const sent: ServerWsMessage[] = [];
