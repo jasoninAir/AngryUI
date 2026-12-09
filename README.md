@@ -27,7 +27,7 @@ It turns the Antigravity CLI running on your own machine into a remote control t
 AngryUI speaks the **ACP protocol** (JSON-RPC 2.0 over stdio) directly, instead of guessing at CLI output or wrapping it in a proprietary prompt protocol. That means:
 
 - Models, thinking levels, execution modes and the `/` skill list **all come from protocol metadata** — the frontend hard-codes no enums, so it follows CLI upgrades automatically;
-- Thinking chains, tool calls, permission requests, context usage and the actual model used for each turn are native protocol events, rendered as-is;
+- Thinking chains, tool calls, permission requests, context usage, inline images and the actual model used for each turn are native protocol events, rendered as-is;
 - Multiple concurrent sessions can run on the same host, each with its own independent worker.
 
 One process serves the REST API, the WebSocket (`/ws`) and a mobile-first React PWA (`0.0.0.0:8787` by default). The network layer is fully decoupled: Tailscale, Caddy Basic Auth, Cloudflare Tunnel or FRP — wire up whatever you like; the phone side needs no proxy.
@@ -85,6 +85,10 @@ One process serves the REST API, the WebSocket (`/ws`) and a mobile-first React 
 | | |
 | :-- | :-- |
 | **Protocol-native** | Models / thinking levels / modes / skills come from ACP metadata; unknown protocol updates degrade gracefully into collapsed read-only blocks without dropping events |
+| **Inline images** | Images the agent emits arrive as native ACP content blocks and render inline in the reply — base64 payloads, `resource_link` and `resource` image URIs all work. Local paths are served through a path-guarded asset endpoint instead of being handed to the browser |
+| **Rich Markdown** | GitHub-flavoured Markdown with tables, task lists, strikethrough, syntax-highlighted code, KaTeX math and Mermaid diagrams — the agent's own output goes through the same renderer |
+| **GitHub-style alerts** | `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]` and `> [!CAUTION]` blockquotes render as coloured callouts with icons, the way GitHub does it |
+| **Zoomable media** | Tap any image, attachment or Mermaid diagram for a full-screen lightbox: zoom from 0.5× to 4×, reset, rotate, and `+` / `-` / `0` / `Esc` shortcuts |
 | **Multi-session** | Per-session worker + independent history; reconnects and backgrounding auto-resume and back-fill the stream by `seq` |
 | **Visible process** | Thinking chains and tool calls collapse into one row (e.g. `Thinking · 8 tool calls`), expanded on tap |
 | **Steer at any time** | You can add messages while the agent is generating: "Queue send" delivers after the current turn ends, "Interrupt and send" cancels the current turn immediately and restarts with the new instruction; both work while an approval is pending |
@@ -98,6 +102,20 @@ One process serves the REST API, the WebSocket (`/ws`) and a mobile-first React 
 | **Six languages** | English / 简体中文 / 繁體中文 / Español / 日本語 / Français, and the choice is remembered |
 | **Light / dark** | Follows the system or is set manually, applied before the first frame so there is no flash |
 | **Workspace inspector** | Read-only Git diffs, artifact outputs and the project directory tree, all previewable on your phone |
+
+### Rich output
+
+The reply pane is a full Markdown renderer, so whatever the agent writes arrives formatted instead of as a wall of plain text.
+
+| | |
+| :-- | :-- |
+| **GitHub-flavoured Markdown** | Tables, task lists, strikethrough and autolinks |
+| **Code** | Fenced blocks with syntax highlighting and a copy button |
+| **Math** | `$inline$` and `$$block$$` rendered by KaTeX |
+| **Diagrams** | A fenced block tagged `mermaid` becomes a real diagram, and opens in the zoom lightbox |
+| **Alerts** | The five GitHub callouts — `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]` — render as coloured blocks with an icon |
+
+Images work in both directions: an image the agent attaches to its reply is rendered inline, and a relative path in the Markdown resolves against the session's workspace. Tap either one to open the lightbox, where the zoom runs from 0.5× to 4× and `+` / `-` / `0` / `Esc` drive it from the keyboard.
 
 ## Quick start
 
