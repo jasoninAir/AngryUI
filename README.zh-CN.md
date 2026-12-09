@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" width="112" height="112" alt="AngryUI logo" />
+  <img src="https://raw.githubusercontent.com/jasoninAir/AngryUI/main/assets/logo.png" width="112" height="112" alt="AngryUI logo" />
 </p>
 
 <p align="center">
@@ -7,11 +7,11 @@
 </p>
 
 <p align="center">
-  <a href="./README.md">English</a> · <b>简体中文</b>
+  <a href="https://github.com/jasoninAir/AngryUI/blob/main/README.md">English</a> · <b>简体中文</b>
 </p>
 
 <p align="center">
-  <img src="assets/usecase.webp" alt="AngryUI 桌面浏览器视图：左侧图标栏、中间 Agent 对话、右侧检查器显示项目目录树" width="1000" />
+  <img src="https://raw.githubusercontent.com/jasoninAir/AngryUI/main/assets/usecase.webp" alt="AngryUI 桌面浏览器视图：左侧图标栏、中间 Agent 对话、右侧检查器显示项目目录树" width="1000" />
 </p>
 
 <p align="center">
@@ -78,7 +78,7 @@ AngryUI 直接讲 **ACP 协议**（JSON-RPC 2.0 over stdio），不是去猜 CLI
 
 | 移动端对话 | 移动端审批 |
 | :-- | :-- |
-| <img src="assets/screenshots/mobile-chat.png" alt="移动端对话与悬浮输入区" width="300" /> | <img src="assets/screenshots/mobile-permission.png" alt="移动端权限审批卡片" width="300" /> |
+| <img src="https://raw.githubusercontent.com/jasoninAir/AngryUI/main/assets/screenshots/mobile-chat.png" alt="移动端对话与悬浮输入区" width="300" /> | <img src="https://raw.githubusercontent.com/jasoninAir/AngryUI/main/assets/screenshots/mobile-permission.png" alt="移动端权限审批卡片" width="300" /> |
 
 ## 特性
 
@@ -195,9 +195,9 @@ npx agy-acp install     # 或：cd packages/server && npm link && agy-acp instal
 
 手动部署方式（不走 CLI）：
 
-- **macOS (`launchd`)**：复制 [deploy/com.agy-acp.server.plist](deploy/com.agy-acp.server.plist) 到 `~/Library/LaunchAgents/`（把 `YOUR_USER` 换成你的家目录、`YOUR_REPO_ROOT` 换成本仓库的绝对路径），再 `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.agy-acp.server.plist`
-- **Linux (`systemd --user`)**：复制 [deploy/agy-acp.service](deploy/agy-acp.service) 到 `~/.config/systemd/user/`（把 `YOUR_REPO_ROOT` 换成本仓库的绝对路径），然后 `systemctl --user enable --now agy-acp.service`
-- **Windows（可选服务）**：[deploy/windows/agy-acp.winsw.xml](deploy/windows/agy-acp.winsw.xml) 是 WinSW 描述文件，[deploy/windows/install-service.ps1](deploy/windows/install-service.ps1) 负责填占位符并安装。这条路需要管理员权限和专用服务账号——脚本会拒绝 `LocalSystem`。
+- **macOS (`launchd`)**：复制 [deploy/com.agy-acp.server.plist](https://github.com/jasoninAir/AngryUI/blob/main/deploy/com.agy-acp.server.plist) 到 `~/Library/LaunchAgents/`（把 `YOUR_USER` 换成你的家目录、`YOUR_REPO_ROOT` 换成本仓库的绝对路径），再 `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.agy-acp.server.plist`
+- **Linux (`systemd --user`)**：复制 [deploy/agy-acp.service](https://github.com/jasoninAir/AngryUI/blob/main/deploy/agy-acp.service) 到 `~/.config/systemd/user/`（把 `YOUR_REPO_ROOT` 换成本仓库的绝对路径），然后 `systemctl --user enable --now agy-acp.service`
+- **Windows（可选服务）**：[deploy/windows/agy-acp.winsw.xml](https://github.com/jasoninAir/AngryUI/blob/main/deploy/windows/agy-acp.winsw.xml) 是 WinSW 描述文件，[deploy/windows/install-service.ps1](https://github.com/jasoninAir/AngryUI/blob/main/deploy/windows/install-service.ps1) 负责填占位符并安装。这条路需要管理员权限和专用服务账号——脚本会拒绝 `LocalSystem`。
 
 ### Windows 注意事项
 

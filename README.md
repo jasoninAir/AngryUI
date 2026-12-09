@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" width="112" height="112" alt="AngryUI logo" />
+  <img src="https://raw.githubusercontent.com/jasoninAir/AngryUI/main/assets/logo.png" width="112" height="112" alt="AngryUI logo" />
 </p>
 
 <p align="center">
@@ -7,11 +7,11 @@
 </p>
 
 <p align="center">
-  <b>English</b> · <a href="./README.zh-CN.md">简体中文</a>
+  <b>English</b> · <a href="https://github.com/jasoninAir/AngryUI/blob/main/README.zh-CN.md">简体中文</a>
 </p>
 
 <p align="center">
-  <img src="assets/usecase.webp" alt="AngryUI in a desktop browser: a slim icon rail on the left, the agent conversation in the middle, and the inspector showing the project directory tree on the right" width="1000" />
+  <img src="https://raw.githubusercontent.com/jasoninAir/AngryUI/main/assets/usecase.webp" alt="AngryUI in a desktop browser: a slim icon rail on the left, the agent conversation in the middle, and the inspector showing the project directory tree on the right" width="1000" />
 </p>
 
 <p align="center">
@@ -78,7 +78,7 @@ One process serves the REST API, the WebSocket (`/ws`) and a mobile-first React 
 
 | Mobile chat | Mobile approval |
 | :-- | :-- |
-| <img src="assets/screenshots/mobile-chat.png" alt="Mobile chat with the floating composer" width="300" /> | <img src="assets/screenshots/mobile-permission.png" alt="Permission approval card on mobile" width="300" /> |
+| <img src="https://raw.githubusercontent.com/jasoninAir/AngryUI/main/assets/screenshots/mobile-chat.png" alt="Mobile chat with the floating composer" width="300" /> | <img src="https://raw.githubusercontent.com/jasoninAir/AngryUI/main/assets/screenshots/mobile-permission.png" alt="Permission approval card on mobile" width="300" /> |
 
 ## Features
 
@@ -198,9 +198,9 @@ It then links the global command. Run `agy-acp doctor` afterwards to check depen
 
 Manual deployment (without the CLI):
 
-- **macOS (`launchd`)**: copy [deploy/com.agy-acp.server.plist](deploy/com.agy-acp.server.plist) to `~/Library/LaunchAgents/`, replacing `YOUR_USER` with your home directory and `YOUR_REPO_ROOT` with this repo's absolute path, then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.agy-acp.server.plist`
-- **Linux (`systemd --user`)**: copy [deploy/agy-acp.service](deploy/agy-acp.service) to `~/.config/systemd/user/`, replacing `YOUR_REPO_ROOT` with this repo's absolute path, then `systemctl --user enable --now agy-acp.service`
-- **Windows (optional service)**: [deploy/windows/agy-acp.winsw.xml](deploy/windows/agy-acp.winsw.xml) is a WinSW descriptor and [deploy/windows/install-service.ps1](deploy/windows/install-service.ps1) fills in the placeholders and installs it. This path needs administrator rights and a dedicated service account — the script refuses `LocalSystem`.
+- **macOS (`launchd`)**: copy [deploy/com.agy-acp.server.plist](https://github.com/jasoninAir/AngryUI/blob/main/deploy/com.agy-acp.server.plist) to `~/Library/LaunchAgents/`, replacing `YOUR_USER` with your home directory and `YOUR_REPO_ROOT` with this repo's absolute path, then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.agy-acp.server.plist`
+- **Linux (`systemd --user`)**: copy [deploy/agy-acp.service](https://github.com/jasoninAir/AngryUI/blob/main/deploy/agy-acp.service) to `~/.config/systemd/user/`, replacing `YOUR_REPO_ROOT` with this repo's absolute path, then `systemctl --user enable --now agy-acp.service`
+- **Windows (optional service)**: [deploy/windows/agy-acp.winsw.xml](https://github.com/jasoninAir/AngryUI/blob/main/deploy/windows/agy-acp.winsw.xml) is a WinSW descriptor and [deploy/windows/install-service.ps1](https://github.com/jasoninAir/AngryUI/blob/main/deploy/windows/install-service.ps1) fills in the placeholders and installs it. This path needs administrator rights and a dedicated service account — the script refuses `LocalSystem`.
 
 ### Windows notes
 
