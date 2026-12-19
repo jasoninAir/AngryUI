@@ -1,8 +1,9 @@
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import type { ServerWsMessage, SessionSnapshot } from '@agy-acp/shared';
+import type { ConfigOption, ServerWsMessage, SessionSnapshot } from '@agy-acp/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { mergeConfigOptionsWithCatalog } from '../src/acp/sessionManager.js';
 import { SessionEventHub, tailSnapshot } from '../src/hub/sessionEventHub.js';
 import { SessionSnapshotCache } from '../src/hub/sessionSnapshotCache.js';
 
@@ -204,5 +205,42 @@ describe('SessionSnapshotCache & SessionEventHub hydration/restore', () => {
     expect(page2.messages).toHaveLength(15);
     expect(page2.messages[0]?.id).toBe('m-0');
     expect(page2.hasMoreMessages).toBe(false);
+  });
+
+  it('merges updated catalog options into cached session configOptions while keeping currentValue', () => {
+    const cached: ConfigOption[] = [
+      {
+        id: 'model',
+        name: 'Model',
+        type: 'select',
+        currentValue: 'gemini-4-carbon',
+        options: [{ value: 'gemini-4-hydrogen', name: 'Gemini Hydrogen' }],
+      },
+    ];
+    const catalog: ConfigOption[] = [
+      {
+        id: 'model',
+        name: 'Model',
+        type: 'select',
+        currentValue: 'gemini-helium',
+        options: [
+          { value: 'gemini-helium', name: 'Gemini Helium' },
+          { value: 'gemini-4-carbon', name: 'Gemini Carbon' },
+        ],
+      },
+      {
+        id: 'planner_model',
+        name: 'Planner Model',
+        type: 'select',
+        currentValue: 'gemini-4-neon',
+        options: [{ value: 'gemini-4-neon', name: 'Gemini Neon' }],
+      },
+    ];
+
+    const merged = mergeConfigOptionsWithCatalog(cached, catalog);
+    expect(merged).toHaveLength(2);
+    expect(merged[0]?.currentValue).toBe('gemini-4-carbon');
+    expect(merged[0]?.options.map((o) => o.value)).toEqual(['gemini-helium', 'gemini-4-carbon']);
+    expect(merged[1]?.id).toBe('planner_model');
   });
 });

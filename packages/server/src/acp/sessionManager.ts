@@ -151,6 +151,43 @@ interface CachedHealthState {
 }
 
 /**
+ * Merges a cached session's config options with the latest known catalog so
+ * upgraded agent model lists (and newly introduced options) appear in older
+ * cached sessions while keeping each session's selected `currentValue`.
+ */
+export function mergeConfigOptionsWithCatalog(
+  cachedOptions: ConfigOption[],
+  catalog: ConfigOption[],
+): ConfigOption[] {
+  if (catalog.length === 0) return cachedOptions;
+  if (cachedOptions.length === 0) {
+    return catalog.map((opt) => ({ ...opt, options: [...opt.options] }));
+  }
+
+  const cachedById = new Map(cachedOptions.map((opt) => [opt.id, opt]));
+  const merged: ConfigOption[] = [];
+  const seen = new Set<string>();
+
+  for (const catOpt of catalog) {
+    seen.add(catOpt.id);
+    const prev = cachedById.get(catOpt.id);
+    merged.push({
+      ...catOpt,
+      options: [...catOpt.options],
+      currentValue: prev ? prev.currentValue : catOpt.currentValue,
+    });
+  }
+
+  for (const prev of cachedOptions) {
+    if (!seen.has(prev.id)) {
+      merged.push(prev);
+    }
+  }
+
+  return merged;
+}
+
+/**
  * Orchestrates isolated per-session `AcpAdapter` worker processes, session lifecycle,
  * crash isolation, idle worker reclamation, and multimodal prompt validation.
  */
@@ -971,6 +1008,17 @@ export class SessionManager {
           ? Date.parse(existingSnap.updatedAt)
           : Number.NaN;
         if (Number.isNaN(listUpdatedMs) || (!Number.isNaN(memUpdatedMs) && listUpdatedMs <= memUpdatedMs)) {
+          if (this.configOptionCatalog.length > 0) {
+            const merged = mergeConfigOptionsWithCatalog(
+              existingSnap.configOptions,
+              this.configOptionCatalog,
+            );
+            this.hub.publish(sessionId, {
+              type: 'config_updated',
+              configOptions: merged,
+            });
+            return this.hub.getSnapshot(sessionId) ?? existingSnap;
+          }
           return existingSnap;
         }
       }
@@ -981,6 +1029,10 @@ export class SessionManager {
           Number.isNaN(listUpdatedMs) ||
           (!Number.isNaN(diskUpdatedMs) && listUpdatedMs <= diskUpdatedMs)
         ) {
+          const mergedOptions = mergeConfigOptionsWithCatalog(
+            cachedDisk.snapshot.configOptions,
+            this.configOptionCatalog,
+          );
           return this.hub.restoreSnapshot(
             {
               ...cachedDisk.snapshot,
@@ -988,6 +1040,7 @@ export class SessionManager {
               cwd,
               additionalDirectories,
               title: overrideTitle || cached?.title || cachedDisk.snapshot.title,
+              configOptions: mergedOptions,
             },
             {
               stepBaseline: configSnapshot.sessionStepCounts?.[sessionId] ?? 0,
@@ -1056,6 +1109,7 @@ export class SessionManager {
       }
 
       if (setup.configOptions.length > 0) {
+        this.configOptionCatalog = setup.configOptions;
         const configOptions = await this.applySessionDefaults(adapter, {
           sessionId,
           configOptions: setup.configOptions,

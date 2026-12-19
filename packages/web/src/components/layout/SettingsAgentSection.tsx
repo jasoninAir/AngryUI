@@ -94,9 +94,7 @@ export function SettingsAgentSection() {
 
   const catalogOptions = useMemo(
     () =>
-      (health?.configOptionCatalog ?? []).filter(
-        (option) => option.id === 'model' || option.id === 'thought_level' || option.id === 'mode',
-      ),
+      (health?.configOptionCatalog ?? []).filter((option) => option.options.length > 0),
     [health?.configOptionCatalog],
   );
 

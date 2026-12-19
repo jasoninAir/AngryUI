@@ -172,6 +172,8 @@ export const zhTW = {
   'settings.shortcutMode': '開啟模式選擇',
   'settings.shortcutQuota': '開啟額度面板並重新整理',
   'settings.shortcutHelp': '開啟本快捷鍵列表',
+  'settings.shortcutSend': '傳送訊息',
+  'settings.shortcutNewline': '換行',
   'worker.verdict.region': '上游拒絕了本機所在地區',
   'worker.verdictHint.region':
     'Google 因為這台機器的出口地區拒絕了請求。主控台本身沒有問題 —— 換出口（代理）或等帳號在那邊變成可用地區。',

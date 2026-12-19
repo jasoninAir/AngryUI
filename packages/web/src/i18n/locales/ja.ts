@@ -173,6 +173,8 @@ export const ja = {
   'settings.shortcutMode': 'モード選択を開く',
   'settings.shortcutQuota': '使用量パネルを開いて更新',
   'settings.shortcutHelp': 'このショートカット一覧を開く',
+  'settings.shortcutSend': 'メッセージを送信',
+  'settings.shortcutNewline': '改行',
   'worker.verdict.region': '上流がこのマシンの地域を拒否しました',
   'worker.verdictHint.region':
     'このマシンの出口地域のため Google がリクエストを拒否しました。コンソール側の問題ではありません。出口（プロキシ）を変えるか、その地域でアカウントが利用可能になるまで待ってください。',

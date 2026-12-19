@@ -173,6 +173,8 @@ export const fr = {
   'settings.shortcutMode': 'Ouvrir le sélecteur de mode',
   'settings.shortcutQuota': 'Ouvrir le panneau des quotas et l’actualiser',
   'settings.shortcutHelp': 'Ouvrir cette liste de raccourcis',
+  'settings.shortcutSend': 'Envoyer le message',
+  'settings.shortcutNewline': 'Aller à la ligne',
   'worker.verdict.region': 'Le service a refusé la région de cette machine',
   'worker.verdictHint.region':
     "Google a refusé la requête à cause de la région de sortie de cette machine. La console n'y est pour rien : changez la sortie (proxy) ou attendez que le compte soit éligible là-bas.",

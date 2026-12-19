@@ -171,6 +171,8 @@ export const en = {
   'settings.shortcutMode': 'Open the mode picker',
   'settings.shortcutQuota': 'Open the quota panel and refresh it',
   'settings.shortcutHelp': 'Open this shortcut list',
+  'settings.shortcutSend': 'Send message',
+  'settings.shortcutNewline': 'Insert a new line',
   'worker.verdict.region': 'Upstream rejected this machine\'s location',
   'worker.verdictHint.region':
     'Google refused the request because of the region this machine exits from. The console is fine — change the egress (proxy) or wait until the account is eligible there.',

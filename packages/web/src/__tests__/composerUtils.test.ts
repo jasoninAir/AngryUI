@@ -5,6 +5,7 @@ import {
   contextLevel,
   detectTrigger,
   filterCommands,
+  isComposerSendShortcut,
   isImeComposingEvent,
   replaceTriggerToken,
   resolveEnterSendMode,
@@ -428,5 +429,40 @@ describe('contextLevel', () => {
   it('turns critical from 180k tokens on', () => {
     expect(contextLevel(180_000)).toBe('critical');
     expect(contextLevel(900_000)).toBe('critical');
+  });
+});
+
+describe('isComposerSendShortcut', () => {
+  it('treats plain Enter and Shift+Enter as newline (not send)', () => {
+    expect(
+      isComposerSendShortcut({ key: 'Enter', ctrlKey: false, metaKey: false, shiftKey: false }),
+    ).toBe(false);
+    expect(
+      isComposerSendShortcut({ key: 'Enter', ctrlKey: false, metaKey: false, shiftKey: true }),
+    ).toBe(false);
+  });
+
+  it('sends on Ctrl+Enter or Command(Meta)+Enter', () => {
+    expect(
+      isComposerSendShortcut({ key: 'Enter', ctrlKey: true, metaKey: false, shiftKey: false }),
+    ).toBe(true);
+    expect(
+      isComposerSendShortcut({ key: 'Enter', ctrlKey: false, metaKey: true, shiftKey: false }),
+    ).toBe(true);
+  });
+
+  it('ignores Enter with Shift or Alt alongside Ctrl/Command', () => {
+    expect(
+      isComposerSendShortcut({ key: 'Enter', ctrlKey: true, metaKey: false, shiftKey: true }),
+    ).toBe(false);
+    expect(
+      isComposerSendShortcut({
+        key: 'Enter',
+        ctrlKey: false,
+        metaKey: true,
+        shiftKey: false,
+        altKey: true,
+      }),
+    ).toBe(false);
   });
 });

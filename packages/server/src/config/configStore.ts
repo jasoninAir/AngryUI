@@ -46,7 +46,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   sessionAdditionalDirs: {},
   archivedSessionIds: [],
   sessionDefaults: {
-    model: 'gemini-4-hydrogen',
+    model: 'gemini-helium',
     thought_level: 'medium',
     mode: 'auto',
   },

@@ -173,6 +173,8 @@ export const es = {
   'settings.shortcutMode': 'Abrir el selector de modo',
   'settings.shortcutQuota': 'Abrir el panel de cuota y actualizarlo',
   'settings.shortcutHelp': 'Abrir esta lista de atajos',
+  'settings.shortcutSend': 'Enviar mensaje',
+  'settings.shortcutNewline': 'Insertar salto de línea',
   'worker.verdict.region': 'El servicio rechazó la ubicación de este equipo',
   'worker.verdictHint.region':
     'Google rechazó la petición por la región desde la que sale este equipo. La consola está bien: cambia la salida (proxy) o espera a que la cuenta sea apta allí.',

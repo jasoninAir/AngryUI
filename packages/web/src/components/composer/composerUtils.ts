@@ -242,6 +242,26 @@ export function resolveEnterSendMode(
   return composerControls(status).showSend ? 'now' : 'queue';
 }
 
+/**
+ * 统一的发送快捷键判定：
+ * - `Enter`（含 `Shift + Enter`）统一作为换行，不触发发送；
+ * - `Ctrl + Enter` 或 `Command(Meta) + Enter` 触发发送。
+ */
+export function isComposerSendShortcut(event: {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  altKey?: boolean;
+}): boolean {
+  return (
+    event.key === 'Enter' &&
+    !event.shiftKey &&
+    !event.altKey &&
+    (event.metaKey || event.ctrlKey)
+  );
+}
+
 /** 会话上下文的水位等级。 */
 export type ContextLevel = 'ok' | 'warn' | 'critical';
 

@@ -7,6 +7,8 @@ import {
   Check,
   ChevronUp,
   Clock,
+  Compass,
+  Cpu,
   FileText,
   ImagePlus,
   Loader2,
@@ -28,6 +30,7 @@ import {
   contextLevel,
   detectTrigger,
   filterCommands,
+  isComposerSendShortcut,
   isImeComposingEvent,
   replaceTriggerToken,
   resolveEnterSendMode,
@@ -58,7 +61,19 @@ const CONFIG_ICONS: Record<string, LucideIcon> = {
   model: Bot,
   thought_level: Brain,
   mode: Zap,
+  planner: Compass,
+  planner_model: Compass,
+  executor: Cpu,
+  executor_model: Cpu,
 };
+
+function getConfigOptionIcon(id: string): LucideIcon | undefined {
+  if (CONFIG_ICONS[id]) return CONFIG_ICONS[id];
+  const lower = id.toLowerCase();
+  if (lower.includes('plan')) return Compass;
+  if (lower.includes('exec')) return Cpu;
+  return undefined;
+}
 
 async function blobToBase64(blob: Blob, t: Translate): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -583,7 +598,7 @@ export function Composer() {
         setTrigger(null);
         return;
       }
-      if (e.key === 'Enter' && !e.shiftKey) {
+      if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
         e.preventDefault();
         if (trigger?.trigger === '/') {
           const cmd = commandResults[activeIndex];
@@ -596,7 +611,7 @@ export function Composer() {
       }
     }
 
-    if (e.key === 'Enter' && !e.shiftKey && (e.metaKey || e.ctrlKey || window.innerWidth >= 768)) {
+    if (isComposerSendShortcut(e)) {
       e.preventDefault();
       const mode = resolveEnterSendMode(snapshot.status, hasDraft);
       if (mode) handleSend(mode);
@@ -749,7 +764,7 @@ export function Composer() {
                         : opt.id === 'mode'
                           ? t('composer.configMode')
                           : opt.name;
-                  const Icon = CONFIG_ICONS[opt.id];
+                  const Icon = getConfigOptionIcon(opt.id);
                   const isOpen = editing?.option.id === opt.id;
                   return (
                     <button

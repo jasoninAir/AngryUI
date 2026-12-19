@@ -696,8 +696,8 @@ html.light .code-block .hljs-addition {
 
 .markdown-body table {
   border-collapse: collapse;
-  width: max-content;
-  min-width: 100%;
+  width: 100%;
+  table-layout: auto;
 }
 
 .markdown-body th,
@@ -705,9 +705,17 @@ html.light .code-block .hljs-addition {
   border: 1px solid var(--color-outline-variant);
   padding: 0.5rem 0.75rem;
   text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
 }
 
 .markdown-body th {
   background: var(--color-surface-container);
   font-weight: 600;
+  min-width: 4rem;
+}
+
+.markdown-body td code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }

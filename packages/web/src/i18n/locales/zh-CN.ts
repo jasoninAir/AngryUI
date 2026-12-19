@@ -173,6 +173,8 @@ export const zhCN = {
   'settings.shortcutMode': '打开模式选择',
   'settings.shortcutQuota': '打开限额面板并刷新',
   'settings.shortcutHelp': '打开本快捷键列表',
+  'settings.shortcutSend': '发送消息',
+  'settings.shortcutNewline': '换行',
   'worker.verdict.region': '上游拒绝了本机所在地区',
   'worker.verdictHint.region':
     'Google 因为这台机器的出口地区拒绝了请求。控制台本身没问题 —— 换出口（代理）或等账号在那边变成可用地区。',
