@@ -264,7 +264,7 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
         className={`inline-flex items-center gap-1 rounded-lg text-label-medium transition-colors ${
           isDesktop
             ? 'm3-touch-y min-h-[32px] gap-1.5 px-2 py-0.5'
-            : 'min-h-[28px] px-1.5 py-0 text-label-small'
+            : 'm3-touch-y min-h-[40px] gap-1.5 px-2.5 py-1'
         } ${
           open
             ? 'bg-secondary-container text-on-secondary-container'

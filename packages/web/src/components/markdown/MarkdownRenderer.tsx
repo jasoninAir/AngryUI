@@ -69,8 +69,8 @@ const GITHUB_ALERTS: Record<
 > = {
   NOTE: {
     label: 'Note',
-    containerClass: 'border-sky-500/80 bg-sky-500/10',
-    titleClass: 'text-sky-600 dark:text-sky-400',
+    containerClass: 'border-info/80 bg-info/10',
+    titleClass: 'text-info',
     Icon: Info,
   },
   TIP: {
@@ -81,8 +81,8 @@ const GITHUB_ALERTS: Record<
   },
   IMPORTANT: {
     label: 'Important',
-    containerClass: 'border-violet-500/80 bg-violet-500/10',
-    titleClass: 'text-violet-600 dark:text-violet-400',
+    containerClass: 'border-important/80 bg-important/10',
+    titleClass: 'text-important',
     Icon: MessageSquareWarning,
   },
   WARNING: {

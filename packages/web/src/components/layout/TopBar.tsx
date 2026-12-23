@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { AlertTriangle, EllipsisVertical, Menu, Settings, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, Menu, PanelRight, Settings, ShieldAlert } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { wsStatusLabel as wsStatusText } from '../../lib/wsStatusLabel';
@@ -73,7 +73,7 @@ export function TopBar() {
         >
           <Menu className="h-5 w-5" />
           {totalPendingPermissions > 0 && (
-            <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-error px-1 text-label-small font-medium text-on-error">
+            <span className="absolute top-1 right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-error px-1 text-label-small font-medium text-on-error">
               {totalPendingPermissions}
             </span>
           )}
@@ -121,9 +121,9 @@ export function TopBar() {
               aria-label={isWide ? t('topbar.inspectorPin') : t('topbar.inspector')}
               tabIndex={drawerDocked ? -1 : 0}
             >
-              <EllipsisVertical className="h-5 w-5" />
+              <PanelRight className="h-5 w-5" />
               {unseenChangedFileCount > 0 && (
-                <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-label-small font-medium text-on-primary">
+                <span className="absolute top-1 right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-primary px-1 text-label-small font-medium text-on-primary">
                   {unseenChangedFileCount}
                 </span>
               )}

@@ -47,7 +47,7 @@ export function SkipPermissionsToggle({ sessionId }: { sessionId: string }) {
       className={`inline-flex items-center rounded-full font-medium transition-colors disabled:opacity-38 ${
         isDesktop
           ? 'm3-touch-y min-h-[32px] gap-1.5 px-2.5 py-0.5 text-label-medium'
-          : 'min-h-[28px] gap-1 px-2 py-0 text-label-small'
+          : 'm3-touch-y min-h-[40px] gap-1.5 px-2.5 py-1 text-label-medium'
       } ${
         enabled
           ? 'bg-warning-container text-on-warning-container hover:brightness-95'
@@ -55,11 +55,11 @@ export function SkipPermissionsToggle({ sessionId }: { sessionId: string }) {
       }`}
     >
       {enabled ? (
-        <ShieldOff className={`shrink-0 ${isDesktop ? 'h-3.5 w-3.5' : 'h-3 w-3'}`} />
+        <ShieldOff className={`shrink-0 ${isDesktop ? 'h-3.5 w-3.5' : 'h-4 w-4'}`} />
       ) : (
-        <ShieldCheck className={`shrink-0 ${isDesktop ? 'h-3.5 w-3.5' : 'h-3 w-3'}`} />
+        <ShieldCheck className={`shrink-0 ${isDesktop ? 'h-3.5 w-3.5' : 'h-4 w-4'}`} />
       )}
-      <span className="hidden sm:inline">{t('skip.label')}</span>
+      <span>{t('skip.label')}</span>
     </button>
   );
 }

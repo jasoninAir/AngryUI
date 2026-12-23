@@ -535,6 +535,12 @@ function AssistantMessageView({
         return (
           <div key={item.block.id}>
             <MarkdownRenderer content={item.block.text} />
+            {item.block.id === lastTextId && isActiveTurn && (
+              <div className="mt-2 flex items-center gap-2 text-label-medium text-on-surface-variant">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                <span>{t('chat.streaming')}</span>
+              </div>
+            )}
             {item.block.id === lastTextId && !isActiveTurn && (
               <div className="mt-2">
                 <ReplyActions text={replyText} modelId={modelId} />
@@ -570,6 +576,7 @@ function StickyPermissionCard({ permission }: { permission: PendingPermission })
     return snap?.pendingPermissions?.length ?? (snap?.pendingPermission ? 1 : 0);
   });
   const [submittedRequestId, setSubmittedRequestId] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const isSubmitting = submittedRequestId === permission.requestId;
 
   useEffect(() => {
@@ -593,16 +600,20 @@ function StickyPermissionCard({ permission }: { permission: PendingPermission })
   const detailExcerpt = useMemo(() => {
     const limit = 1200;
     if (detailText.length <= limit) return detailText;
-    return `${detailText.slice(0, limit)}\n…`;
-  }, [detailText]);
+    return `${detailText.slice(0, limit)}\n${t('chat.permissionTruncated', { count: detailText.length - limit })}`;
+  }, [detailText, t]);
 
   return (
     <div className="mx-3 mb-2 shrink-0">
-      <div className="flex max-h-[52dvh] flex-col overflow-hidden rounded-2xl border border-error/40 bg-surface-container-high shadow-level-3">
+      <div className="flex max-h-[38dvh] flex-col overflow-hidden rounded-2xl border border-error/40 bg-surface-container-high shadow-level-3">
         <div className="flex items-start gap-2.5 px-4 pt-3.5">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 animate-pulse text-error" />
           <div className="min-w-0 flex-1">
-            <div className="line-clamp-2 text-title-small leading-snug font-medium break-words text-on-surface">
+            <div
+              className={`text-title-small leading-snug font-medium break-words text-on-surface ${
+                expanded ? '' : 'line-clamp-2'
+              }`}
+            >
               {t('chat.permissionNeeded', {
                 title:
                   permission.toolCall.title ||
@@ -617,19 +628,37 @@ function StickyPermissionCard({ permission }: { permission: PendingPermission })
                 </span>
               )}
               {detailText && (
-                <span className="truncate text-label-small text-on-surface-variant">
-                  {t('chat.permissionDetailHint')}
-                </span>
+                <button
+                  type="button"
+                  onClick={() => setExpanded((value) => !value)}
+                  aria-expanded={expanded}
+                  className="m3-touch-y m3-state-surface inline-flex min-h-[32px] items-center gap-1 rounded-full px-2 text-label-medium text-primary"
+                >
+                  <span className="truncate">
+                    {expanded
+                      ? t('chat.permissionHideDetails')
+                      : t('chat.permissionShowDetails')}
+                  </span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
+                      expanded ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
               )}
             </div>
           </div>
         </div>
 
         {detailExcerpt && (
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-2.5">
+          <div
+            className={`min-h-0 flex-1 overflow-y-auto px-4 pt-2.5 ${
+              expanded ? '' : 'max-h-24'
+            }`}
+          >
             <ScrollablePre
               label={t('md.codeBlockRegion', { lang: 'json' })}
-              className="max-h-32 overflow-auto rounded-xl border border-code-line bg-code-bg p-2.5 font-mono text-body-small break-all text-code-ink"
+              className="overflow-x-auto rounded-xl border border-code-line bg-code-bg p-2.5 font-mono text-body-small break-words text-code-ink"
             >
               {detailExcerpt}
             </ScrollablePre>
@@ -851,6 +880,10 @@ export function ChatStream() {
         data-autohide-scrollbar=""
         lang={locale}
         tabIndex={-1}
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions text"
+        aria-label={t('chat.logLabel')}
       >
         <div className="chat-page space-y-6">
           {(hiddenCount > 0 || snapshot.hasMoreMessages) && (
@@ -888,6 +921,8 @@ export function ChatStream() {
                   id={`outline-turn-${msg.id}`}
                   data-outline-msg={msg.id}
                   data-outline-role="user"
+                  role="article"
+                  aria-label={t('chat.turnUser')}
                   className="chat-message-item flex justify-end"
                 >
                   <div className="max-w-[88%] space-y-2 rounded-[20px] rounded-br-[6px] bg-surface-container px-4 py-3 text-body-large leading-relaxed text-on-surface @min-[40rem]:max-w-[78%]">
@@ -933,6 +968,8 @@ export function ChatStream() {
                 id={`outline-turn-${msg.id}`}
                 data-outline-msg={msg.id}
                 data-outline-role="assistant"
+                role="article"
+                aria-label={t('chat.turnAssistant')}
                 className="chat-message-item min-w-0"
               >
                 <AssistantMessageView

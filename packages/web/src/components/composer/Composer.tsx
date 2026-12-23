@@ -338,6 +338,7 @@ export function Composer() {
   const [files, setFiles] = useState<AttachedFile[]>([]);
   const [images, setImages] = useState<AttachedImage[]>([]);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [trayOpen, setTrayOpen] = useState(false);
 
   const [trigger, setTrigger] = useState<DetectedTrigger | null>(null);
   const [fileResults, setFileResults] = useState<FileMatch[]>([]);
@@ -367,6 +368,7 @@ export function Composer() {
     setFileResults([]);
     setLocalError(null);
     setEditing(null);
+    setTrayOpen(false);
   }, [activeSessionId]);
 
   useEffect(() => {
@@ -381,12 +383,25 @@ export function Composer() {
     const request = configPickerRequest;
     if (!request) return;
     const option = snapshot?.configOptions.find((opt) => opt.id === request.optionId);
-    const anchor = option ? configTriggerRefs.current.get(request.optionId) : undefined;
+    if (!option) {
+      clearConfigPickerRequest();
+      return;
+    }
+    const anchor = configTriggerRefs.current.get(request.optionId);
+    if (!anchor) {
+      // On a phone the option rows live inside the collapsed tray, so open it
+      // first; the effect re-runs once the row is mounted.
+      if (!isDesktop) {
+        setTrayOpen(true);
+        return;
+      }
+      clearConfigPickerRequest();
+      return;
+    }
     clearConfigPickerRequest();
-    if (!option || !anchor) return;
     const rect = anchor.getBoundingClientRect();
     setEditing({ option, rect: { top: rect.top, left: rect.left } });
-  }, [configPickerRequest, snapshot, clearConfigPickerRequest]);
+  }, [configPickerRequest, snapshot, clearConfigPickerRequest, isDesktop, trayOpen]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -468,6 +483,25 @@ export function Composer() {
   const controls = composerControls(snapshot.status);
   const canSend = controls.showSend && hasDraft;
   const canSendWhileBusy = hasDraft;
+
+  const describeConfigOption = (opt: ConfigOption) => ({
+    shortLabel:
+      opt.id === 'model'
+        ? t('composer.configModel')
+        : opt.id === 'thought_level'
+          ? t('composer.configThought')
+          : opt.id === 'mode'
+            ? t('composer.configMode')
+            : opt.name,
+    currentLabel:
+      opt.options.find((o) => o.value === opt.currentValue)?.name ?? opt.currentValue,
+    Icon: getConfigOptionIcon(opt.id),
+  });
+
+  /** The option the phone's single chip shows: the model, else the first one. */
+  const primaryOption =
+    snapshot.configOptions.find((opt) => opt.id === 'model') ?? snapshot.configOptions[0];
+  const primaryLabel = primaryOption ? describeConfigOption(primaryOption) : null;
 
   const handleSelectCommand = (name: string) => {
     if (!trigger) return;
@@ -620,7 +654,7 @@ export function Composer() {
 
   return (
     <div
-      className="safe-bottom relative flex-none px-3 pt-2.5 pb-3 @min-[40rem]:px-5"
+      className="safe-bottom relative flex-none px-3 pt-2.5 @min-[40rem]:px-5"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -748,102 +782,208 @@ export function Composer() {
 
         {/* M3 Two-tier Floating Composer Shell */}
         <div className="rounded-[28px] bg-surface-container-high pb-1.5 shadow-level-2">
-          {/* Status bar row */}
-          <div className={isDesktop ? 'px-3 pt-1.5 pb-1' : 'px-2.5 pt-1 pb-0.5'}>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]">
-                {snapshot.configOptions.map((opt) => {
-                  const currentLabel =
-                    opt.options.find((o) => o.value === opt.currentValue)?.name ??
-                    opt.currentValue;
-                  const shortLabel =
-                    opt.id === 'model'
-                      ? t('composer.configModel')
-                      : opt.id === 'thought_level'
-                        ? t('composer.configThought')
-                        : opt.id === 'mode'
-                          ? t('composer.configMode')
-                          : opt.name;
-                  const Icon = getConfigOptionIcon(opt.id);
-                  const isOpen = editing?.option.id === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      ref={(el) => {
-                        if (el) configTriggerRefs.current.set(opt.id, el);
-                        else configTriggerRefs.current.delete(opt.id);
-                      }}
-                      data-config-id={opt.id}
-                      onClick={(e) => {
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        setEditing({ option: opt, rect: { top: rect.top, left: rect.left } });
-                      }}
-                      aria-label={`${shortLabel}: ${currentLabel}`}
-                      data-tip={`${shortLabel}: ${currentLabel}`}
-                      className={`inline-flex shrink-0 items-center gap-1 rounded-lg text-label-medium transition-colors @min-[40rem]:gap-1.5 ${
-                        isDesktop
-                          ? 'm3-touch-y min-h-[32px] px-2.5 py-0.5'
-                          : 'min-h-[28px] px-2 py-0'
-                      } ${
-                        isOpen
-                          ? 'bg-secondary-container text-on-secondary-container'
-                          : 'm3-state-surface text-on-surface-variant'
-                      }`}
-                    >
-                      {Icon && (
-                        <Icon
-                          className={`shrink-0 @min-[40rem]:hidden ${isDesktop ? 'h-3.5 w-3.5' : 'h-3 w-3'}`}
-                        />
-                      )}
-                      <span className="hidden text-on-surface-variant @min-[40rem]:inline">
-                        {shortLabel}
-                      </span>
-                      <span className="hidden max-w-[120px] truncate font-medium text-on-surface @min-[40rem]:inline">
-                        {currentLabel}
-                      </span>
-                      <ChevronUp
-                        className={`shrink-0 text-on-surface-variant ${isDesktop ? 'h-3.5 w-3.5' : 'h-3 w-3'}`}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className={`flex shrink-0 items-center ${isDesktop ? 'gap-1.5' : 'gap-1'}`}>
-                {snapshot.usage && (
-                  <div className="flex shrink-0 items-center gap-2 text-label-small text-on-surface-variant">
-                    <div className="hidden h-1.5 w-10 overflow-hidden rounded-full bg-surface-container-highest @min-[40rem]:block">
-                      <div
-                        className={`h-full transition-all ${
-                          contextLevel(snapshot.usage.used) === 'critical'
-                            ? 'bg-error'
-                            : contextLevel(snapshot.usage.used) === 'warn'
-                              ? 'bg-warning'
-                              : 'bg-primary'
-                        }`}
-                        style={{
-                          width: `${
-                            snapshot.usage.size > 0
-                              ? Math.min(
-                                  100,
-                                  Math.round((snapshot.usage.used / snapshot.usage.size) * 100),
-                                )
-                              : 0
-                          }%`,
+          {/* Status bar row — a phone keeps one labelled chip plus a tray,
+              because five bare 28px icons were neither legible nor tappable. */}
+          {isDesktop ? (
+            <div className="px-3 pt-1.5 pb-1">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]">
+                  {snapshot.configOptions.map((opt) => {
+                    const { shortLabel, currentLabel } = describeConfigOption(opt);
+                    const isOpen = editing?.option.id === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        ref={(el) => {
+                          if (el) configTriggerRefs.current.set(opt.id, el);
+                          else configTriggerRefs.current.delete(opt.id);
                         }}
-                      />
+                        data-config-id={opt.id}
+                        onClick={(e) => {
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setEditing({ option: opt, rect: { top: rect.top, left: rect.left } });
+                        }}
+                        aria-label={`${shortLabel}: ${currentLabel}`}
+                        data-tip={`${shortLabel}: ${currentLabel}`}
+                        className={`m3-touch-y inline-flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-0.5 text-label-medium transition-colors ${
+                          isOpen
+                            ? 'bg-secondary-container text-on-secondary-container'
+                            : 'm3-state-surface text-on-surface-variant'
+                        }`}
+                      >
+                        <span className="text-on-surface-variant">{shortLabel}</span>
+                        <span className="max-w-[120px] truncate font-medium text-on-surface">
+                          {currentLabel}
+                        </span>
+                        <ChevronUp className="h-3.5 w-3.5 shrink-0 text-on-surface-variant" />
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {snapshot.usage && (
+                    <div className="flex shrink-0 items-center gap-2 text-label-small text-on-surface-variant">
+                      <div className="h-1.5 w-10 overflow-hidden rounded-full bg-surface-container-highest">
+                        <div
+                          className={`h-full transition-all ${
+                            contextLevel(snapshot.usage.used) === 'critical'
+                              ? 'bg-error'
+                              : contextLevel(snapshot.usage.used) === 'warn'
+                                ? 'bg-warning'
+                                : 'bg-primary'
+                          }`}
+                          style={{
+                            width: `${
+                              snapshot.usage.size > 0
+                                ? Math.min(
+                                    100,
+                                    Math.round((snapshot.usage.used / snapshot.usage.size) * 100),
+                                  )
+                                : 0
+                            }%`,
+                          }}
+                        />
+                      </div>
+                      <span className="tabular-nums">
+                        {formatTokenCount(snapshot.usage.used)}/{formatTokenCount(snapshot.usage.size)}
+                      </span>
                     </div>
-                    <span className="tabular-nums">
-                      {formatTokenCount(snapshot.usage.used)}/{formatTokenCount(snapshot.usage.size)}
-                    </span>
-                  </div>
-                )}
-                <SkipPermissionsToggle sessionId={snapshot.sessionId} />
-                <QuotaButton modelId={currentModelId} />
+                  )}
+                  <SkipPermissionsToggle sessionId={snapshot.sessionId} />
+                  <QuotaButton modelId={currentModelId} />
+                </div>
               </div>
             </div>
-          </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-2 px-2.5 pt-1 pb-0.5">
+                {primaryOption && primaryLabel && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setEditing({
+                        option: primaryOption,
+                        rect: { top: rect.top, left: rect.left },
+                      });
+                    }}
+                    aria-label={`${primaryLabel.shortLabel}: ${primaryLabel.currentLabel}`}
+                    className="m3-touch-y m3-state-surface inline-flex min-h-[36px] min-w-0 max-w-[62%] items-center gap-1.5 rounded-lg px-2 text-label-medium"
+                  >
+                    {primaryLabel.Icon && (
+                      <primaryLabel.Icon className="h-4 w-4 shrink-0 text-on-surface-variant" />
+                    )}
+                    <span className="truncate font-medium text-on-surface">
+                      {primaryLabel.currentLabel}
+                    </span>
+                    <ChevronUp className="h-3.5 w-3.5 shrink-0 text-on-surface-variant" />
+                  </button>
+                )}
+
+                <div className="flex shrink-0 items-center gap-1">
+                  {snapshot.usage && (
+                    <span className="text-label-small tabular-nums text-on-surface-variant">
+                      {formatTokenCount(snapshot.usage.used)}/{formatTokenCount(snapshot.usage.size)}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setTrayOpen((value) => !value)}
+                    aria-expanded={trayOpen}
+                    aria-label={t('composer.trayToggle')}
+                    className="m3-touch-y m3-state-surface flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant"
+                  >
+                    <ChevronUp
+                      className={`h-4 w-4 transition-transform duration-200 ${
+                        trayOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
+
+              {trayOpen && (
+                <div className="mx-2.5 mb-1 rounded-2xl bg-surface-container p-2">
+                  <div className="flex flex-col gap-0.5">
+                    {snapshot.configOptions.map((opt) => {
+                      const { shortLabel, currentLabel, Icon } = describeConfigOption(opt);
+                      const isOpen = editing?.option.id === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          ref={(el) => {
+                            if (el) configTriggerRefs.current.set(opt.id, el);
+                            else configTriggerRefs.current.delete(opt.id);
+                          }}
+                          data-config-id={opt.id}
+                          onClick={(e) => {
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            setEditing({ option: opt, rect: { top: rect.top, left: rect.left } });
+                          }}
+                          aria-label={`${shortLabel}: ${currentLabel}`}
+                          className={`m3-touch-y flex min-h-[40px] w-full items-center justify-between gap-2 rounded-xl px-3 text-left ${
+                            isOpen
+                              ? 'bg-secondary-container text-on-secondary-container'
+                              : 'm3-state-surface'
+                          }`}
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            {Icon && <Icon className="h-4 w-4 shrink-0 text-on-surface-variant" />}
+                            <span className="truncate text-body-small text-on-surface-variant">
+                              {shortLabel}
+                            </span>
+                          </span>
+                          <span className="flex min-w-0 items-center gap-1">
+                            <span className="truncate text-body-small font-medium text-on-surface">
+                              {currentLabel}
+                            </span>
+                            <ChevronUp className="h-3.5 w-3.5 shrink-0 text-on-surface-variant" />
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {snapshot.usage && (
+                    <div className="mt-2 flex items-center gap-2 border-t border-outline-variant/40 px-1 pt-2">
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-container-highest">
+                        <div
+                          className={`h-full transition-all ${
+                            contextLevel(snapshot.usage.used) === 'critical'
+                              ? 'bg-error'
+                              : contextLevel(snapshot.usage.used) === 'warn'
+                                ? 'bg-warning'
+                                : 'bg-primary'
+                          }`}
+                          style={{
+                            width: `${
+                              snapshot.usage.size > 0
+                                ? Math.min(
+                                    100,
+                                    Math.round((snapshot.usage.used / snapshot.usage.size) * 100),
+                                  )
+                                : 0
+                            }%`,
+                          }}
+                        />
+                      </div>
+                      <span className="text-label-small tabular-nums text-on-surface-variant">
+                        {formatTokenCount(snapshot.usage.used)}/{formatTokenCount(snapshot.usage.size)}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="mt-1 flex items-center justify-between gap-2 border-t border-outline-variant/40 px-1 pt-1">
+                    <SkipPermissionsToggle sessionId={snapshot.sessionId} />
+                    <QuotaButton modelId={currentModelId} />
+                  </div>
+                </div>
+              )}
+            </>
+          )}
 
           {/* Input capsule nested inside the shell */}
           <div className="mx-1.5 rounded-[22px] bg-surface-container-lowest px-2.5 pt-2 pb-1.5 transition-shadow focus-within:shadow-level-1">
@@ -915,13 +1055,11 @@ export function Composer() {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className={`m3-state-surface flex items-center justify-center rounded-full text-on-surface-variant disabled:opacity-38 ${
-                    isDesktop ? 'm3-touch h-10 w-10' : 'h-8 w-8'
-                  }`}
+                  className={`m3-touch m3-state-surface flex h-10 w-10 items-center justify-center rounded-full text-on-surface-variant disabled:opacity-38`}
                   aria-label={t('composer.uploadImage')}
                   data-tip={t('composer.uploadImage')}
                 >
-                  <ImagePlus className={isDesktop ? 'h-5 w-5' : 'h-4 w-4'} />
+                  <ImagePlus className="h-5 w-5" />
                 </button>
               </div>
 

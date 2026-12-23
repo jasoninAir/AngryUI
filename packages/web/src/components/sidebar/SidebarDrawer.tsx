@@ -18,6 +18,7 @@ import {
   Github,
   Loader2,
   Menu,
+  MoreVertical,
   Pencil,
   Plus,
   Power,
@@ -264,7 +265,7 @@ function AddWorkspaceModal({
       {view === 'form' ? (
         <form
           onSubmit={(e) => void handleSubmit(e)}
-          className="safe-bottom flex max-h-[85dvh] w-full max-w-lg flex-col gap-4 overflow-hidden rounded-t-[28px] bg-surface-container-high p-6 shadow-level-3 sm:rounded-[28px]"
+          className="safe-bottom [--safe-bottom-extra:1.5rem] flex max-h-[85dvh] w-full max-w-lg flex-col gap-4 overflow-hidden rounded-t-[28px] bg-surface-container-high p-6 shadow-level-3 sm:rounded-[28px]"
         >
           <div className="flex items-center justify-between">
             <h3 className="text-title-large font-medium text-on-surface">{t('addWs.title')}</h3>
@@ -1076,6 +1077,20 @@ export function SidebarDrawer() {
                                       </span>
                                     )}
                                   </div>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setSwipeOpenSessionId(
+                                      swipeOpenSessionId === s.sessionId ? null : s.sessionId,
+                                    )
+                                  }
+                                  className="touch-only m3-touch m3-state-surface shrink-0 items-center justify-center rounded-full text-on-surface-variant"
+                                  aria-label={t('sidebar.moreActions', { title: s.title })}
+                                  aria-expanded={swipeOpenSessionId === s.sessionId}
+                                >
+                                  <MoreVertical className="h-4 w-4" />
                                 </button>
 
                                 <div
