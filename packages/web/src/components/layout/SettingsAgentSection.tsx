@@ -203,7 +203,7 @@ export function SettingsAgentSection() {
                 onChange={(e) =>
                   setDraftDefaults((prev) => ({ ...prev, [option.id]: e.target.value }))
                 }
-                className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-container-lowest px-3 py-2 text-body-medium text-on-surface transition-shadow focus:border-outline focus:shadow-level-1 focus:outline-none"
+                className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-container-lowest px-3 py-2 text-body-medium text-on-surface transition-shadow focus:border-outline focus:shadow-level-1"
               >
                 <option value="">{t('settings.followCli')}</option>
                 {option.options.map((opt) => (
@@ -282,7 +282,7 @@ export function SettingsAgentSection() {
             value={idleDraft}
             onChange={(e) => setIdleDraft(Number(e.target.value))}
             aria-label={t('settings.idleTimeout')}
-            className="min-h-[44px] w-28 rounded-xl border border-outline-variant bg-surface-container-lowest px-3 py-2 text-body-medium text-on-surface focus:border-outline focus:shadow-level-1 focus:outline-none"
+            className="min-h-[44px] w-28 rounded-xl border border-outline-variant bg-surface-container-lowest px-3 py-2 text-body-medium text-on-surface focus:border-outline focus:shadow-level-1"
           />
           <span className="text-body-small text-on-surface-variant">
             {t('settings.minutes', { count: idleDraft })}
@@ -317,7 +317,7 @@ export function SettingsAgentSection() {
             placeholder={t('settings.autoCompactPlaceholder')}
             onChange={(e) => setCompactDraft(e.target.value)}
             aria-label={t('settings.autoCompactTitle')}
-            className="min-h-[44px] w-40 rounded-xl border border-outline-variant bg-surface-container-lowest px-3 py-2 font-mono text-body-medium text-on-surface placeholder:text-on-surface-variant focus:border-outline focus:shadow-level-1 focus:outline-none"
+            className="min-h-[44px] w-40 rounded-xl border border-outline-variant bg-surface-container-lowest px-3 py-2 font-mono text-body-medium text-on-surface placeholder:text-on-surface-variant focus:border-outline focus:shadow-level-1"
           />
           <button
             type="button"
@@ -397,7 +397,7 @@ export function SettingsAgentSection() {
           onClick={(e) => {
             if (e.target === promptDialogRef.current) setPromptOpen(false);
           }}
-          className="safe-top safe-bottom m-auto h-[100dvh] max-h-[100dvh] w-screen max-w-none overflow-hidden rounded-none border-0 bg-surface-container-low p-0 text-on-surface shadow-level-3 backdrop:bg-scrim/45 sm:h-[85vh] sm:max-h-[85vh] sm:w-[min(92vw,56rem)] sm:rounded-3xl sm:border sm:border-outline-variant/60"
+          className="safe-top safe-bottom m-auto h-[100dvh] max-h-[100dvh] w-screen max-w-none overflow-hidden rounded-none border-0 bg-surface-container-low p-0 text-on-surface backdrop:bg-scrim/45 sm:h-[85vh] sm:max-h-[85vh] sm:w-[min(92vw,56rem)] sm:rounded-3xl sm:border sm:border-outline-variant/60"
         >
           {promptOpen && globalPrompt && (
             <div className="flex h-full flex-col p-4">

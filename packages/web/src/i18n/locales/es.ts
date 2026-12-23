@@ -9,6 +9,11 @@ export const es = {
   'common.copy': 'Copiar',
   'common.resize': 'Redimensionar',
   'common.copied': 'Copiado',
+  'md.zoomDiagram': 'Ampliar diagrama',
+  'md.zoomIn': 'Ampliar',
+  'md.zoomOut': 'Reducir',
+  'md.resetZoom': 'Restablecer zoom',
+  'common.closePreview': 'Cerrar vista previa',
 
   'app.remoteTitle': 'Antigravity Remote',
   'app.emptyTitle': 'Consola remota de Antigravity',

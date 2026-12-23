@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { useT } from '../../i18n';
 
 export interface SafeImageProps {
   src: string;
@@ -44,6 +45,7 @@ export function ZoomLightbox({
   svgHtml,
   onClose,
 }: ZoomLightboxProps) {
+  const t = useT();
   const [zoom, setZoom] = useState(1);
   const [baseSize, setBaseSize] = useState<{ w: number; h: number } | null>(null);
   const mediaRef = useRef<HTMLDivElement | null>(null);
@@ -121,7 +123,7 @@ export function ZoomLightbox({
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
-            aria-label="Zoom out"
+            aria-label={t('md.zoomOut')}
             onClick={() => adjustZoom(-ZOOM_STEP)}
             disabled={zoom <= MIN_ZOOM}
             className="rounded-lg p-1.5 text-white/85 transition hover:bg-white/15 disabled:opacity-40"
@@ -130,7 +132,7 @@ export function ZoomLightbox({
           </button>
           <button
             type="button"
-            aria-label="Reset zoom"
+            aria-label={t('md.resetZoom')}
             onClick={() => setZoom(1)}
             className="inline-flex min-w-[3.5rem] items-center justify-center gap-1 rounded-lg px-2 py-1 font-mono text-label-small text-white/90 transition hover:bg-white/15"
           >
@@ -139,7 +141,7 @@ export function ZoomLightbox({
           </button>
           <button
             type="button"
-            aria-label="Zoom in"
+            aria-label={t('md.zoomIn')}
             onClick={() => adjustZoom(ZOOM_STEP)}
             disabled={zoom >= MAX_ZOOM}
             className="rounded-lg p-1.5 text-white/85 transition hover:bg-white/15 disabled:opacity-40"
@@ -148,7 +150,7 @@ export function ZoomLightbox({
           </button>
           <button
             type="button"
-            aria-label="Close preview"
+            aria-label={t('common.closePreview')}
             onClick={onClose}
             className="ml-1 rounded-lg p-1.5 text-white/85 transition hover:bg-white/15"
           >

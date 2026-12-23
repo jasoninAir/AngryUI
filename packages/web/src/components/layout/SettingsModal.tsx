@@ -46,7 +46,7 @@ export function SettingsModal() {
       }}
       className="fixed inset-0 m-0 flex h-full max-h-none w-full max-w-none items-end justify-center bg-transparent p-0 sm:items-center sm:p-4"
     >
-      <div className="safe-bottom flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-surface-container-high shadow-level-3 sm:rounded-[28px]">
+      <div className="safe-bottom flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-sheet bg-surface-container-high shadow-level-2 sm:rounded-sheet">
         <div className="flex items-center justify-between px-6 pt-5 pb-3">
           <div className="flex items-center gap-2.5">
             <Server className="h-5 w-5 text-primary" />

@@ -22,12 +22,6 @@
   --color-secondary-container: #343442;
   --color-on-secondary-container: #F0EFF5;
 
-  /* Tertiary (Warm amber-ochre complement) */
-  --color-tertiary: #E2C28C;
-  --color-on-tertiary: #412D05;
-  --color-tertiary-container: #594319;
-  --color-on-tertiary-container: #FFDEA8;
-
   /* Semantic states */
   --color-error: #FF897D;
   --color-on-error: #690005;
@@ -50,7 +44,6 @@
 
   /* Neutral surface hierarchy */
   --color-surface: #17171D;
-  --color-surface-dim: #0D0D11;
   --color-surface-container-lowest: #111116;
   --color-surface-container-low: #0D0D11;
   --color-surface-container: #22222B;
@@ -75,6 +68,8 @@
   --color-code-ink: #E4E4EC;
   --color-code-muted: #9F9FAE;
   --color-inline-code-ink: #E6E5EE;
+  --color-code-keyword: #FF7B72;
+  --color-code-type: #79C0FF;
 
   /* Segmented control pills */
   --color-segment-track: #16161C;
@@ -98,11 +93,18 @@
   --text-label-large: 0.875rem;
   --text-label-medium: 0.75rem;
   --text-label-small: 0.75rem;
+  --text-code: 0.8125rem;
 
   /* Material Design 3 Elevation Shadows (Dark mode: stronger drop shadow + subtle rim) */
   --shadow-level-1: 0 2px 6px rgb(0 0 0 / 0.36), 0 0 0 1px rgb(255 255 255 / 0.05);
   --shadow-level-2: 0 6px 18px rgb(0 0 0 / 0.48), 0 0 0 1px rgb(255 255 255 / 0.07);
   --shadow-level-3: 0 12px 32px rgb(0 0 0 / 0.62), 0 0 0 1px rgb(255 255 255 / 0.09);
+
+  /* Shape scale: one radius per surface role */
+  --radius-sheet: 1.75rem;
+  --radius-field: 1.375rem;
+  --radius-bubble: 1.25rem;
+  --radius-code: 0.25rem;
 
   /* Material Design 3 Motion Easing */
   --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
@@ -125,11 +127,6 @@ html.light {
   --color-secondary-container: #E9E6EB;
   --color-on-secondary-container: #1E1C20;
 
-  --color-tertiary: #735A2E;
-  --color-on-tertiary: #FFFFFF;
-  --color-tertiary-container: #FFDEA8;
-  --color-on-tertiary-container: #271900;
-
   --color-error: #C01818;
   --color-on-error: #FFFFFF;
   --color-error-container: #FFDAD6;
@@ -149,7 +146,6 @@ html.light {
   --color-important: #5B3FBF;
 
   --color-surface: #FFFFFF;
-  --color-surface-dim: #DCDCE0;
   --color-surface-container-lowest: #FFFFFF;
   --color-surface-container-low: #F4F4F7;
   --color-surface-container: #EFEFF3;
@@ -172,6 +168,8 @@ html.light {
   --color-code-ink: #26262B;
   --color-code-muted: #60606B;
   --color-inline-code-ink: #2B2A30;
+  --color-code-keyword: #9E2A2B;
+  --color-code-type: #2D5E7E;
 
   --color-segment-track: #DCDCE4;
   --color-segment-active: #FFFFFF;
@@ -322,13 +320,10 @@ body {
 }
 
 @media (hover: none) and (pointer: coarse) {
+  /* No hover to reveal the row actions, so they stay fully hidden until the
+     more-actions button opens them; the desktop peek would overlap the name. */
   .hover-actions {
-    position: static;
-    transform: none !important;
-  }
-
-  .hover-fade {
-    display: none;
+    transform: translateX(100%);
   }
 
   .touch-only {
@@ -529,7 +524,7 @@ html.light .code-block .hljs-subst,
 html.light .code-block .hljs-selector-class,
 html.light .code-block .hljs-property,
 html.light .code-block .hljs-deletion {
-  color: #9E2A2B !important;
+  color: var(--color-code-keyword) !important;
 }
 html.light .code-block .hljs-comment,
 html.light .code-block .hljs-quote,
@@ -555,10 +550,10 @@ html.light .code-block .hljs-regexp,
 html.light .code-block .hljs-link,
 html.light .code-block .hljs-selector-tag,
 html.light .code-block .hljs-selector-id {
-  color: #2D5E7E !important;
+  color: var(--color-code-type) !important;
 }
 html.light .code-block .hljs-addition {
-  color: #1B6D38 !important;
+  color: var(--color-success) !important;
 }
 
 /* Loading mark — kept in sync with the boot splash in index.html */
@@ -641,111 +636,113 @@ html.light .code-block .hljs-addition {
   }
 }
 
-/* Prose refinement */
-.markdown-body {
-  font-size: var(--text-body-large);
-  line-height: 1.7;
-  color: var(--color-on-surface);
-}
+/* Prose refinement — layered so Tailwind utilities win over it. */
+@layer components {
+  .markdown-body {
+    font-size: var(--text-body-large);
+    line-height: 1.6;
+    color: var(--color-on-surface);
+  }
 
-.markdown-body p {
-  margin: 0.65em 0;
-}
+  .markdown-body p {
+    margin: 0.65em 0;
+  }
 
-.markdown-body h1,
-.markdown-body h2,
-.markdown-body h3 {
-  font-weight: 600;
-  letter-spacing: 0;
-  line-height: 1.35;
-  margin: 1.4em 0 0.5em;
-  color: var(--color-on-surface);
-}
+  .markdown-body h1,
+  .markdown-body h2,
+  .markdown-body h3 {
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: 1.35;
+    margin: 1.4em 0 0.5em;
+    color: var(--color-on-surface);
+  }
 
-.markdown-body h1 {
-  font-size: 1.375rem;
-}
+  .markdown-body h1 {
+    font-size: 1.375rem;
+  }
 
-.markdown-body h2 {
-  font-size: 1.125rem;
-}
+  .markdown-body h2 {
+    font-size: 1.125rem;
+  }
 
-.markdown-body h3 {
-  font-size: 1rem;
-}
+  .markdown-body h3 {
+    font-size: 1rem;
+  }
 
-.markdown-body.markdown-compact {
-  font-size: var(--text-body-small);
-  line-height: 1.55;
-}
+  .markdown-body.markdown-compact {
+    font-size: var(--text-body-medium);
+    line-height: 1.5;
+  }
 
-.markdown-body.markdown-compact h1 {
-  font-size: 0.9375rem;
-}
+  .markdown-body.markdown-compact h1 {
+    font-size: 0.9375rem;
+  }
 
-.markdown-body.markdown-compact h2 {
-  font-size: 0.875rem;
-}
+  .markdown-body.markdown-compact h2 {
+    font-size: 0.875rem;
+  }
 
-.markdown-body.markdown-compact h3 {
-  font-size: 0.8125rem;
-}
+  .markdown-body.markdown-compact h3 {
+    font-size: 0.8125rem;
+  }
 
-.markdown-body ul,
-.markdown-body ol {
-  padding-left: 1.35em;
-  margin: 0.6em 0;
-}
+  .markdown-body ul,
+  .markdown-body ol {
+    padding-left: 1.35em;
+    margin: 0.6em 0;
+  }
 
-.markdown-body li {
-  margin: 0.25em 0;
-}
+  .markdown-body li {
+    margin: 0.25em 0;
+  }
 
-.markdown-body a {
-  color: var(--color-primary);
-  text-decoration-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
-  text-underline-offset: 3px;
-}
+  .markdown-body a {
+    color: var(--color-primary);
+    text-decoration-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
+    text-underline-offset: 3px;
+  }
 
-.markdown-body pre {
-  margin: 0;
-}
+  .markdown-body pre {
+    margin: 0;
+  }
 
-.markdown-body code {
-  font-family: var(--font-mono);
-  font-size: 0.875em;
-}
+  .markdown-body code {
+    font-family: var(--font-mono);
+    font-size: 0.875em;
+  }
 
-.markdown-body :not(pre) > code {
-  background: var(--color-surface-container);
-  color: var(--color-inline-code-ink);
-  border-radius: 4px;
-  padding: 0.12em 0.4em;
-  overflow-wrap: anywhere;
-}
+  .markdown-body :not(pre) > code {
+    background: var(--color-surface-container);
+    color: var(--color-inline-code-ink);
+    border-radius: var(--radius-code);
+    padding: 0.12em 0.4em;
+    overflow-wrap: anywhere;
+  }
 
-.markdown-body table {
-  border-collapse: collapse;
-  width: 100%;
-  table-layout: auto;
-}
+  .markdown-body table {
+    border-collapse: collapse;
+    width: 100%;
+    table-layout: auto;
+  }
 
-.markdown-body th,
-.markdown-body td {
-  border: 1px solid var(--color-outline-variant);
-  padding: 0.5rem 0.75rem;
-  text-align: left;
-  vertical-align: top;
-  overflow-wrap: anywhere;
-}
+  .markdown-body th,
+  .markdown-body td {
+    border: 1px solid var(--color-outline-variant);
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
 
-.markdown-body th {
-  background: var(--color-surface-container);
-  font-weight: 600;
-  min-width: 4rem;
-}
+  .markdown-body th {
+    background: var(--color-surface-container);
+    font-weight: 600;
+    min-width: 4rem;
+  }
 
-.markdown-body td code {
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  .markdown-body td code {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
 }

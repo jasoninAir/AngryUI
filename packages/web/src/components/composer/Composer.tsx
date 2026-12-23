@@ -248,7 +248,7 @@ function ConfigPickerPopover({
       id="config-picker"
       ref={popoverRef}
       popover="auto"
-      className="popover-anchored z-50 flex flex-col overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container shadow-level-3"
+      className="popover-anchored z-50 flex flex-col overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container shadow-level-2"
     >
       <div className="flex items-center justify-between border-b border-outline-variant px-4 py-3">
         <div className="min-w-0 pr-2">
@@ -354,6 +354,7 @@ export function Composer() {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const composerAnchorRef = useRef<HTMLDivElement | null>(null);
+  const composerRootRef = useRef<HTMLDivElement | null>(null);
   const autocompleteRef = useRef<HTMLDivElement | null>(null);
   const lastCompositionEndAtRef = useRef(0);
   const configTriggerRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -409,6 +410,25 @@ export function Composer() {
     el.style.height = 'auto';
     el.style.height = `${Math.min(208, el.scrollHeight)}px`;
   }, [text]);
+
+  /**
+   * Publishes the composer height so floating surfaces (the snackbar) can sit
+   * right above it instead of guessing a fixed offset.
+   */
+  useEffect(() => {
+    const el = composerRootRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const publish = () => {
+      document.documentElement.style.setProperty('--composer-h', `${el.offsetHeight}px`);
+    };
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty('--composer-h');
+    };
+  }, []);
 
   useEffect(() => {
     if (isComposing) return;
@@ -654,6 +674,7 @@ export function Composer() {
 
   return (
     <div
+      ref={composerRootRef}
       className="safe-bottom relative flex-none px-3 pt-2.5 @min-[40rem]:px-5"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
@@ -668,7 +689,7 @@ export function Composer() {
         <div
           ref={autocompleteRef}
           popover="auto"
-          className="popover-anchored z-30 overflow-y-auto rounded-2xl border border-outline-variant/60 bg-surface-container shadow-level-3"
+          className="popover-anchored z-30 overflow-y-auto rounded-2xl border border-outline-variant/60 bg-surface-container shadow-level-2"
         >
           {trigger?.trigger === '/' ? (
             commandResults.length === 0 ? (
@@ -781,7 +802,7 @@ export function Composer() {
         )}
 
         {/* M3 Two-tier Floating Composer Shell */}
-        <div className="rounded-[28px] bg-surface-container-high pb-1.5 shadow-level-2">
+        <div className="rounded-sheet bg-surface-container-high pb-1.5 shadow-level-2">
           {/* Status bar row — a phone keeps one labelled chip plus a tray,
               because five bare 28px icons were neither legible nor tappable. */}
           {isDesktop ? (
@@ -986,7 +1007,7 @@ export function Composer() {
           )}
 
           {/* Input capsule nested inside the shell */}
-          <div className="mx-1.5 rounded-[22px] bg-surface-container-lowest px-2.5 pt-2 pb-1.5 transition-shadow focus-within:shadow-level-1">
+          <div className="mx-1.5 rounded-field bg-surface-container-lowest px-2.5 pt-2 pb-1.5 transition-shadow focus-within:shadow-level-1">
             {(files.length > 0 || images.length > 0 || localError) && (
               <div className="mb-1.5 space-y-1.5 px-1">
                 {localError && <div className="text-body-small text-error">{localError}</div>}
@@ -1109,7 +1130,7 @@ export function Composer() {
                   }
                 }}
                 onKeyDown={handleKeyDown}
-                className="max-h-[13rem] min-h-[40px] min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-body-large leading-relaxed text-on-surface placeholder:text-on-surface-variant outline-none focus:outline-none focus-visible:outline-none disabled:opacity-38"
+                className="max-h-[13rem] min-h-[40px] min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-body-large leading-relaxed text-on-surface placeholder:text-on-surface-variant outline-none disabled:opacity-38"
               />
 
               {controls.showSend ? (

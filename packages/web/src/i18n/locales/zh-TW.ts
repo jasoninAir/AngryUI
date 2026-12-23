@@ -9,6 +9,11 @@ export const zhTW = {
   'common.copy': '複製',
   'common.resize': '調整寬度',
   'common.copied': '已複製',
+  'md.zoomDiagram': '放大圖表',
+  'md.zoomIn': '放大',
+  'md.zoomOut': '縮小',
+  'md.resetZoom': '重設縮放',
+  'common.closePreview': '關閉預覽',
 
   'app.remoteTitle': 'Antigravity 行動端遙控台',
   'app.emptyTitle': 'Antigravity 行動端遙控台',

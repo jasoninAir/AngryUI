@@ -43,7 +43,7 @@ export function M3AlertDialog({
       }}
       className="fixed inset-0 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center bg-transparent p-4"
     >
-      <div className="w-full max-w-[360px] rounded-[28px] bg-surface-container-high p-6 shadow-level-3">
+      <div className="w-full max-w-[360px] rounded-sheet bg-surface-container-high p-6 shadow-level-3">
         <h3 className="text-title-large font-medium text-on-surface">{title}</h3>
         <p className="mt-3 text-body-medium leading-relaxed text-on-surface-variant">
           {description}

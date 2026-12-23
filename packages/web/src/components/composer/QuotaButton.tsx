@@ -130,7 +130,7 @@ export function QuotaButton({ modelId }: { modelId?: string }) {
         id="quota-panel"
         ref={panelRef}
         popover="auto"
-        className="popover-anchored z-40 w-[19rem] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container shadow-level-3"
+        className="popover-anchored z-40 w-[19rem] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container shadow-level-2"
       >
         <div className="flex items-center justify-between gap-2 border-b border-outline-variant px-4 py-3">
           <div className="min-w-0">

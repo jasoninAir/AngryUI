@@ -9,6 +9,11 @@ export const zhCN = {
   'common.copy': '复制',
   'common.resize': '调整宽度',
   'common.copied': '已复制',
+  'md.zoomDiagram': '放大图表',
+  'md.zoomIn': '放大',
+  'md.zoomOut': '缩小',
+  'md.resetZoom': '重置缩放',
+  'common.closePreview': '关闭预览',
 
   'app.remoteTitle': 'Antigravity 移动端遥控台',
   'app.emptyTitle': 'Antigravity 移动端遥控台',

@@ -46,6 +46,57 @@ export function TooltipLayer() {
       if (next instanceof Element && next.closest('[data-tip]')) return;
       setTip(null);
     };
+
+    // Touch has no hover, so a long press stands in for it: hold for half a
+    // second and the hint appears, then fades on its own.
+    let pressTimer: number | null = null;
+    let pressOrigin: { x: number; y: number } | null = null;
+    let pressTipShown = false;
+
+    const cancelPress = () => {
+      if (pressTimer !== null) {
+        window.clearTimeout(pressTimer);
+        pressTimer = null;
+      }
+      pressOrigin = null;
+    };
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') return;
+      const target = event.target instanceof Element ? event.target.closest('[data-tip]') : null;
+      if (!target) return;
+      pressTipShown = false;
+      pressOrigin = { x: event.clientX, y: event.clientY };
+      cancelPress();
+      pressOrigin = { x: event.clientX, y: event.clientY };
+      pressTimer = window.setTimeout(() => {
+        pressTimer = null;
+        pressTipShown = true;
+        show(target);
+      }, 500);
+    };
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (!pressOrigin || event.pointerType !== 'touch') return;
+      const moved =
+        Math.abs(event.clientX - pressOrigin.x) > 10 ||
+        Math.abs(event.clientY - pressOrigin.y) > 10;
+      if (moved) cancelPress();
+    };
+
+    const onPointerUp = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') return;
+      cancelPress();
+      if (!pressTipShown) return;
+      pressTipShown = false;
+      window.setTimeout(() => setTip(null), 2000);
+    };
+
+    const onContextMenu = (event: MouseEvent) => {
+      if (!pressTipShown) return;
+      event.preventDefault();
+    };
+
     const onFocusIn = (event: FocusEvent) => {
       show(event.target instanceof Element ? event.target.closest('[data-tip]') : null);
     };
@@ -57,6 +108,11 @@ export function TooltipLayer() {
 
     document.addEventListener('pointerover', onPointerOver);
     document.addEventListener('pointerout', onPointerOut);
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('pointermove', onPointerMove);
+    document.addEventListener('pointerup', onPointerUp);
+    document.addEventListener('pointercancel', cancelPress);
+    document.addEventListener('contextmenu', onContextMenu);
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('focusout', onFocusOut);
     document.addEventListener('keydown', onKeyDown);
@@ -65,6 +121,11 @@ export function TooltipLayer() {
     return () => {
       document.removeEventListener('pointerover', onPointerOver);
       document.removeEventListener('pointerout', onPointerOut);
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('pointerup', onPointerUp);
+      document.removeEventListener('pointercancel', cancelPress);
+      document.removeEventListener('contextmenu', onContextMenu);
       document.removeEventListener('focusin', onFocusIn);
       document.removeEventListener('focusout', onFocusOut);
       document.removeEventListener('keydown', onKeyDown);
@@ -81,7 +142,7 @@ export function TooltipLayer() {
   return (
     <div
       role="tooltip"
-      className="pointer-events-none fixed z-[100] max-w-[16rem] rounded-[4px] bg-inverse-surface px-2.5 py-1 text-label-medium text-inverse-on-surface shadow-level-2"
+      className="pointer-events-none fixed z-[100] max-w-[16rem] rounded-code bg-inverse-surface px-2.5 py-1 text-label-medium text-inverse-on-surface shadow-level-2"
       style={{
         left: Math.min(Math.max(tip.x, 90), window.innerWidth - 90),
         top: flip ? tip.y + 28 : undefined,

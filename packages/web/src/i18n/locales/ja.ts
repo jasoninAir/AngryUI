@@ -9,6 +9,11 @@ export const ja = {
   'common.copy': 'コピー',
   'common.resize': '幅を調整',
   'common.copied': 'コピーしました',
+  'md.zoomDiagram': '図を拡大',
+  'md.zoomIn': '拡大',
+  'md.zoomOut': '縮小',
+  'md.resetZoom': 'ズームをリセット',
+  'common.closePreview': 'プレビューを閉じる',
 
   'app.remoteTitle': 'Antigravity リモート',
   'app.emptyTitle': 'Antigravity リモートコンソール',

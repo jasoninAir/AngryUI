@@ -265,7 +265,7 @@ function AddWorkspaceModal({
       {view === 'form' ? (
         <form
           onSubmit={(e) => void handleSubmit(e)}
-          className="safe-bottom [--safe-bottom-extra:1.5rem] flex max-h-[85dvh] w-full max-w-lg flex-col gap-4 overflow-hidden rounded-t-[28px] bg-surface-container-high p-6 shadow-level-3 sm:rounded-[28px]"
+          className="safe-bottom [--safe-bottom-extra:1.5rem] flex max-h-[85dvh] w-full max-w-lg flex-col gap-4 overflow-hidden rounded-t-sheet bg-surface-container-high p-6 shadow-level-2 sm:rounded-sheet"
         >
           <div className="flex items-center justify-between">
             <h3 className="text-title-large font-medium text-on-surface">{t('addWs.title')}</h3>
@@ -289,7 +289,7 @@ function AddWorkspaceModal({
                 value={selectedPath}
                 onChange={(e) => setSelectedPath(e.target.value)}
                 placeholder="/path/to/project/..."
-                className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-body-medium text-on-surface placeholder:text-on-surface-variant transition-shadow focus:border-outline focus:shadow-level-1 focus:outline-none"
+                className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-body-medium text-on-surface placeholder:text-on-surface-variant transition-shadow focus:border-outline focus:shadow-level-1"
               />
               <button
                 type="button"
@@ -310,7 +310,7 @@ function AddWorkspaceModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t('addWs.aliasPlaceholder')}
-              className="min-h-[44px] w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-body-medium text-on-surface placeholder:text-on-surface-variant transition-shadow focus:border-outline focus:shadow-level-1 focus:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-body-medium text-on-surface placeholder:text-on-surface-variant transition-shadow focus:border-outline focus:shadow-level-1"
             />
           </div>
 
@@ -334,7 +334,7 @@ function AddWorkspaceModal({
           </div>
         </form>
       ) : (
-        <div className="safe-bottom flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-surface-container-high shadow-level-3 sm:rounded-[28px]">
+        <div className="safe-bottom flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-sheet bg-surface-container-high shadow-level-2 sm:rounded-sheet">
           <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
             <div className="flex min-w-0 items-center gap-2">
               <button
@@ -369,7 +369,7 @@ function AddWorkspaceModal({
                 value={manualPath}
                 onChange={(e) => setManualPath(e.target.value)}
                 placeholder="/path/to/project/..."
-                className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-body-medium text-on-surface transition-shadow focus:border-outline focus:shadow-level-1 focus:outline-none"
+                className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-container-lowest px-3 text-body-medium text-on-surface transition-shadow focus:border-outline focus:shadow-level-1"
               />
               <button
                 type="button"
@@ -495,6 +495,7 @@ export function SidebarDrawer() {
     title: string;
   } | null>(null);
   const [swipeOpenSessionId, setSwipeOpenSessionId] = useState<string | null>(null);
+  const [openWorkspaceId, setOpenWorkspaceId] = useState<string | null>(null);
   const swipeTouchRef = useRef<{ sessionId: string; x: number; y: number } | null>(null);
   const workspaceScroll = useAutoHideScrollbar<HTMLDivElement>();
 
@@ -802,7 +803,7 @@ export function SidebarDrawer() {
                         onKeyDown={(e) => {
                           if (e.key === 'Escape') setEditingWorkspaceId(null);
                         }}
-                        className="min-h-[38px] min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-container-lowest px-2.5 py-1 text-body-medium text-on-surface transition-shadow focus:border-outline focus:shadow-level-1 focus:outline-none"
+                        className="min-h-[38px] min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-container-lowest px-2.5 py-1 text-body-medium text-on-surface transition-shadow focus:border-outline focus:shadow-level-1"
                         aria-label={t('sidebar.newWorkspaceName')}
                       />
                       <button
@@ -866,8 +867,31 @@ export function SidebarDrawer() {
                   )}
 
                   {!group.isUnassigned && !showArchived && editingWorkspaceId !== group.id && (
-                    <div className="hover-actions absolute inset-y-0 right-0 flex translate-x-[calc(100%-2rem)] items-center gap-0.5 pl-2 group-hover/ws:translate-x-0 [@media(hover:none)]:static [@media(hover:none)]:translate-x-0">
-                      <div className="hover-fade pointer-events-none absolute inset-y-0 right-0 -left-14 bg-gradient-to-l from-surface-container-low to-transparent opacity-0 group-hover/ws:opacity-100" />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenWorkspaceId(openWorkspaceId === group.id ? null : group.id)
+                      }
+                      className="touch-only m3-touch m3-state-surface shrink-0 items-center justify-center rounded-full text-on-surface-variant"
+                      aria-label={t('sidebar.moreActions', { title: group.name })}
+                      aria-expanded={openWorkspaceId === group.id}
+                    >
+                      <MoreVertical className="h-4 w-4" />
+                    </button>
+                  )}
+
+                  {!group.isUnassigned && !showArchived && editingWorkspaceId !== group.id && (
+                    <div
+                      className="hover-actions absolute inset-y-0 right-0 flex translate-x-[calc(100%-2rem)] items-center gap-0.5 pl-2 transition-transform duration-200 group-hover/ws:translate-x-0"
+                      style={
+                        openWorkspaceId === group.id ? { transform: 'translateX(0)' } : undefined
+                      }
+                    >
+                      <div
+                        className={`hover-fade pointer-events-none absolute inset-y-0 right-0 -left-14 bg-gradient-to-l from-surface-container-low to-transparent transition-opacity duration-150 ${
+                          openWorkspaceId === group.id ? 'opacity-100' : 'opacity-0'
+                        } group-hover/ws:opacity-100`}
+                      />
                       <button
                         type="button"
                         onClick={() => {
@@ -978,7 +1002,7 @@ export function SidebarDrawer() {
                                   onKeyDown={(e) => {
                                     if (e.key === 'Escape') setEditingSessionId(null);
                                   }}
-                                  className="min-h-[38px] min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-container-lowest px-2.5 py-1 text-body-medium text-on-surface transition-shadow focus:border-outline focus:shadow-level-1 focus:outline-none"
+                                  className="min-h-[38px] min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface-container-lowest px-2.5 py-1 text-body-medium text-on-surface transition-shadow focus:border-outline focus:shadow-level-1"
                                   aria-label={t('sidebar.sessionTitle')}
                                 />
                                 <button
@@ -1016,11 +1040,15 @@ export function SidebarDrawer() {
                                   if (!start || start.sessionId !== s.sessionId || !touch) return;
                                   const dx = touch.clientX - start.x;
                                   const dy = touch.clientY - start.y;
-                                  if (Math.abs(dx) < 20 || Math.abs(dx) <= Math.abs(dy) * 1.2) return;
-                                  if (dx < -20) {
+                                  // The leftmost strip of the screen belongs to the
+                                  // system back gesture, so a swipe only counts when
+                                  // it starts well inside the row.
+                                  if (start.x <= 40) return;
+                                  if (Math.abs(dx) < 40 || Math.abs(dx) <= Math.abs(dy) * 1.2) return;
+                                  if (dx < -40) {
                                     setSwipeOpenSessionId(s.sessionId);
                                     swipeTouchRef.current = null;
-                                  } else if (dx > 20 && swipeOpenSessionId === s.sessionId) {
+                                  } else if (dx > 40 && swipeOpenSessionId === s.sessionId) {
                                     setSwipeOpenSessionId(null);
                                     swipeTouchRef.current = null;
                                   }
@@ -1356,7 +1384,7 @@ export function SidebarDrawer() {
           }}
           className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0"
         >
-          <aside className="safe-top safe-bottom relative flex h-full w-[86vw] max-w-sm flex-col overflow-hidden rounded-r-2xl bg-surface-container-low shadow-level-3">
+          <aside className="safe-top safe-bottom relative flex h-full w-[86vw] max-w-sm flex-col overflow-hidden rounded-r-2xl bg-surface-container-low shadow-level-2">
             {sidebarBody}
           </aside>
         </dialog>

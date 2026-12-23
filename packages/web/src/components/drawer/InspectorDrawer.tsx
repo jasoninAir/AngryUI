@@ -686,7 +686,7 @@ export function InspectorDrawer() {
 
   const panel = (
     <section className="safe-top safe-bottom relative z-10 flex h-full w-full flex-col bg-surface-container-low">
-      {/* M3 Icon-Only Primary Tabs + Pin/Close action */}
+      {/* M3 Primary Tabs (icon + label) + Pin/Close action */}
       <div className="flex items-center gap-1 border-b border-outline-variant px-2">
         <div
           role="tablist"
@@ -707,7 +707,7 @@ export function InspectorDrawer() {
                 onClick={() => switchTab(id)}
                 aria-label={label}
                 data-tip={label}
-                className={`relative flex min-h-[44px] w-full items-center justify-center rounded-lg transition-colors ${
+                className={`relative flex min-h-[52px] w-full flex-col items-center justify-center gap-0.5 rounded-lg px-1 transition-colors ${
                   selected
                     ? 'text-primary'
                     : 'm3-state-surface text-on-surface-variant hover:text-on-surface'
@@ -715,10 +715,11 @@ export function InspectorDrawer() {
               >
                 <Icon className="h-[18px] w-[18px] shrink-0" />
                 {id === 'changes' && unseenChangedFileCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 min-w-[16px] rounded-full bg-primary-container px-1 text-center text-label-small leading-[15px] font-medium text-on-primary-container">
+                  <span className="absolute top-1 right-1 min-w-[16px] rounded-full bg-primary-container px-1 text-center text-label-small leading-[15px] font-medium text-on-primary-container">
                     {unseenChangedFileCount}
                   </span>
                 )}
+                <span className="max-w-full truncate text-label-small">{label}</span>
                 {selected && (
                   <span className="absolute bottom-0 left-1/2 h-[3px] w-6 -translate-x-1/2 rounded-t-full bg-primary" />
                 )}
@@ -1233,7 +1234,7 @@ export function InspectorDrawer() {
       }}
       className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0"
     >
-      <div className="relative ml-auto h-full w-full max-w-2xl overflow-hidden rounded-l-2xl bg-surface-container-low shadow-level-3">
+      <div className="relative ml-auto h-full w-full max-w-2xl overflow-hidden rounded-l-2xl bg-surface-container-low shadow-level-2">
         {panel}
       </div>
     </dialog>

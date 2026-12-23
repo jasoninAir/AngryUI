@@ -235,7 +235,7 @@ function MermaidDiagram({ chart }: { chart: string }) {
       <div className="group relative my-2.5 overflow-x-auto rounded-xl border border-code-line bg-code-bg p-3">
         <button
           type="button"
-          aria-label="Zoom diagram"
+          aria-label={t('md.zoomDiagram')}
           onClick={() => setLightboxOpen(true)}
           className="absolute top-2 right-2 z-10 rounded-lg border border-code-line bg-code-head/90 p-1.5 text-code-muted opacity-80 transition hover:text-code-ink sm:opacity-0 sm:group-hover:opacity-100"
         >
@@ -313,7 +313,7 @@ function CodeBlockWithCopy({
           <span>{copied ? t('md.copied') : t('md.copy')}</span>
         </button>
       </div>
-      <div className="overflow-hidden p-3.5 text-body-small leading-relaxed">
+      <div className="overflow-hidden p-2.5 text-code leading-relaxed @min-[40rem]:p-3.5">
         <ScrollablePre
           label={t('md.codeBlockRegion', { lang: language || 'code' })}
           className="overflow-x-auto font-mono"
@@ -356,7 +356,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
             if (!isBlock) {
               return (
                 <code
-                  className="rounded-[4px] bg-surface-container px-1.5 py-0.5 font-mono text-[0.875em] text-inline-code-ink"
+                  className="rounded-code bg-surface-container px-1.5 py-0.5 font-mono text-[0.875em] text-inline-code-ink"
                   {...rest}
                 >
                   {children}

@@ -7,6 +7,11 @@ export const en = {
   'common.copy': 'Copy',
   'common.resize': 'Resize',
   'common.copied': 'Copied',
+  'md.zoomDiagram': 'Zoom diagram',
+  'md.zoomIn': 'Zoom in',
+  'md.zoomOut': 'Zoom out',
+  'md.resetZoom': 'Reset zoom',
+  'common.closePreview': 'Close preview',
 
   'app.remoteTitle': 'Antigravity Remote',
   'app.emptyTitle': 'Antigravity remote console',

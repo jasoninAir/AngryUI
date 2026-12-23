@@ -304,6 +304,7 @@ function ActivityGroupView({
   return (
     <details
       ref={detailsRef}
+      open={expanded}
       className="trace my-3"
       onToggle={(event) => setExpanded(event.currentTarget.open)}
     >
@@ -605,7 +606,7 @@ function StickyPermissionCard({ permission }: { permission: PendingPermission })
 
   return (
     <div className="mx-3 mb-2 shrink-0">
-      <div className="flex max-h-[38dvh] flex-col overflow-hidden rounded-2xl border border-error/40 bg-surface-container-high shadow-level-3">
+      <div className="flex max-h-[38dvh] flex-col overflow-hidden rounded-2xl border border-error/40 bg-surface-container-high shadow-level-2">
         <div className="flex items-start gap-2.5 px-4 pt-3.5">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 animate-pulse text-error" />
           <div className="min-w-0 flex-1">
@@ -876,7 +877,7 @@ export function ChatStream() {
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto px-4 pt-4 pb-10 @min-[40rem]:px-6"
+        className="flex-1 overflow-y-auto px-3 pt-4 pb-16 @min-[40rem]:px-6"
         data-autohide-scrollbar=""
         lang={locale}
         tabIndex={-1}
@@ -925,7 +926,7 @@ export function ChatStream() {
                   aria-label={t('chat.turnUser')}
                   className="chat-message-item flex justify-end"
                 >
-                  <div className="max-w-[88%] space-y-2 rounded-[20px] rounded-br-[6px] bg-surface-container px-4 py-3 text-body-large leading-relaxed text-on-surface @min-[40rem]:max-w-[78%]">
+                  <div className="max-w-[88%] space-y-2 rounded-bubble rounded-br-[6px] bg-surface-container px-4 py-3 text-body-large leading-relaxed text-on-surface @min-[40rem]:max-w-[78%]">
                     {msg.files && msg.files.length > 0 && (
                       <div className="flex flex-wrap gap-1.5">
                         {msg.files.map((f) => (

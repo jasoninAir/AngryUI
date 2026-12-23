@@ -105,7 +105,7 @@ export function SettingsGeneralSection() {
           value={locale}
           onChange={(e) => setLocale(e.target.value as typeof locale)}
           aria-label={t('settings.language')}
-          className="min-h-[44px] w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3 py-2 text-body-medium text-on-surface transition-shadow focus:border-outline focus:shadow-level-1 focus:outline-none"
+          className="min-h-[44px] w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3 py-2 text-body-medium text-on-surface transition-shadow focus:border-outline focus:shadow-level-1"
         >
           {LOCALES.map((item) => (
             <option key={item.code} value={item.code}>

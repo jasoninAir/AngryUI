@@ -19,7 +19,8 @@ export function GlobalSnackbar() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-24 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-lg bg-inverse-surface px-4 py-3 text-body-medium text-inverse-on-surface shadow-level-3 sm:bottom-6"
+      style={{ bottom: 'calc(var(--composer-h, 0px) + 0.75rem)' }}
+      className="fixed left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-lg bg-inverse-surface px-4 py-3 text-body-medium text-inverse-on-surface shadow-level-3"
     >
       <span className="min-w-0 flex-1 break-words">{globalError}</span>
       <button

@@ -87,7 +87,10 @@ export function TopBar() {
             aria-label={wsStatusLabel}
             data-tip={wsStatusLabel}
           />
-          <span className="truncate text-title-medium font-medium text-on-surface">
+          <span
+            className="line-clamp-2 text-title-small leading-snug font-medium text-on-surface"
+            data-tip={activeSnapshot?.title || t('app.remoteTitle')}
+          >
             {activeSnapshot?.title || t('app.remoteTitle')}
           </span>
         </div>
